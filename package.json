@@ -1,6 +1,6 @@
 {
   "name": "caldav-tasks",
-  "author": "MakeAwesomeHappen",
+  "author": "felixcrafter54",
   "version": "1.0.0",
   "keywords": [
     "pebble-app"
@@ -44,13 +44,20 @@
       "TIME"
     ],
     "resources": {
-      "media": []
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        }
+      ]
     },
     "configPage": "config.html",
     "usesPermissions": [
       {
         "name": "Internet",
-        "reason": "To load your tasks from your own CalDAV server",
+        "reason": "To load and save your tasks on your own CalDAV server",
         "required": true
       },
       {

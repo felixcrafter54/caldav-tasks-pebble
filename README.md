@@ -32,3 +32,5 @@ pebble install --emulator gabbro
 
 The build combines `src/plugin/*.js` into `plugin.js`, because the SDK doesn't resolve `require()` in
 a plugin. Don't edit that file.
+
+[store/LISTING.md](store/LISTING.md) holds the texts, icons and screenshots for the appstore.

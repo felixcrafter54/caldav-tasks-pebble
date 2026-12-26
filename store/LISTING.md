@@ -1,0 +1,75 @@
+# Store listing
+
+Everything the Pebble appstore asks for. Nothing here is published automatically.
+
+| Field | Value |
+| --- | --- |
+| App name | CalDAV Tasks |
+| Category | Tools & Utilities |
+| Version | 1.0.0 |
+| Platform | gabbro (Pebble Round 2) |
+| Small icon | `store/icon_small_80.png` |
+| Large icon | `store/icon_large_144.png` |
+| Screenshots | `store/screenshots/`, in the order of their numbers |
+
+The store has a single description field, so both languages go into it, English first.
+
+## Description
+
+```text
+Your CalDAV task lists on your wrist, straight from your own server.
+
+- See your lists, open tasks and subtasks
+- Complete tasks, or mark them as open again
+- Add tasks and subtasks by voice
+- Look up what you completed last
+- Use the buttons or touch
+- Follows your watch's dark mode and accent color
+- In English and German
+
+You need a CalDAV server that stores tasks (VTODO) and is reachable over HTTPS, for example Radicale. After installing, open the settings in the Pebble app and enter the server address, your user name and an app password.
+
+Privacy: your phone talks directly to your server, with no service of ours in between. Your password is kept in the phone's secure storage and is only sent to the server you enter. Voice input is turned into text by Pebble's own dictation.
+
+Not included: due dates, deleting tasks, changes while offline, more than one account.
+
+---
+
+Deine CalDAV-Aufgabenlisten am Handgelenk, direkt von deinem eigenen Server.
+
+- Listen, offene Aufgaben und Unteraufgaben ansehen
+- Aufgaben erledigen oder wieder als offen markieren
+- Aufgaben und Unteraufgaben per Sprache hinzufügen
+- Nachsehen, was du zuletzt erledigt hast
+- Bedienung mit Tasten oder Touch
+- Übernimmt Dunkelmodus und Akzentfarbe der Uhr
+- Auf Deutsch und Englisch
+
+Du brauchst einen CalDAV-Server, der Aufgaben (VTODO) speichert und über HTTPS erreichbar ist, zum Beispiel Radicale. Öffne nach der Installation die Einstellungen in der Pebble-App und gib Server-Adresse, Benutzer und App-Passwort ein.
+
+Datenschutz: Dein Handy spricht direkt mit deinem Server, ohne einen Dienst von uns dazwischen. Dein Passwort liegt im sicheren Speicher des Handys und geht nur an den Server, den du einträgst. Spracheingaben wandelt die Diktierfunktion von Pebble in Text um.
+
+Nicht enthalten: Fälligkeitsdaten, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
+```
+
+## Release notes for 1.0.0
+
+```text
+First release. / Erste Version.
+```
+
+## Permissions
+
+| Permission | Required | Why |
+| --- | --- | --- |
+| `Internet` | yes | Load and save tasks. Without a domain, because every user has their own server. |
+| `ReadTasks`, `WriteTasks` | yes | Defined by the app's own plugin. They keep other apps from the tasks unless the user agrees. |
+| `InvokeAction` | yes | The watchapp opens lists and saves changes through the plugin's actions. |
+| `ReadWatchSettings` | no | Dark mode and accent color. Without it the app is light with the default accent color. |
+
+Dictation needs no permission: `WatchMicrophone` is only for apps that record audio themselves.
+
+## Making the images again
+
+`python3 tools/draw_icons.py` draws the icons (needs Pillow). The screenshots are from the gabbro
+emulator with made-up tasks on a local test server. Never use real lists for them.
