@@ -136,6 +136,35 @@
         {
           "category": "tasks",
           "items": [
+            "completed"
+          ],
+          "properties": {
+            "name": [
+              "shortText",
+              "longText"
+            ],
+            "done": [
+              "boolean"
+            ],
+            "parentId": [
+              "longText"
+            ],
+            "listId": [
+              "longText"
+            ],
+            "order": [
+              "numericValue"
+            ]
+          },
+          "supportsMultiple": true,
+          "callerPermissions": [
+            "ReadTasks"
+          ],
+          "suggestedRefreshIntervalSec": 300
+        },
+        {
+          "category": "tasks",
+          "items": [
             "status"
           ],
           "properties": {
@@ -155,7 +184,7 @@
       "actions": [
         {
           "name": "select_list",
-          "description": "Choose the list whose tasks tasks/task serves. Use an instanceId from tasks/list.",
+          "description": "Choose the list whose tasks tasks/task and tasks/completed serve. Use an instanceId from tasks/list.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -184,7 +213,7 @@
             "properties": {
               "uid": {
                 "type": "string",
-                "description": "instanceId from tasks/task."
+                "description": "instanceId from tasks/task or tasks/completed."
               },
               "done": {
                 "type": "boolean"
@@ -201,7 +230,8 @@
             "additionalProperties": false
           },
           "targets": [
-            "tasks/task/done"
+            "tasks/task/done",
+            "tasks/completed/done"
           ],
           "callerPermissions": [
             "WriteTasks"
