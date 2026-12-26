@@ -76,9 +76,9 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 }
 
-static void prv_select(uint16_t row, void *context) {
+static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
   const Detail *detail = context;
-  const int16_t subtask = prv_subtask(detail, row);
+  const int16_t subtask = prv_subtask(detail, index->row);
   if (subtask >= 0) {
     detail_window_push(detail->tasks, detail->tasks->items[subtask].key);
   }
@@ -86,12 +86,12 @@ static void prv_select(uint16_t row, void *context) {
 
 static void prv_window_load(Window *window) {
   Detail *detail = window_get_user_data(window);
-  detail->page.select = prv_select;
   detail->page.context = detail;
   page_init(&detail->page, window, (MenuLayerCallbacks) {
     .get_num_rows = prv_get_num_rows,
     .get_cell_height = prv_get_cell_height,
     .draw_row = prv_draw_row,
+    .select_click = prv_select,
   });
   page_show_menu(&detail->page);
 }

@@ -87,7 +87,10 @@ Permissions:
 5. Colors: follow the watch's dark mode (off, on, scheduled) and accent color. The C SDK doesn't offer
    them, so PebbleKit JS reads them from the source `watch/text_setting` and passes them on. The
    watch keeps the last ones for the next start.
-6. From milestone 4: a "New" entry with dictation (task or subtask).
+6. Touch, through the system's touch navigation: swipe up or down to scroll, tap a row to select it,
+   tap the selected row to open it, swipe right to go back, tap a message to try again. Everything
+   works with the buttons too.
+7. From milestone 4: a "New" entry with dictation (task or subtask).
 
 ## Robustness
 - Send data in pieces and wait for the acknowledgement before the next piece.

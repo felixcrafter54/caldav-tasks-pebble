@@ -7,7 +7,8 @@
 static void prv_select(ClickRecognizerRef recognizer, void *context) {
   Page *page = context;
   if (page_menu_visible(page)) {
-    page->select(menu_layer_get_selected_index(page->menu).row, page->context);
+    MenuIndex index = menu_layer_get_selected_index(page->menu);
+    page->select(page->menu, &index, page->context);
   } else if (page->retry) {
     page->retry(page->context);
   }
@@ -30,10 +31,10 @@ static void prv_click_config(void *context) {
 void page_init(Page *page, Window *window, MenuLayerCallbacks callbacks) {
   Layer *root = window_get_root_layer(window);
   page->window = window;
+  page->select = callbacks.select_click;
 
   page->menu = menu_layer_create(layer_get_bounds(root));
   menu_layer_set_callbacks(page->menu, page->context, callbacks);
-  layer_add_child(root, menu_layer_get_layer(page->menu));
 
   page->text = text_layer_create(layer_get_bounds(root));
   text_layer_set_font(page->text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
@@ -65,17 +66,22 @@ void page_show_message(Page *page, const char *text) {
     layer_set_frame(layer, area);
   }
   layer_set_hidden(layer, false);
-  layer_set_hidden(menu_layer_get_layer(page->menu), true);
+  // Taken out rather than hidden: a hidden menu still catches the taps meant for the message
+  layer_remove_from_parent(menu_layer_get_layer(page->menu));
+  page->menu_visible = false;
 }
 
 void page_show_menu(Page *page) {
   layer_set_hidden(text_layer_get_layer(page->text), true);
-  layer_set_hidden(menu_layer_get_layer(page->menu), false);
+  if (!page->menu_visible) {
+    layer_add_child(window_get_root_layer(page->window), menu_layer_get_layer(page->menu));
+    page->menu_visible = true;
+  }
   menu_layer_reload_data(page->menu);
 }
 
 bool page_menu_visible(const Page *page) {
-  return !layer_get_hidden(menu_layer_get_layer(page->menu));
+  return page->menu_visible;
 }
 
 void page_apply_theme(Page *page) {

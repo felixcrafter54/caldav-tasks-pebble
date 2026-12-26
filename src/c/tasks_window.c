@@ -49,8 +49,8 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
   }
 }
 
-static void prv_select(uint16_t row, void *context) {
-  const int16_t task = prv_task(row);
+static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
+  const int16_t task = prv_task(index->row);
   if (task >= 0) {
     detail_window_push(&s_tasks, s_tasks.items[task].key);
   }
@@ -70,11 +70,12 @@ static void prv_show(void) {
 }
 
 static void prv_window_load(Window *window) {
-  s_page = (Page) { .select = prv_select, .retry = prv_retry };
+  s_page = (Page) { .retry = prv_retry };
   page_init(&s_page, window, (MenuLayerCallbacks) {
     .get_num_rows = prv_get_num_rows,
     .get_cell_height = prv_get_cell_height,
     .draw_row = prv_draw_row,
+    .select_click = prv_select,
   });
   // The tasks from last time first, if it was the same list
   if (cache_load(CacheTasks, s_list_key, &s_tasks) && s_tasks.count > 0) {
