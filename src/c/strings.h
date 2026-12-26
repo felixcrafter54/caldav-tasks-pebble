@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdbool.h>
+
 // Values matching ERRORS in src/pkjs/index.js
 typedef enum {
   ErrorUnknown = 0,
@@ -16,6 +18,8 @@ typedef enum {
 typedef enum {
   StringLoading,
   StringNoLists,
+  StringNoTasks,
+  StringMore,
   StringNoAnswer,
   StringNoPhone,
   StringCount
@@ -24,3 +28,7 @@ typedef enum {
 // Texts in the watch's language: German or, for every other language, English.
 const char *string_get(StringId id);
 const char *string_for_error(int code);
+const char *string_for_timeout(void);
+
+// A passing problem, which shouldn't push away what is already on screen
+bool error_is_outage(int code);

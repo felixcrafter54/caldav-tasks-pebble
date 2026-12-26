@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { truncate, byteLength } = require('../src/pkjs/text');
 const Sender = require('../src/pkjs/sender');
+const items = require('../src/pkjs/items');
+const themeMessage = require('../src/pkjs/theme');
 
 test('truncates without breaking UTF-8', () => {
   assert.strictEqual(truncate('Shopping', 63), 'Shopping');
@@ -20,7 +22,7 @@ test('waits for each acknowledgement and retries on failure', async () => {
     sent.push(n);
     setImmediate(sent.length === 2 ? fail : ok);
   });
-  sender.send([1, 2, 3]);
+  sender.send('a', [1, 2, 3]);
   assert.deepStrictEqual(sent, [1]);
   await new Promise((r) => setTimeout(r, 500));
   assert.deepStrictEqual(sent, [1, 2, 2, 3]);
@@ -30,11 +32,50 @@ test('a newer state replaces the old one without overlapping', () => {
   const sent = [];
   let ok;
   const sender = new Sender((n, onSuccess) => { sent.push(n); ok = onSuccess; });
-  sender.send(['a1', 'a2']);
-  sender.send(['b1', 'b2']);
+  sender.send('items', ['a1', 'a2']);
+  sender.send('theme', ['t']);
+  sender.send('items', ['b1', 'b2']);
   assert.deepStrictEqual(sent, ['a1']);
-  ok(); ok(); ok();
-  assert.deepStrictEqual(sent, ['a1', 'b1', 'b2']);
+  ok(); ok(); ok(); ok();
+  assert.deepStrictEqual(sent, ['a1', 't', 'b1', 'b2']);
+});
+
+test('packs items for the watch, whole ones only', () => {
+  const [chunk] = items.packAll([{ id: 'x', name: 'Käse', parent: -1, done: true }], 1000);
+  const key = Buffer.alloc(4);
+  key.writeInt32LE(items.keyOf('x'));
+  assert.deepStrictEqual(chunk, { index: 0, data: [...key, 255, 255, 1, 5, ...Buffer.from('Käse')] });
+
+  const many = Array.from({ length: 200 }, (_, i) => ({ id: 'id' + i, name: '🛒 ä%'.repeat(i), parent: i - 1, done: false }));
+  const chunks = items.packAll(many, 1000);
+  let count = 0;
+  for (const { index, data } of chunks) {
+    assert.ok(data.length <= 1000);
+    assert.strictEqual(index, count);
+    for (let at = 0; at < data.length; at += 8 + data[at + 7], count++) {
+      assert.ok(data[at + 7] <= 100);
+      assert.ok(!Buffer.from(data.slice(at + 8, at + 8 + data[at + 7])).toString().includes('\ufffd'));
+      assert.strictEqual(Buffer.from(data).readInt16LE(at + 4), count - 1);
+    }
+  }
+  assert.strictEqual(count, 200);
+});
+
+test('turns parent ids into indexes', () => {
+  const task = (id, parentId, done) => ({
+    instanceId: id,
+    properties: { name: { longText: { text: id } }, parentId: { longText: { text: parentId } }, done: { boolean: { value: done } } },
+  });
+  assert.deepStrictEqual(items.fromTasks([task('a', '', false), task('b', 'a', true)]), [
+    { id: 'a', name: 'a', parent: -1, done: false }, { id: 'b', name: 'b', parent: 0, done: true },
+  ]);
+});
+
+test('reads dark mode and accent color from the watch settings', () => {
+  const setting = (instanceId, text) => ({ instanceId, properties: { value: { shortText: { text } } } });
+  assert.deepStrictEqual(themeMessage([setting('darkMode', 'Schedule'), setting('darkModeSchedule', '20:30-06:15'),
+    setting('themeHighlightColor', 'Sunset Orange')]), { DARK_MODE: 2, DARK_START: 1230, DARK_END: 375, ACCENT: 0xf5 });
+  assert.deepStrictEqual(themeMessage([]), { DARK_MODE: 0, DARK_START: 1140, DARK_END: 420, ACCENT: 0xcb });
 });
 
 test('the UUID in PebbleKit JS matches package.json', () => {
