@@ -147,3 +147,7 @@ The build combines `src/plugin/*.js` into `plugin.js`, because the SDK doesn't r
 a plugin. Don't edit that file.
 
 [store/LISTING.md](store/LISTING.md) holds the texts, icons and screenshots for the appstore.
+
+## License
+
+[GPL-3.0](LICENSE)
