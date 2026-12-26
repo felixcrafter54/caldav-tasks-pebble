@@ -6,7 +6,7 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | --- | --- |
 | App name | CalDAV Tasks |
 | Category | Tools & Utilities |
-| Version | 1.0.0 |
+| Version | 1.0.1 |
 | Platforms | gabbro (Pebble Round 2), emery (Pebble Time 2), flint (Pebble 2 Duo) |
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
@@ -51,6 +51,14 @@ Du brauchst einen CalDAV-Server, der Aufgaben (VTODO) speichert und über HTTPS 
 Datenschutz: Dein Handy spricht direkt mit deinem Server, ohne einen Dienst von uns dazwischen. Dein Passwort liegt im sicheren Speicher des Handys und geht nur an den Server, den du einträgst. Spracheingaben wandelt die Diktierfunktion von Pebble in Text um.
 
 Nicht enthalten: Fälligkeitsdaten, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
+```
+
+## Release notes for 1.0.1
+
+```text
+Fixes for touch: lists no longer jump back while you scroll, the buttons go on from where you scrolled to, and touch is released when the app closes.
+
+Verbesserungen bei Touch: Listen springen beim Scrollen nicht mehr zurück, die Tasten machen dort weiter, wo du hingescrollt hast, und Touch wird beim Beenden der App wieder freigegeben.
 ```
 
 ## Release notes for 1.0.0
