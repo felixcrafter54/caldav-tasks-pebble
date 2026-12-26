@@ -1,10 +1,13 @@
 #include "phone.h"
+#include "strings.h"
 #include "theme.h"
 
 #define INBOX_BYTES 1200 // for MAX_DATA in src/pkjs/index.js, plus the other fields
 #define OUTBOX_BYTES 64
 #define TIMEOUT_MS 30000
 #define RETRY_MS 1000
+#define CHANGE_TIMEOUT_S 40
+#define MAX_CHANGES 16
 
 static PhoneHandlers s_handlers;
 
@@ -12,7 +15,22 @@ static PhoneHandlers s_handlers;
 static bool s_waiting;
 static View s_view;
 static uint32_t s_list_key;
+static bool s_request_unsent;
 static AppTimer *s_timeout;
+
+// Tasks completed or reopened on the watch, until the phone says how it went. Oldest first.
+typedef struct {
+  uint32_t list_key;
+  uint32_t task_key;
+  bool done;
+  bool sent;
+  time_t since;
+} Change;
+static Change s_changes[MAX_CHANGES];
+static int s_change_count;
+static AppTimer *s_change_timer;
+
+static bool s_sending; // a message is on its way to the phone
 static AppTimer *s_retry;
 
 // What is being transferred
@@ -34,7 +52,7 @@ static void prv_stop_waiting(void) {
     app_comm_set_sniff_interval(SNIFF_INTERVAL_NORMAL);
   }
   prv_cancel(&s_timeout);
-  prv_cancel(&s_retry);
+  s_request_unsent = false;
 }
 
 static void prv_timed_out(void *context) {
@@ -43,33 +61,125 @@ static void prv_timed_out(void *context) {
   s_handlers.timed_out(s_view, s_list_key);
 }
 
-static void prv_send_request(void *context);
+static void prv_send_next(void);
+
+static void prv_retry(void *context) {
+  s_retry = NULL;
+  prv_send_next();
+}
 
 static void prv_retry_later(void) {
-  if (s_waiting && !s_retry) {
-    s_retry = app_timer_register(RETRY_MS, prv_send_request, NULL);
+  if (!s_retry) {
+    s_retry = app_timer_register(RETRY_MS, prv_retry, NULL);
   }
 }
 
-static void prv_send_request(void *context) {
-  s_retry = NULL;
+static int prv_find_change(uint32_t list_key, uint32_t task_key) {
+  for (int i = 0; i < s_change_count; i++) {
+    if (s_changes[i].task_key == task_key && s_changes[i].list_key == list_key) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+static void prv_remove_change(int index) {
+  s_change_count--;
+  memmove(&s_changes[index], &s_changes[index + 1], (s_change_count - index) * sizeof(Change));
+}
+
+// Sends the request, if there is one, or else the oldest change that wasn't sent yet.
+static void prv_send_next(void) {
+  Change *change = NULL;
+  for (int i = 0; i < s_change_count && !change; i++) {
+    change = s_changes[i].sent ? NULL : &s_changes[i];
+  }
+  const bool request = s_waiting && s_request_unsent;
+  if (s_sending || (!request && !change)) {
+    return;
+  }
   DictionaryIterator *message;
   if (app_message_outbox_begin(&message) != APP_MSG_OK) {
     prv_retry_later();
     return;
   }
-  if (s_view == ViewTasks) {
+  if (!request) {
+    dict_write_int32(message, MESSAGE_KEY_TASK, (int32_t)change->task_key);
+    dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)change->list_key);
+    dict_write_uint8(message, MESSAGE_KEY_SET_DONE, change->done);
+  } else if (s_view == ViewTasks) {
     dict_write_int32(message, MESSAGE_KEY_OPEN_LIST, (int32_t)s_list_key);
   } else {
     dict_write_uint8(message, MESSAGE_KEY_RELOAD, 1);
   }
   if (app_message_outbox_send() != APP_MSG_OK) {
     prv_retry_later();
+    return;
+  }
+  s_sending = true;
+  if (request) {
+    s_request_unsent = false;
+  } else {
+    change->sent = true;
   }
 }
 
+static void prv_outbox_sent(DictionaryIterator *message, void *context) {
+  s_sending = false;
+  prv_send_next();
+}
+
 static void prv_outbox_failed(DictionaryIterator *message, AppMessageResult reason, void *context) {
+  s_sending = false;
+  const Tuple *task = dict_find(message, MESSAGE_KEY_TASK);
+  if (task) {
+    const int index = prv_find_change(dict_find(message, MESSAGE_KEY_LIST)->value->int32, task->value->int32);
+    if (index >= 0) {
+      s_changes[index].sent = false;
+    }
+  } else {
+    s_request_unsent = true;
+  }
   prv_retry_later();
+}
+
+// Gives up on changes the phone hasn't answered for too long
+static void prv_check_changes(void *context) {
+  s_change_timer = NULL;
+  const time_t now = time(NULL);
+  while (s_change_count > 0 && now - s_changes[0].since >= CHANGE_TIMEOUT_S) {
+    const Change change = s_changes[0];
+    prv_remove_change(0);
+    s_handlers.change_failed(change.list_key, change.task_key, change.done, CHANGE_TIMED_OUT);
+  }
+  if (s_change_count > 0) {
+    s_change_timer = app_timer_register(1000, prv_check_changes, NULL);
+  }
+}
+
+bool phone_set_done(uint32_t list_key, uint32_t task_key, bool done) {
+  const int index = prv_find_change(list_key, task_key);
+  if (index >= 0) {
+    prv_remove_change(index); // the new one goes to the end, so that the oldest stays first
+  } else if (s_change_count == MAX_CHANGES) {
+    return false;
+  }
+  s_changes[s_change_count++] = (Change) {
+    .list_key = list_key, .task_key = task_key, .done = done, .since = time(NULL),
+  };
+  if (!s_change_timer) {
+    s_change_timer = app_timer_register(1000, prv_check_changes, NULL);
+  }
+  prv_send_next();
+  return true;
+}
+
+bool phone_get_change(uint32_t list_key, uint32_t task_key, bool *done) {
+  const int index = prv_find_change(list_key, task_key);
+  if (index >= 0) {
+    *done = s_changes[index].done;
+  }
+  return index >= 0;
 }
 
 static void prv_start_waiting(View view, uint32_t list_key) {
@@ -88,12 +198,14 @@ void phone_expect_lists(void) {
 
 void phone_request_lists(void) {
   prv_start_waiting(ViewLists, 0);
-  prv_send_request(NULL);
+  s_request_unsent = true;
+  prv_send_next();
 }
 
 void phone_request_tasks(uint32_t list_key) {
   prv_start_waiting(ViewTasks, list_key);
-  prv_send_request(NULL);
+  s_request_unsent = true;
+  prv_send_next();
 }
 
 static int32_t prv_int(DictionaryIterator *message, uint32_t key) {
@@ -114,9 +226,26 @@ static void prv_answered(View view, uint32_t list_key) {
 
 static void prv_inbox_received(DictionaryIterator *message, void *context) {
   if (dict_find(message, MESSAGE_KEY_READY)) {
-    // A request from before the phone's side was running got lost
-    if (s_waiting && s_view == ViewTasks) {
-      prv_send_request(NULL);
+    // Whatever was sent before the phone's side was running got lost
+    s_request_unsent = s_waiting && s_view == ViewTasks;
+    for (int i = 0; i < s_change_count; i++) {
+      s_changes[i].sent = false;
+    }
+    prv_send_next();
+    return;
+  }
+
+  if (dict_find(message, MESSAGE_KEY_TASK)) {
+    const uint32_t list_key = prv_int(message, MESSAGE_KEY_LIST);
+    const uint32_t task_key = prv_int(message, MESSAGE_KEY_TASK);
+    const bool done = prv_int(message, MESSAGE_KEY_SET_DONE) != 0;
+    const int index = prv_find_change(list_key, task_key);
+    // Otherwise it was changed again since, and that answer is still to come
+    if (index >= 0 && s_changes[index].done == done) {
+      prv_remove_change(index);
+      if (dict_find(message, MESSAGE_KEY_ERROR)) {
+        s_handlers.change_failed(list_key, task_key, done, prv_int(message, MESSAGE_KEY_ERROR));
+      }
     }
     return;
   }
@@ -182,6 +311,7 @@ static void prv_inbox_received(DictionaryIterator *message, void *context) {
 void phone_init(PhoneHandlers handlers) {
   s_handlers = handlers;
   app_message_register_inbox_received(prv_inbox_received);
+  app_message_register_outbox_sent(prv_outbox_sent);
   app_message_register_outbox_failed(prv_outbox_failed);
   app_message_open(INBOX_BYTES, OUTBOX_BYTES);
 }
@@ -189,5 +319,7 @@ void phone_init(PhoneHandlers handlers) {
 void phone_deinit(void) {
   app_message_deregister_callbacks();
   prv_stop_waiting();
+  prv_cancel(&s_retry);
+  prv_cancel(&s_change_timer);
   prv_discard_incoming();
 }

@@ -4,7 +4,7 @@
 // On the round display the rows above and below the selected one lose their corners
 #define BOX_X 44
 #define BOX_RADIUS 8
-#define TEXT_X 62
+#define TEXT_X TASK_ROW_BOX_RIGHT
 #define TEXT_RIGHT 34
 #define TITLE_LINE 24
 #define ROW_HEIGHT 60

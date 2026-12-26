@@ -6,6 +6,7 @@ const { truncate, byteLength } = require('../src/pkjs/text');
 const Sender = require('../src/pkjs/sender');
 const items = require('../src/pkjs/items');
 const themeMessage = require('../src/pkjs/theme');
+const Tasks = require('../src/pkjs/tasks');
 
 test('truncates without breaking UTF-8', () => {
   assert.strictEqual(truncate('Shopping', 63), 'Shopping');
@@ -66,7 +67,7 @@ test('turns parent ids into indexes', () => {
     instanceId: id,
     properties: { name: { longText: { text: id } }, parentId: { longText: { text: parentId } }, done: { boolean: { value: done } } },
   });
-  assert.deepStrictEqual(items.fromTasks([task('a', '', false), task('b', 'a', true)]), [
+  assert.deepStrictEqual(items.withIndexes(items.fromTasks([task('a', '', false), task('b', 'a', true)])), [
     { id: 'a', name: 'a', parent: -1, done: false }, { id: 'b', name: 'b', parent: 0, done: true },
   ]);
 });

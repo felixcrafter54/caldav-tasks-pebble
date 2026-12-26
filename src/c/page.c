@@ -1,8 +1,23 @@
 #include "page.h"
+#include "task_row.h"
 #include "theme.h"
 
 #define MARGIN 24
 #define REPEAT_MS 150
+#define LONG_PRESS_MS 500
+
+// Where the last touch began: the menu only says which row was tapped
+static int16_t s_touch_x;
+
+static void prv_touched(const TouchEvent *event, void *context) {
+  if (event->type == TouchEvent_Touchdown) {
+    s_touch_x = event->x;
+  }
+}
+
+void page_touch_init(void) {
+  touch_service_subscribe(prv_touched, NULL);
+}
 
 static void prv_select(ClickRecognizerRef recognizer, void *context) {
   Page *page = context;
@@ -11,6 +26,14 @@ static void prv_select(ClickRecognizerRef recognizer, void *context) {
     page->select(page->menu, &index, page->context);
   } else if (page->retry) {
     page->retry(page->context);
+  }
+}
+
+static void prv_long_select(ClickRecognizerRef recognizer, void *context) {
+  Page *page = context;
+  if (page->toggle && page_menu_visible(page)) {
+    MenuIndex index = menu_layer_get_selected_index(page->menu);
+    page->toggle(page->menu, &index, page->context);
   }
 }
 
@@ -24,6 +47,7 @@ static void prv_down(ClickRecognizerRef recognizer, void *context) {
 
 static void prv_click_config(void *context) {
   window_single_click_subscribe(BUTTON_ID_SELECT, prv_select);
+  window_long_click_subscribe(BUTTON_ID_SELECT, LONG_PRESS_MS, prv_long_select, NULL);
   window_single_repeating_click_subscribe(BUTTON_ID_UP, REPEAT_MS, prv_up);
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, REPEAT_MS, prv_down);
 }
@@ -31,7 +55,6 @@ static void prv_click_config(void *context) {
 void page_init(Page *page, Window *window, MenuLayerCallbacks callbacks) {
   Layer *root = window_get_root_layer(window);
   page->window = window;
-  page->select = callbacks.select_click;
 
   page->menu = menu_layer_create(layer_get_bounds(root));
   menu_layer_set_callbacks(page->menu, page->context, callbacks);
@@ -90,4 +113,9 @@ void page_apply_theme(Page *page) {
   menu_layer_set_highlight_colors(page->menu, theme_accent(), theme_on_accent());
   text_layer_set_text_color(page->text, theme_foreground());
   layer_mark_dirty(menu_layer_get_layer(page->menu));
+}
+
+void page_tapped(Page *page, MenuIndex *index) {
+  const bool on_box = s_touch_x < TASK_ROW_BOX_RIGHT;
+  (on_box && page->toggle ? page->toggle : page->select)(page->menu, index, page->context);
 }
