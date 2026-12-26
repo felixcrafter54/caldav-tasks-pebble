@@ -8,6 +8,7 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | Category | Tools & Utilities |
 | Version | 1.0.0 |
 | Platform | gabbro (Pebble Round 2) |
+| Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
 | Large icon | `store/icon_large_144.png` |
 | Screenshots | `store/screenshots/`, in the order of their numbers |

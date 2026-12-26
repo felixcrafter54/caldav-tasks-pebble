@@ -1,28 +1,141 @@
+<img src="store/icon_large_144.png" alt="" width="72" align="right">
+
 # CalDAV Tasks for Pebble
 
-A watchapp for the Pebble Round 2 (`gabbro`) that shows the task lists (VTODO) of your own CalDAV
-server, such as Radicale. The app is in English and German.
+Your CalDAV task lists on your wrist, straight from your own server. A watchapp for the
+Pebble Round 2 (`gabbro`), in English and German.
 
-It is being built in milestones, see [SPEC.md](SPEC.md). So far it shows your lists, their open
-tasks and the subtasks, completes and reopens them, and adds
-new ones by voice. It follows the watch's dark mode and accent color.
+<p>
+  <img src="store/screenshots/gabbro_1_tasks.png" alt="A list with open tasks" width="180">
+  <img src="store/screenshots/gabbro_2_details.png" alt="A task with its subtasks" width="180">
+  <img src="store/screenshots/gabbro_5_dark.png" alt="The same list in dark mode" width="180">
+</p>
+
+- See your lists, open tasks and subtasks
+- Complete tasks, or mark them as open again
+- Add tasks and subtasks by voice
+- Look up what you completed last
+- Use the buttons or touch
+- Follows the watch's dark mode and accent color
+- Comes with a [plugin](#use-your-tasks-in-another-app) that other Pebble apps can use
+
+Not included: due dates, deleting tasks, changes while offline, more than one account.
+
+## Setting it up
+
+You need the Pebble mobile app 2.0.0 or later and a CalDAV server that stores tasks (VTODO) and is
+reachable over HTTPS with a valid certificate. It is developed with
+[Radicale](https://radicale.org).
+
+1. Install CalDAV Tasks and allow the permissions it asks for.
+2. Open its settings in the Pebble app.
+3. Enter the server address, your user name and an app password, then tap "Save and test".
+
+## Privacy
+
+Your phone talks directly to your server, with no service in between. The password is kept in the
+phone's secure storage and is only sent to the server you enter. Voice input is turned into text by
+Pebble's own dictation.
+
+## Use your tasks in another app
+
+The `.pbw` contains a plugin, so any watchface or watchapp can show and change the same tasks. The
+user needs CalDAV Tasks installed and set up, and has to allow the access. Your app never sees the
+password.
+
+The basics are in Pebble's guide,
+[Using and Writing Plugins](https://developer.repebble.com/guides/plugins/preview/).
+
+**1. Declare the permissions** in the `pebble` block of your `package.json`:
+
+```json
+"usesPermissions": [
+  {
+    "name": "ReadTasks",
+    "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
+    "reason": "To show your tasks on the watchface",
+    "required": true
+  }
+]
+```
+
+To invoke actions, add `InvokeAction` with the same `plugin`. To change tasks, also add `WriteTasks`.
+
+**2. Read the tasks** in PebbleKit JS:
+
+```js
+var CALDAV_TASKS = '8941bea8-f086-4eae-b077-5329813e4ef1';
+
+Pebble.addEventListener('ready', function () {
+  Pebble.subscribeToSource({
+    category: 'tasks',
+    item: 'task',
+    plugin: CALDAV_TASKS,
+    onData: function (data) {
+      data.instances.forEach(function (task) {
+        console.log(task.instanceId, task.properties.name.shortText.text);
+      });
+    },
+    onError: function (error) { console.log(error.code); },
+  });
+});
+```
+
+**3. Change a task**, if you need to:
+
+```js
+Pebble.invokeAction({
+  plugin: CALDAV_TASKS,
+  action: 'set_done',
+  args: { uid: task.instanceId, done: true, listId: task.properties.listId.longText.text },
+}).then(function (result) {
+  console.log(result.ok ? 'Saved' : result.message);
+});
+```
+
+### Sources
+
+All need `ReadTasks`.
+
+| Source | One instance per | Properties |
+| --- | --- | --- |
+| `tasks/list` | list | `name` |
+| `tasks/task` | open task of the selected list, and each of its subtasks | `name`, `done`, `parentId`, `listId`, `order` |
+| `tasks/completed` | task completed last in the selected list, and each of its subtasks | as `tasks/task` |
+| `tasks/status` | (only one) | `state`: `OK` or the last error code, `time`: when it was set, in ms |
+
+`parentId` is empty for a task that isn't a subtask. `order` is missing if the task has none.
+
+### Actions
+
+| Action | Arguments | Permission, besides `InvokeAction` |
+| --- | --- | --- |
+| `select_list` | `listId` | `ReadTasks` |
+| `set_done` | `uid`, `done`, `listId`? | `WriteTasks` |
+| `add_task` | `title`, `listId`?, `parentUid`?, `uid`? | `WriteTasks` |
+
+`listId`, `uid` and `parentUid` are the `instanceId`s from the sources. If a change fails, `message`
+is an error code, such as `GONE` or `CONFLICT`.
+
+**The selected list is shared.** There is one for all apps: `select_list` in your app also changes
+what others get from `tasks/task`, and opening a list on the watch changes what you get. Check
+`listId` on the tasks, and always pass `listId` when you change something. Until a list has been
+selected, `tasks/task` is empty.
 
 ## How it works
-
-One `.pbw` holds three parts:
 
 | Part | Where | What it does |
 | --- | --- | --- |
 | Plugin | `src/plugin/` | Talks to the CalDAV server, runs on the phone |
 | PebbleKit JS | `src/pkjs/` | Passes the plugin's data on to the watch |
 | Watchapp | `src/c/` | The user interface |
+| Settings page | `config.html` | Server address and credentials |
 
-`config.html` is the settings page. Your password is kept in the phone's secure storage and is only
-sent to the server you enter. There is no server in between.
+[SPEC.md](SPEC.md) has the details.
 
 ## Building
 
-Needs SDK 4.44 or later, `pebble-tool` 5.1.0 or later and the Pebble mobile app 2.0.0 or later.
+Needs SDK 4.44 or later and `pebble-tool` 5.1.0 or later. The tests need Node.js.
 
 ```bash
 node --test
