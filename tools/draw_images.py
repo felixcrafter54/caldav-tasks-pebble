@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Draws the app's icons: the menu icon for the watch and the two store icons. Needs Pillow."""
+"""Draws the menu icon for the watch, and the icons and banners for the store.
+
+Needs Pillow, the Lato font (Debian and Ubuntu: fonts-lato) and the GIFs in store/screenshots.
+"""
 import os
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont, ImageSequence
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 GREEN = (31, 111, 74, 255)  # as on the settings page
 WHITE = (255, 255, 255, 255)
 BLACK = (0, 0, 0, 255)
+LIGHT_GREEN = (205, 232, 217, 255)
+BEZEL = (22, 26, 24, 255)
+FONT = '/usr/share/fonts/truetype/lato/Lato-%s.ttf'
 SCALE = 8  # drawn larger and scaled down, for smooth edges
 
 
@@ -50,6 +56,40 @@ def menu_icon():
     return image.resize((25, 25), Image.LANCZOS)
 
 
+def watch_screen(platform, height):
+    """The screen after the first task was completed in the GIF."""
+    with Image.open(os.path.join(ROOT, 'store', 'screenshots', platform + '_1_complete.gif')) as gif:
+        when = 0
+        for frame in ImageSequence.Iterator(gif):
+            when += frame.info['duration']
+            if when > 3700:
+                break
+        screen = frame.convert('RGBA')
+    # Enlarged without blur first, to keep the pixels of the text sharp
+    screen = screen.resize((screen.width * 8, screen.height * 8), Image.NEAREST)
+    return screen.resize((round(height * screen.width / screen.height), height), Image.LANCZOS)
+
+
+def banner(platform):
+    """The name on the left, the app on this watch on the right."""
+    s = 4
+    image = Image.new('RGBA', (720 * s, 320 * s), GREEN)
+    draw = ImageDraw.Draw(image)
+    draw.text((40 * s, 158 * s), 'CalDAV Tasks', WHITE, ImageFont.truetype(FONT % 'Black', 58 * s), 'ls')
+    draw.text((42 * s, 202 * s), 'Your task lists on your wrist', LIGHT_GREEN,
+              ImageFont.truetype(FONT % 'Medium', 26 * s), 'ls')
+    screen = watch_screen(platform, 256 * s)
+    x, y = 562 * s - screen.width // 2, 32 * s
+    edge = 12 * s
+    around = (x - edge, y - edge, x + screen.width + edge, y + screen.height + edge)
+    if screen.width == screen.height:
+        draw.ellipse(around, fill=BEZEL)
+    else:
+        draw.rounded_rectangle(around, 22 * s, fill=BEZEL)
+    image.paste(screen, (x, y), screen)
+    return image.resize((720, 320), Image.LANCZOS).convert('RGB')
+
+
 def save(image, *path):
     image.save(os.path.join(ROOT, *path), optimize=True)
 
@@ -57,3 +97,5 @@ def save(image, *path):
 save(menu_icon(), 'resources', 'images', 'menu_icon.png')
 save(store_icon(80), 'store', 'icon_small_80.png')
 save(store_icon(144), 'store', 'icon_large_144.png')
+for name in ('emery', 'flint', 'gabbro'):
+    save(banner(name), 'store', 'banner_%s.png' % name)

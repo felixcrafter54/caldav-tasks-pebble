@@ -11,48 +11,58 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
 | Large icon | `store/icon_large_144.png` |
-| Screenshots | `store/screenshots/`, by platform, in the order of their numbers |
+| Banners | `store/banner_<platform>.png`, one per platform |
+| Screenshots | `store/screenshots/`, five per platform, two of them GIFs, in the order of their numbers |
+
+Banners can only be uploaded in the Developer Dashboard, not with `pebble publish`. When replacing the
+screenshots, remove the old ones there too: there is room for five per platform.
 
 The store has a single description field, so both languages go into it, English first.
 
 ## Description
 
 ```text
-Your CalDAV task lists on your wrist, straight from your own server.
+Check off your tasks right from your wrist. CalDAV Tasks shows the task lists from your own server, with no extra service and no extra account.
 
-- See your lists, open tasks and subtasks
-- Complete tasks, or mark them as open again
-- Add tasks and subtasks by voice
-- Look up what you completed last
-- Use the buttons, or touch where your watch has it
-- Follows your watch's dark mode and accent color, or stays light or dark
-- Choose the list to open at the start and which lists to show, and turn touch or vibration off
+- Check off tasks and subtasks with one long press, or a tap where your watch has touch
+- Add tasks by voice
+- All your lists, with progress for tasks that have subtasks
+- Completed something by mistake? Find it again and mark it as open
+- Matches your watch's dark mode and accent color
+- Make it yours: start list, hidden lists, vibration and more
 - In English and German
 
-You need a CalDAV server that stores tasks (VTODO) and is reachable over HTTPS, for example Radicale. After installing, open the settings in the Pebble app and enter the server address, your user name and an app password.
+WHAT YOU NEED
+A CalDAV server that stores tasks (VTODO) and is reachable over HTTPS, for example Radicale. After installing, open the settings in the Pebble app and enter the server address, your user name and an app password.
 
-Privacy: your phone talks directly to your server, with no service of ours in between. Your password is kept in the phone's secure storage and is only sent to the server you enter. Voice input is turned into text by Pebble's own dictation.
+PRIVACY
+Your phone talks directly to your server. Your password is kept in the phone's secure storage and is only sent to the server you enter. Voice input is turned into text by Pebble's own dictation.
 
-Not included: due dates, deleting tasks, changes while offline, more than one account.
+NOT INCLUDED
+Due dates, deleting tasks, changes while offline, more than one account.
 
 ---
 
-Deine CalDAV-Aufgabenlisten am Handgelenk, direkt von deinem eigenen Server.
+DEUTSCH
 
-- Listen, offene Aufgaben und Unteraufgaben ansehen
-- Aufgaben erledigen oder wieder als offen markieren
-- Aufgaben und Unteraufgaben per Sprache hinzufügen
-- Nachsehen, was du zuletzt erledigt hast
-- Bedienung mit Tasten, oder mit Touch, wenn die Uhr es hat
-- Übernimmt Dunkelmodus und Akzentfarbe der Uhr, oder bleibt hell oder dunkel
-- Startliste und angezeigte Listen auswählen, Touch oder Vibration ausschalten
+Hake deine Aufgaben direkt am Handgelenk ab. CalDAV Tasks zeigt die Aufgabenlisten von deinem eigenen Server, ohne zusätzlichen Dienst und ohne zusätzliches Konto.
+
+- Aufgaben und Unteraufgaben abhaken: einmal lange drücken, oder antippen, wenn deine Uhr Touch hat
+- Aufgaben per Sprache hinzufügen
+- Alle deine Listen, mit Fortschritt bei Aufgaben mit Unteraufgaben
+- Aus Versehen erledigt? Wiederfinden und als offen markieren
+- Passt sich Dunkelmodus und Akzentfarbe deiner Uhr an
+- Nach deinem Geschmack: Startliste, ausgeblendete Listen, Vibration und mehr
 - Auf Deutsch und Englisch
 
-Du brauchst einen CalDAV-Server, der Aufgaben (VTODO) speichert und über HTTPS erreichbar ist, zum Beispiel Radicale. Öffne nach der Installation die Einstellungen in der Pebble-App und gib Server-Adresse, Benutzer und App-Passwort ein.
+WAS DU BRAUCHST
+Einen CalDAV-Server, der Aufgaben (VTODO) speichert und über HTTPS erreichbar ist, zum Beispiel Radicale. Öffne nach der Installation die Einstellungen in der Pebble-App und gib Server-Adresse, Benutzer und App-Passwort ein.
 
-Datenschutz: Dein Handy spricht direkt mit deinem Server, ohne einen Dienst von uns dazwischen. Dein Passwort liegt im sicheren Speicher des Handys und geht nur an den Server, den du einträgst. Spracheingaben wandelt die Diktierfunktion von Pebble in Text um.
+DATENSCHUTZ
+Dein Handy spricht direkt mit deinem Server. Dein Passwort liegt im sicheren Speicher des Handys und geht nur an den Server, den du einträgst. Spracheingaben wandelt die Diktierfunktion von Pebble in Text um.
 
-Nicht enthalten: Fälligkeitsdaten, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
+NICHT ENTHALTEN
+Fälligkeitsdaten, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
 ```
 
 ## Release notes for 1.1.0
@@ -104,5 +114,7 @@ Dictation needs no permission: `WatchMicrophone` is only for apps that record au
 
 ## Making the images again
 
-`python3 tools/draw_icons.py` draws the icons (needs Pillow). The screenshots are from the
-emulators with made-up tasks on a local test server. Never use real lists for them.
+1. `python3 tools/demo_server.py` serves made-up tasks on this machine. Never use real lists.
+2. `tools/record_images.py` records the GIFs and the screenshot of completed tasks from the emulators.
+   What it needs is described at its top. The other screenshots were taken with `pebble screenshot`.
+3. `python3 tools/draw_images.py` draws the icons, and the banners with a picture from the GIFs.
