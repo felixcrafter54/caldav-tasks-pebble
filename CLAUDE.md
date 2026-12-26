@@ -1,21 +1,23 @@
 @AGENTS.md
 
-## Projekt: TickDone für Pebble
+## Project: TickDone for Pebble
 
-- Zuerst `SPEC.md` lesen. Vorlage für die CalDAV-Logik liegt in `../tickdone` (nur lesen).
-- Zielplattform ist `gabbro` (Pebble Round 2), nicht `emery`.
-- UI-Texte und Code-Kommentare auf Deutsch.
-- Vor dem Benutzen einer API die passende `.md`-Seite über
-  https://developer.repebble.com/llms.txt nachschlagen.
-- Immer nur einen Meilenstein bearbeiten und danach auf meine Prüfung warten.
+- Read `SPEC.md` first. The model for the CalDAV logic is in `../tickdone` (read only).
+- The target platform is `gabbro` (Pebble Round 2), not `emery`.
+- Everything in this repository is in English: code, comments, documentation and commit messages.
+- The app itself is in German and English. Every text shown to the user exists in both languages:
+  `src/c/strings.c` for the watch, `TEXTS` in `config.html` for the settings page. The plugin and
+  PebbleKit JS pass codes, never texts.
+- Before using an API, look up its `.md` page through https://developer.repebble.com/llms.txt.
+- Work on one milestone at a time, then wait for my review.
 
-### Prüfen
-- `pebble build`, dann `pebble install --emulator gabbro` und einen Screenshot ansehen.
-- `vtodo.js` mit `node --test` testen.
-- Nur gegen den Testbenutzer auf dem Server arbeiten, nie gegen meine echten Listen.
-- Zugangsdaten niemals in Code, Tests oder Commits schreiben.
+### Checking
+- `pebble build`, then `pebble install --emulator gabbro` and look at a screenshot.
+- Run the tests with `node --test`.
+- Only work against the test user on the server, never against my real lists.
+- Never put credentials in code, tests or commits.
 
 ### Git
-- Nicht direkt auf `main` committen, pro Aufgabe ein Branch `feature/<name>`.
-- Kleine Commits mit deutscher Nachricht. Mergen erst nach meinem Review.
-- Push nur nach `origin` (Forgejo). Nicht veröffentlichen (`pebble publish`) ohne meine Zustimmung.
+- Don't commit to `main` directly; use one `feature/<name>` branch per task.
+- Small commits with English messages. Merge only after my review.
+- Push only to `origin` (Forgejo). Don't publish (`pebble publish`) without my consent.
