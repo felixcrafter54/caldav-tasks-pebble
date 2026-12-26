@@ -4,7 +4,7 @@ A watchapp for the Pebble Round 2 (`gabbro`) that shows the task lists (VTODO) o
 server, such as Radicale. The app is in English and German.
 
 It is being built in milestones, see [SPEC.md](SPEC.md). So far it shows your lists, their open
-tasks and the subtasks. It follows the watch's dark mode and accent color.
+tasks and the subtasks, and completes and reopens them. It follows the watch's dark mode and accent color.
 
 ## How it works
 
