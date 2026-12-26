@@ -6,7 +6,7 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | --- | --- |
 | App name | CalDAV Tasks |
 | Category | Tools & Utilities |
-| Version | 1.0.1 |
+| Version | 1.1.0 |
 | Platforms | gabbro (Pebble Round 2), emery (Pebble Time 2), flint (Pebble 2 Duo) |
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
@@ -25,7 +25,8 @@ Your CalDAV task lists on your wrist, straight from your own server.
 - Add tasks and subtasks by voice
 - Look up what you completed last
 - Use the buttons, or touch where your watch has it
-- Follows your watch's dark mode and accent color
+- Follows your watch's dark mode and accent color, or stays light or dark
+- Choose the list to open at the start and which lists to show, and turn touch or vibration off
 - In English and German
 
 You need a CalDAV server that stores tasks (VTODO) and is reachable over HTTPS, for example Radicale. After installing, open the settings in the Pebble app and enter the server address, your user name and an app password.
@@ -43,7 +44,8 @@ Deine CalDAV-Aufgabenlisten am Handgelenk, direkt von deinem eigenen Server.
 - Aufgaben und Unteraufgaben per Sprache hinzufügen
 - Nachsehen, was du zuletzt erledigt hast
 - Bedienung mit Tasten, oder mit Touch, wenn die Uhr es hat
-- Übernimmt Dunkelmodus und Akzentfarbe der Uhr
+- Übernimmt Dunkelmodus und Akzentfarbe der Uhr, oder bleibt hell oder dunkel
+- Startliste und angezeigte Listen auswählen, Touch oder Vibration ausschalten
 - Auf Deutsch und Englisch
 
 Du brauchst einen CalDAV-Server, der Aufgaben (VTODO) speichert und über HTTPS erreichbar ist, zum Beispiel Radicale. Öffne nach der Installation die Einstellungen in der Pebble-App und gib Server-Adresse, Benutzer und App-Passwort ein.
@@ -51,6 +53,28 @@ Du brauchst einen CalDAV-Server, der Aufgaben (VTODO) speichert und über HTTPS 
 Datenschutz: Dein Handy spricht direkt mit deinem Server, ohne einen Dienst von uns dazwischen. Dein Passwort liegt im sicheren Speicher des Handys und geht nur an den Server, den du einträgst. Spracheingaben wandelt die Diktierfunktion von Pebble in Text um.
 
 Nicht enthalten: Fälligkeitsdaten, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
+```
+
+## Release notes for 1.1.0
+
+```text
+New settings in the Pebble app:
+- Turn touch off
+- Vibration: on, only for errors, or off
+- Appearance: same as the watch, light or dark
+- Add new tasks at the top or at the bottom
+- Open a list of your choice at the start
+- Hide lists on the watch
+Fixed: signing out while a list was open showed an empty list.
+
+Neue Einstellungen in der Pebble-App:
+- Touch ausschalten
+- Vibration: an, nur bei Fehlern oder aus
+- Darstellung: wie die Uhr, hell oder dunkel
+- Neue Aufgaben oben oder unten einfügen
+- Beim Start eine Liste deiner Wahl öffnen
+- Listen auf der Uhr ausblenden
+Behoben: Nach dem Abmelden bei geöffneter Liste erschien eine leere Liste.
 ```
 
 ## Release notes for 1.0.1
