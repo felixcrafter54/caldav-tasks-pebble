@@ -15,6 +15,15 @@
     label { display: block; font-size: .9rem; font-weight: 600; margin: 1.1rem 0 .4rem; }
     input { display: block; width: 100%; min-height: 3rem; padding: .7rem .8rem; font: inherit; color: inherit;
             background: transparent; border: 1px solid rgba(128,128,128,.6); border-radius: .5rem; }
+    h2 { font-size: 1.15rem; margin: 2.2rem 0 0; }
+    select { display: block; width: 100%; min-height: 3rem; padding: .7rem .8rem; font: inherit; color: inherit;
+             background-color: Canvas; border: 1px solid rgba(128,128,128,.6); border-radius: .5rem; }
+    fieldset { margin: 1.1rem 0 0; padding: 0; border: 0; min-width: 0; }
+    legend { padding: 0; font-size: .9rem; font-weight: 600; }
+    label.check { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; margin: 0;
+                  font-size: 1rem; font-weight: 400; }
+    label.check input { flex: none; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; accent-color: #1f6f4a; }
+    #touchRow { margin-top: .8rem; }
     small { display: block; margin-top: .4rem; opacity: .75; }
     /* Side by side where both fit, below each other where they don't */
     .buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; }
@@ -23,7 +32,7 @@
     button:active { filter: brightness(.85); }
     button.secondary { background: rgba(128,128,128,.22); color: inherit; }
     button:disabled { opacity: .5; }
-    #message { margin-top: 1.25rem; }
+    #message, #settingsMessage { margin-top: 1.25rem; }
     #steps { list-style: none; margin: .75rem 0 0; padding: 0; }
     #steps li { padding: .65rem 0; border-top: 1px solid rgba(128,128,128,.35); }
     #steps strong { display: block; }
@@ -55,6 +64,43 @@
   <p id="message" role="status"></p>
   <ul id="steps"></ul>
 
+  <section id="settings" hidden>
+    <h2 data-text="onTheWatch"></h2>
+    <label id="touchRow" class="check"><input id="touch" type="checkbox"><span data-text="touch"></span></label>
+    <small data-text="touchHint"></small>
+
+    <label for="vibration" data-text="vibration"></label>
+    <select id="vibration">
+      <option value="all" data-text="vibrationAll"></option>
+      <option value="errors" data-text="vibrationErrors"></option>
+      <option value="off" data-text="vibrationOff"></option>
+    </select>
+
+    <label for="theme" data-text="theme"></label>
+    <select id="theme">
+      <option value="watch" data-text="themeWatch"></option>
+      <option value="light" data-text="themeLight"></option>
+      <option value="dark" data-text="themeDark"></option>
+    </select>
+
+    <label for="newTasks" data-text="newTasks"></label>
+    <select id="newTasks">
+      <option value="top" data-text="newTasksTop"></option>
+      <option value="bottom" data-text="newTasksBottom"></option>
+    </select>
+
+    <div id="listSettings" hidden>
+      <label for="startList" data-text="startList"></label>
+      <select id="startList"></select>
+
+      <fieldset>
+        <legend data-text="shownLists"></legend>
+        <div id="shownLists"></div>
+      </fieldset>
+    </div>
+    <p id="settingsMessage" role="status"></p>
+  </section>
+
   <script>
     // The plugin only sends codes; every text is here, in both languages.
     var TEXTS = {
@@ -75,6 +121,26 @@
         connectedNoLists: 'Connected, but no task lists were found.',
         incomplete: 'Saved, but the test did not fully succeed.',
         noAnswer: 'The plugin does not answer.',
+        onTheWatch: 'On the watch',
+        touch: 'Use touch',
+        touchHint: 'For watches with a touchscreen. The buttons always work.',
+        vibration: 'Vibration',
+        vibrationAll: 'On',
+        vibrationErrors: 'Only for errors',
+        vibrationOff: 'Off',
+        theme: 'Appearance',
+        themeWatch: 'Same as the watch',
+        themeLight: 'Light',
+        themeDark: 'Dark',
+        newTasks: 'Add new tasks',
+        newTasksTop: 'At the top',
+        newTasksBottom: 'At the bottom',
+        startList: 'Open at start',
+        allLists: 'All lists',
+        shownLists: 'Lists shown on the watch',
+        loadingLists: 'Loading your lists…',
+        oneList: 'At least one list has to stay.',
+        settingsSaved: 'Saved.',
         GET: 'Reach the server (GET)',
         PROPFIND: 'Find lists (PROPFIND)',
         REPORT: 'Read tasks (REPORT)',
@@ -111,6 +177,26 @@
         connectedNoLists: 'Verbunden, aber keine Aufgabenliste gefunden.',
         incomplete: 'Gespeichert, aber der Test ist nicht vollständig gelungen.',
         noAnswer: 'Das Plugin antwortet nicht.',
+        onTheWatch: 'Auf der Uhr',
+        touch: 'Touch verwenden',
+        touchHint: 'Für Uhren mit Touchscreen. Die Tasten gehen immer.',
+        vibration: 'Vibration',
+        vibrationAll: 'An',
+        vibrationErrors: 'Nur bei Fehlern',
+        vibrationOff: 'Aus',
+        theme: 'Darstellung',
+        themeWatch: 'Wie die Uhr',
+        themeLight: 'Hell',
+        themeDark: 'Dunkel',
+        newTasks: 'Neue Aufgaben einfügen',
+        newTasksTop: 'Oben',
+        newTasksBottom: 'Unten',
+        startList: 'Beim Start öffnen',
+        allLists: 'Alle Listen',
+        shownLists: 'Listen auf der Uhr',
+        loadingLists: 'Deine Listen werden geladen …',
+        oneList: 'Mindestens eine Liste muss bleiben.',
+        settingsSaved: 'Gespeichert.',
         GET: 'Server erreichen (GET)',
         PROPFIND: 'Listen suchen (PROPFIND)',
         REPORT: 'Aufgaben lesen (REPORT)',
@@ -170,22 +256,113 @@
       $('hint').hidden = $('signOut').hidden = !account.configured;
     }
 
+    // The plugin's answer, or null after passing the reason to showError
+    async function send(message, showError) {
+      try {
+        var reply = await Pebble.sendMessage('plugin', message);
+        if (!reply || reply.error) { showError(texts.noAnswer); return null; }
+        if (reply.code) { showError(errorText(reply)); return null; }
+        return reply;
+      } catch (e) {
+        showError(texts.noAnswer + ' (' + (e && e.message ? e.message : e) + ')');
+        return null;
+      }
+    }
+
     async function ask(message, waiting) {
       $('save').disabled = $('signOut').disabled = true;
       showSteps([]);
       show(waiting);
       try {
-        var reply = await Pebble.sendMessage('plugin', message);
-        if (!reply || reply.error) { show(texts.noAnswer); return null; }
-        if (reply.code) { show(errorText(reply)); return null; }
-        return reply;
-      } catch (e) {
-        show(texts.noAnswer + ' (' + (e && e.message ? e.message : e) + ')');
-        return null;
+        return await send(message, show);
       } finally {
         $('save').disabled = $('signOut').disabled = false;
       }
     }
+
+    var settings = null;
+    var listRequest = 0; // counts them, to ignore answers from before the account changed
+
+    function showSetting(text) { $('settingsMessage').textContent = text; }
+
+    function showSettings(current) {
+      settings = current;
+      $('touch').checked = settings.touch;
+      ['vibration', 'theme', 'newTasks'].forEach(function (id) { $(id).value = settings[id]; });
+      $('settings').hidden = false;
+    }
+
+    function option(value, text) {
+      var element = document.createElement('option');
+      element.value = value;
+      element.textContent = text;
+      return element;
+    }
+
+    // null while the lists aren't known
+    function showLists(lists) {
+      listRequest++;
+      $('listSettings').hidden = !lists || !lists.length;
+      if (!lists) return;
+      $('startList').replaceChildren(option('', texts.allLists));
+      $('shownLists').replaceChildren();
+      lists.forEach(function (list) {
+        $('startList').append(option(list.id, list.name));
+        var row = document.createElement('label');
+        var box = document.createElement('input');
+        var name = document.createElement('span');
+        row.className = 'check';
+        box.type = 'checkbox';
+        box.value = list.id;
+        box.checked = !settings.hiddenLists.includes(list.id);
+        name.textContent = list.name;
+        row.append(box, name);
+        $('shownLists').append(row);
+      });
+      $('startList').value = settings.startList;
+      if ($('startList').selectedIndex < 0) $('startList').value = ''; // it no longer exists
+    }
+
+    async function loadLists() {
+      showLists(null);
+      var request = listRequest;
+      var current = function (text) { if (request === listRequest) showSetting(text); };
+      current(texts.loadingLists);
+      var reply = await send({ type: 'lists' }, current);
+      if (!reply || request !== listRequest) return;
+      showLists(reply.lists);
+      showSetting('');
+    }
+
+    // Saves at once. The watch gets it now if the app is open there, else when it is next.
+    async function change(changes) {
+      Object.assign(settings, changes);
+      if (!await send({ type: 'settings', settings: changes }, showSetting)) return;
+      showSetting(texts.settingsSaved);
+      tellWatch();
+    }
+
+    async function tellWatch() {
+      try { await Pebble.sendMessage('pkjs', { type: 'settings' }); } catch (e) { /* not running */ }
+    }
+
+    $('touch').addEventListener('change', function () { change({ touch: $('touch').checked }); });
+    ['vibration', 'theme', 'newTasks', 'startList'].forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        var changes = {};
+        changes[id] = $(id).value;
+        change(changes);
+      });
+    });
+    $('shownLists').addEventListener('change', function (event) {
+      var boxes = Array.from($('shownLists').querySelectorAll('input'));
+      if (!boxes.some(function (box) { return box.checked; })) {
+        event.target.checked = true;
+        showSetting(texts.oneList);
+        return;
+      }
+      change({ hiddenLists: boxes.filter(function (box) { return !box.checked; }).map(function (box) { return box.value; }) });
+    });
 
     document.documentElement.lang = language;
     document.querySelectorAll('[data-text]').forEach(function (element) {
@@ -201,19 +378,31 @@
       if (!reply) return;
       showAccount(reply);
       showSteps(reply.steps);
+      showLists(reply.lists);
+      showSetting('');
       if (!reply.steps.every(function (step) { return step.ok; })) show(texts.incomplete);
-      else show(reply.lists.length ? texts.connected + reply.lists.join(', ') : texts.connectedNoLists);
+      else show(reply.lists.length ? texts.connected + reply.lists.map(function (list) { return list.name; }).join(', ') : texts.connectedNoLists);
     });
 
     $('signOut').addEventListener('click', async function () {
       var reply = await ask({ type: 'signOut' }, texts.signingOut);
-      if (reply) { showAccount(reply); show(texts.signedOut); }
+      if (!reply) return;
+      showAccount(reply);
+      showSettings(reply.settings);
+      showLists(null);
+      showSetting('');
+      show(texts.signedOut);
+      tellWatch();
     });
 
     Pebble.addEventListener('ready', async function (event) {
       if (event.target !== 'plugin') return;
       var account = await ask({ type: 'load' }, texts.loading);
-      if (account) { showAccount(account); show(''); }
+      if (!account) return;
+      showAccount(account);
+      showSettings(account.settings);
+      show('');
+      if (account.configured) loadLists();
     });
   </script>
 </body>

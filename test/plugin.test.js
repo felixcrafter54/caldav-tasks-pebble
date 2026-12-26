@@ -89,6 +89,8 @@ test('signing out deletes the credentials', async () => {
   const phone = start(accepting('right'), ACCOUNT);
   assert.strictEqual((await phone.settings({ type: 'signOut' })).configured, false);
   assert.strictEqual(phone.account(), null);
+  assert.ok((await phone.read('task')).error);
+  assert.strictEqual(await phone.state(), 'NOT_CONFIGURED');
 });
 
 test('serves the tasks of the selected list', async () => {
@@ -148,6 +150,35 @@ test('adds root tasks on top and subtasks at the end', async () => {
   for (const args of [{ title: ' ', listId: '/u/a/' }, { title: 'x', uid: '../x', listId: '/u/a/' }, { title: 'x' }]) {
     assert.strictEqual((await phone.invoke('add_task', args)).code, 'INVALID_ARGS');
   }
+});
+
+test('adds root tasks at the end if the user wants that', async () => {
+  const requests = [];
+  const phone = start(async (url, options) => { requests.push(options); return response(201); }, ACCOUNT);
+  await phone.settings({ type: 'settings', settings: { newTasks: 'bottom' } });
+  assert.strictEqual((await phone.invoke('add_task', { title: 'Milk', listId: '/u/a/' })).ok, true);
+  assert.deepStrictEqual(requests.map((r) => r.method), ['PUT']);
+  assert.doesNotMatch(requests[0].body, /X-APPLE-SORT-ORDER/);
+});
+
+test('keeps the settings, with defaults for what is missing or unknown', async () => {
+  const phone = start(accepting('right'), ACCOUNT);
+  const defaults = { touch: true, startList: '', hiddenLists: [], vibration: 'all', theme: 'watch', newTasks: 'top' };
+  assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, defaults);
+  await phone.settings({ type: 'settings', settings: { touch: false, startList: '/u/a/', theme: 'pink' } });
+  const { settings } = await phone.settings({ type: 'settings', settings: { vibration: 'errors', hiddenLists: ['/u/b/', 5] } });
+  assert.deepStrictEqual(settings, { ...defaults, touch: false, startList: '/u/a/', vibration: 'errors', hiddenLists: ['/u/b/'] });
+  assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, settings);
+  // Signing out forgets what belongs to the account, not the rest
+  assert.deepStrictEqual((await phone.settings({ type: 'signOut' })).settings, { ...settings, startList: '', hiddenLists: [] });
+  localStorage.setItem('settings', '{');
+  assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, defaults);
+});
+
+test('gives the settings page the lists to choose from', async () => {
+  const phone = start(accepting('right'), ACCOUNT);
+  assert.deepStrictEqual(await phone.settings({ type: 'lists' }), { lists: [{ id: '/u/a/', name: 'A' }] });
+  assert.strictEqual((await start(accepting('right')).settings({ type: 'lists' })).code, 'NOT_CONFIGURED');
 });
 
 test('copes with a status written by another version', async () => {
