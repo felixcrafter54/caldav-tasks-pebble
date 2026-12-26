@@ -25,7 +25,7 @@ static int prv_max_blocks(CacheSlot slot) {
   return blocks > MAX_BLOCKS ? MAX_BLOCKS : blocks;
 }
 
-static void prv_clear(CacheSlot slot) {
+void cache_clear_slot(CacheSlot slot) {
   persist_delete(BASE[slot]);
   for (int i = 1; i <= MAX_BLOCKS && persist_exists(BASE[slot] + i); i++) {
     persist_delete(BASE[slot] + i);
@@ -33,13 +33,13 @@ static void prv_clear(CacheSlot slot) {
 }
 
 void cache_clear(void) {
-  prv_clear(CacheLists);
-  prv_clear(CacheTasks);
+  cache_clear_slot(CacheLists);
+  cache_clear_slot(CacheTasks);
 }
 
 void cache_save(CacheSlot slot, uint32_t list_key, const ItemList *list) {
   // The header goes last: an interrupted write leaves an empty cache, not a mixed one
-  prv_clear(slot);
+  cache_clear_slot(slot);
   uint8_t block[BLOCK_BYTES];
   uint8_t packed[ITEM_PACKED_MAX];
   size_t used = 0;

@@ -53,6 +53,23 @@ void items_progress(const ItemList *list, uint16_t index, uint16_t *done, uint16
   }
 }
 
+void items_drop_completed(ItemList *list) {
+  int16_t moved_to[MAX_ITEMS]; // new index of each item, -1 if it is dropped
+  uint16_t count = 0;
+  for (uint16_t i = 0; i < list->count; i++) {
+    Item *item = &list->items[i];
+    const bool keep = item->parent < 0 ? !item->done : moved_to[item->parent] >= 0;
+    moved_to[i] = keep ? count : -1;
+    if (keep) {
+      if (item->parent >= 0) {
+        item->parent = moved_to[item->parent];
+      }
+      list->items[count++] = *item;
+    }
+  }
+  list->count = count;
+}
+
 bool items_unpack(ItemList *list, const uint8_t *data, size_t length) {
   while (length > 0) {
     if (length < HEADER_BYTES || list->count >= list->capacity) {

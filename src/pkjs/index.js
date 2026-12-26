@@ -2,9 +2,11 @@
 var Sender = require('./sender');
 var items = require('./items');
 var themeMessage = require('./theme');
+var Tasks = require('./tasks');
 
 var PLUGIN = '8941bea8-f086-4eae-b077-5329813e4ef1'; // this pbw's UUID
 var LIST_IDS = 'listIds'; // localStorage: ids of the lists the watch has
+var TASK_IDS = 'taskIds'; // localStorage: { listId, ids } of the tasks the watch has
 var MAX_LISTS = 50;
 var MAX_TASKS = 200; // matches MAX_ITEMS in src/c/items.h
 var MAX_DATA = 1000; // bytes, has to fit INBOX_BYTES in src/c/phone.c
@@ -23,7 +25,10 @@ var ERRORS = {
   NOT_CALDAV: 5,
   FOREIGN_REDIRECT: 5,
   SERVER: 6,
-  READ_PERMISSION: 7,
+  TASK_PERMISSION: 7,
+  GONE: 8,
+  FORBIDDEN: 9,
+  CONFLICT: 10,
 };
 
 var sender = new Sender(function (message, onSuccess, onFailure) {
@@ -34,6 +39,8 @@ var statusSubscription = null;
 var taskSubscription = null;
 var view = LISTS; // what the user is waiting for, or looking at
 var openListId = null;
+var tasks = new Tasks();
+var saving = Promise.resolve(); // changes are saved one after the other
 var currentSince = 0; // errors from before this time are out of date
 
 function sendItems(target, listKey, list, more) {
@@ -61,7 +68,11 @@ function onTasks(listId, instances) {
   // Another app may have selected another list in the meantime
   if (instances.length && instances[0].properties.listId.longText.text !== listId) return;
   currentSince = Date.now();
-  sendItems(TASKS, items.keyOf(listId), items.fromTasks(instances), instances.length >= MAX_TASKS);
+  var shown = tasks.update(items.fromTasks(instances), Date.now());
+  if (!shown) return;
+  shown = shown.slice(0, MAX_TASKS);
+  localStorage.setItem(TASK_IDS, JSON.stringify({ listId: listId, ids: shown.map(function (t) { return t.id; }) }));
+  sendItems(TASKS, items.keyOf(listId), items.withIndexes(shown), instances.length >= MAX_TASKS);
 }
 
 // The plugin reports errors through tasks/status: the other subscriptions stay silent on them.
@@ -74,7 +85,7 @@ function onStatus(instance) {
 
 function onSubscriptionError(error) {
   console.log('Subscription: ' + error.code);
-  sendError(error.code === 'PERMISSION_DENIED' ? 'READ_PERMISSION' : 'UNKNOWN');
+  sendError(error.code === 'PERMISSION_DENIED' ? 'TASK_PERMISSION' : 'UNKNOWN');
 }
 
 function subscribe(item, limit, onInstances) {
@@ -104,9 +115,15 @@ function loadLists() {
   statusSubscription = subscribe('status', 1, function (instances) { onStatus(instances[0]); });
 }
 
+function subscribeToTasks(listId) {
+  if (taskSubscription) taskSubscription.unsubscribe();
+  taskSubscription = subscribe('task', MAX_TASKS, function (instances) { onTasks(listId, instances); });
+}
+
 function openList(key) {
   view = TASKS;
   closeList();
+  tasks.open();
   currentSince = Date.now();
   var listId = JSON.parse(localStorage.getItem(LIST_IDS) || '[]').filter(function (id) {
     return items.keyOf(id) === key;
@@ -119,10 +136,45 @@ function openList(key) {
   Pebble.invokeAction({ plugin: PLUGIN, action: 'select_list', args: { listId: listId } }).then(function (result) {
     if (openListId !== listId || taskSubscription) return; // left it, or opened it again, meanwhile
     if (result.ok) {
-      taskSubscription = subscribe('task', MAX_TASKS, function (instances) { onTasks(listId, instances); });
+      subscribeToTasks(listId);
     } else {
       onSubscriptionError(result);
     }
+  });
+}
+
+// Which of our errors a failed action stands for. The plugin puts its own code in the message.
+function errorOf(result) {
+  if (ERRORS[result.message] !== undefined) return result.message;
+  return { PERMISSION_DENIED: 'TASK_PERMISSION', TIMEOUT: 'UNREACHABLE' }[result.code] || 'UNKNOWN';
+}
+
+// Saves a change from the watch and answers whether it worked.
+function setDone(listKey, taskKey, done) {
+  var known = JSON.parse(localStorage.getItem(TASK_IDS) || '{"ids":[]}');
+  var listId = known.listId;
+  var uid = known.ids.filter(function (id) { return items.keyOf(id) === taskKey; })[0];
+
+  function answer(error) {
+    var message = { TASK: taskKey, LIST: listKey, SET_DONE: done ? 1 : 0 };
+    if (error) message.ERROR = ERRORS[error];
+    sender.send('change' + taskKey, [message]);
+  }
+  if (!uid || items.keyOf(listId) !== listKey) {
+    answer('GONE');
+    return;
+  }
+
+  tasks.change(uid, done);
+  saving = saving.then(function () {
+    return Pebble.invokeAction({ plugin: PLUGIN, action: 'set_done', args: { uid: uid, done: done, listId: listId } });
+  }).catch(function () {
+    return { ok: false, code: 'UNKNOWN' };
+  }).then(function (result) {
+    tasks.settle(uid, done, result.ok, Date.now());
+    answer(result.ok ? null : errorOf(result));
+    // Whatever went wrong, show what is really on the server
+    if (!result.ok && openListId === listId && taskSubscription) subscribeToTasks(listId);
   });
 }
 
@@ -143,6 +195,8 @@ Pebble.addEventListener('ready', function () {
 });
 
 Pebble.addEventListener('appmessage', function (event) {
-  if (event.payload.OPEN_LIST !== undefined) openList(event.payload.OPEN_LIST | 0);
-  else if (event.payload.RELOAD) loadLists();
+  var payload = event.payload;
+  if (payload.TASK !== undefined) setDone(payload.LIST | 0, payload.TASK | 0, !!payload.SET_DONE);
+  else if (payload.OPEN_LIST !== undefined) openList(payload.OPEN_LIST | 0);
+  else if (payload.RELOAD) loadLists();
 });

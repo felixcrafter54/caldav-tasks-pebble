@@ -9,4 +9,5 @@ typedef enum { CacheLists, CacheTasks } CacheSlot;
 // list_key says which list the items belong to; 0 for the lists themselves
 void cache_save(CacheSlot slot, uint32_t list_key, const ItemList *list);
 bool cache_load(CacheSlot slot, uint32_t list_key, ItemList *list);
+void cache_clear_slot(CacheSlot slot);
 void cache_clear(void);

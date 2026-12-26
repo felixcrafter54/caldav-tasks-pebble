@@ -1,6 +1,7 @@
 #include <pebble.h>
 #include "cache.h"
 #include "lists_window.h"
+#include "page.h"
 #include "phone.h"
 #include "strings.h"
 #include "tasks_window.h"
@@ -44,9 +45,11 @@ int main(void) {
     .error = prv_error,
     .timed_out = prv_timed_out,
     .theme_changed = prv_theme_changed,
+    .change_failed = tasks_window_change_failed,
   });
   // Swipes scroll the menus and taps select a row; apps are left out of this by default
   app_touch_navigation_enable(true);
+  page_touch_init();
   lists_window_push();
 
   app_event_loop();

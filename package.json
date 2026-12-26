@@ -33,7 +33,9 @@
       "DARK_MODE",
       "DARK_START",
       "DARK_END",
-      "ACCENT"
+      "ACCENT",
+      "TASK",
+      "SET_DONE"
     ],
     "resources": {
       "media": []
@@ -52,9 +54,15 @@
         "required": true
       },
       {
+        "name": "WriteTasks",
+        "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
+        "reason": "To complete and reopen tasks from the watch",
+        "required": true
+      },
+      {
         "name": "InvokeAction",
         "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
-        "reason": "To open the list you select on the watch",
+        "reason": "To open lists and save the changes you make on the watch",
         "required": true
       },
       {
@@ -71,6 +79,11 @@
           "name": "ReadTasks",
           "label": "Read your tasks and lists",
           "kind": "read"
+        },
+        {
+          "name": "WriteTasks",
+          "label": "Complete and reopen your tasks",
+          "kind": "write"
         }
       ],
       "sources": [
@@ -161,6 +174,37 @@
           ],
           "callerPermissions": [
             "ReadTasks"
+          ]
+        },
+        {
+          "name": "set_done",
+          "description": "Complete a task or reopen it.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "instanceId from tasks/task."
+              },
+              "done": {
+                "type": "boolean"
+              },
+              "listId": {
+                "type": "string",
+                "description": "The list the task is in, an instanceId from tasks/list. The selected list if left out."
+              }
+            },
+            "required": [
+              "uid",
+              "done"
+            ],
+            "additionalProperties": false
+          },
+          "targets": [
+            "tasks/task/done"
+          ],
+          "callerPermissions": [
+            "WriteTasks"
           ]
         }
       ]

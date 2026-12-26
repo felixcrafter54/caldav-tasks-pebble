@@ -53,18 +53,27 @@ function fromLists(instances) {
 }
 
 function fromTasks(instances) {
-  var indexOf = {};
-  instances.forEach(function (instance, i) { indexOf[instance.instanceId] = i; });
   return instances.map(function (instance) {
     var p = instance.properties;
-    var parent = p.parentId ? indexOf[p.parentId.longText.text] : undefined;
     return {
       id: instance.instanceId,
       name: nameOf(instance),
-      parent: parent === undefined ? -1 : parent,
+      parentId: (p.parentId && p.parentId.longText.text) || null,
       done: !!(p.done && p.done.boolean.value),
     };
   });
 }
 
-module.exports = { keyOf: keyOf, packAll: packAll, fromLists: fromLists, fromTasks: fromTasks };
+// Replaces parentId by the index of the parent, as pack() needs it.
+function withIndexes(tasks) {
+  var indexOf = {};
+  return tasks.map(function (task, i) {
+    indexOf[task.id] = i;
+    var parent = task.parentId === null ? undefined : indexOf[task.parentId];
+    return { id: task.id, name: task.name, parent: parent === undefined ? -1 : parent, done: task.done };
+  });
+}
+
+module.exports = {
+  keyOf: keyOf, packAll: packAll, fromLists: fromLists, fromTasks: fromTasks, withIndexes: withIndexes,
+};

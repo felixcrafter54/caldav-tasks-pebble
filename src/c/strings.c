@@ -9,16 +9,26 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
     [StringNoLists] = "No task lists found.",
     [StringNoTasks] = "No open tasks.",
     [StringMore] = "More on the server",
+    [StringComplete] = "Complete",
+    [StringReopen] = "Reopen",
+    [StringNotSaved] = "Not saved.",
     [StringNoAnswer] = "The phone does not answer. Select: try again",
     [StringNoPhone] = "No connection to the phone. Select: try again",
+    [StringNoAnswerShort] = "The phone does not answer.",
+    [StringNoPhoneShort] = "No connection to the phone.",
   },
   [LanguageGerman] = {
     [StringLoading] = "Lade …",
     [StringNoLists] = "Keine Aufgabenlisten gefunden.",
     [StringNoTasks] = "Keine offenen Aufgaben.",
     [StringMore] = "Weitere auf dem Server",
+    [StringComplete] = "Erledigen",
+    [StringReopen] = "Wieder öffnen",
+    [StringNotSaved] = "Nicht gespeichert.",
     [StringNoAnswer] = "Das Handy antwortet nicht. Select: erneut versuchen",
     [StringNoPhone] = "Keine Verbindung zum Handy. Select: erneut versuchen",
+    [StringNoAnswerShort] = "Das Handy antwortet nicht.",
+    [StringNoPhoneShort] = "Keine Verbindung zum Handy.",
   },
 };
 
@@ -31,7 +41,10 @@ static const char *const ERRORS[LanguageCount][ErrorCount] = {
     [ErrorUnreachable] = "Server not reachable.",
     [ErrorNotCalDav] = "No CalDAV server found. Please check the address.",
     [ErrorServer] = "The server reports an error.",
-    [ErrorReadPermission] = "Please allow CalDAV Tasks to read your tasks on your phone.",
+    [ErrorTaskPermission] = "Please allow CalDAV Tasks to use your tasks on your phone.",
+    [ErrorGone] = "The task no longer exists.",
+    [ErrorForbidden] = "This list is read-only.",
+    [ErrorConflict] = "The task was changed elsewhere. Please try again.",
   },
   [LanguageGerman] = {
     [ErrorUnknown] = "Laden fehlgeschlagen.",
@@ -41,7 +54,10 @@ static const char *const ERRORS[LanguageCount][ErrorCount] = {
     [ErrorUnreachable] = "Server nicht erreichbar.",
     [ErrorNotCalDav] = "Kein CalDAV-Server gefunden. Bitte die Adresse prüfen.",
     [ErrorServer] = "Der Server meldet einen Fehler.",
-    [ErrorReadPermission] = "Bitte CalDAV Tasks am Handy den Zugriff auf Aufgaben erlauben.",
+    [ErrorTaskPermission] = "Bitte CalDAV Tasks am Handy den Zugriff auf Aufgaben erlauben.",
+    [ErrorGone] = "Die Aufgabe gibt es nicht mehr.",
+    [ErrorForbidden] = "Diese Liste ist schreibgeschützt.",
+    [ErrorConflict] = "Die Aufgabe wurde woanders geändert. Bitte erneut versuchen.",
   },
 };
 
@@ -63,4 +79,18 @@ const char *string_for_timeout(void) {
 
 bool error_is_outage(int code) {
   return code == ErrorUnreachable || code == ErrorServer || code == ErrorUnknown;
+}
+
+const char *string_for_failed_change(int code) {
+  static char s_text[160];
+  const char *reason = "";
+  if (code == CHANGE_TIMED_OUT) {
+    // Without the hint to press Select: there is nothing to try again here
+    reason = string_get(connection_service_peek_pebble_app_connection() ? StringNoAnswerShort
+                                                                        : StringNoPhoneShort);
+  } else if (code != ErrorUnknown) {
+    reason = string_for_error(code);
+  }
+  snprintf(s_text, sizeof(s_text), "%s\n%s", string_get(StringNotSaved), reason);
+  return s_text;
 }

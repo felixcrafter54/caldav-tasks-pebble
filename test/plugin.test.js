@@ -29,7 +29,7 @@ function start(fetch, account) {
     read,
     state: async () => (await read('status')).instances[0].properties.state.longText.text,
     invoke: (action, args) => new Promise((resolve) => handlers.action({ action, args },
-      { ok: (result) => resolve({ ok: true, ...result }), error: (code) => resolve({ ok: false, code }) })),
+      { ok: (result) => resolve({ ok: true, ...result }), error: (code, message) => resolve({ ok: false, code, message }) })),
     settings: (message) => new Promise((resolve) => handlers.config(message, resolve)),
     account: () => JSON.parse(secure.get('account') || 'null'),
   };
@@ -110,6 +110,25 @@ test('serves the tasks of the selected list', async () => {
     i.properties.parentId.longText.text]), [['a', 'Task a', false, ''], ['b', 'Task b', true, 'a']]);
   assert.strictEqual(instances[0].properties.order.numericValue.value, 5);
   assert.strictEqual(instances[1].properties.order, undefined);
+});
+
+test('completes a task and passes on why it failed', async () => {
+  const requests = [];
+  let status = 204;
+  const phone = start(async (url, options) => {
+    requests.push(options);
+    if (options.method === 'PUT') return response(status);
+    return response(207, '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><response><href>/u/a/t.ics</href>' +
+      '<propstat><prop><getetag>"1"</getetag><C:calendar-data>BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:t\nEND:VTODO\nEND:VCALENDAR</C:calendar-data>' +
+      '</prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>');
+  }, ACCOUNT);
+  assert.deepStrictEqual(await phone.invoke('set_done', { uid: 't', done: true, listId: '/u/a/' }), { ok: true, refreshed: ['tasks/task'] });
+  assert.ok(requests[1].body.includes('STATUS:COMPLETED'));
+  status = 403;
+  assert.strictEqual((await phone.invoke('set_done', { uid: 't', done: true, listId: '/u/a/' })).message, 'FORBIDDEN');
+  for (const args of [{ uid: 't', done: true }, { uid: '', done: true, listId: '/u/a/' }, { uid: 't', done: 'no', listId: '/u/a/' }]) {
+    assert.strictEqual((await phone.invoke('set_done', args)).code, 'INVALID_ARGS');
+  }
 });
 
 test('copes with a status written by another version', async () => {

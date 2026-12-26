@@ -28,6 +28,9 @@ int16_t items_find(const ItemList *list, uint32_t key);
 // Counts the direct subtasks of a task, and how many of them are done
 void items_progress(const ItemList *list, uint16_t index, uint16_t *done, uint16_t *total);
 
+// Removes completed root tasks with everything below them
+void items_drop_completed(ItemList *list);
+
 // Appends the packed items in data. False if they are malformed or don't fit.
 bool items_unpack(ItemList *list, const uint8_t *data, size_t length);
 // Packs one item into buffer, in the format of src/pkjs/items.js. Returns its size.

@@ -24,6 +24,10 @@ static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
   }
 }
 
+static void prv_tapped(MenuLayer *menu, MenuIndex *index, void *context) {
+  page_tapped(&s_page, index);
+}
+
 static void prv_retry(void *context) {
   page_show_message(&s_page, string_get(StringLoading));
   phone_request_lists();
@@ -38,11 +42,11 @@ static void prv_show(void) {
 }
 
 static void prv_window_load(Window *window) {
-  s_page = (Page) { .retry = prv_retry };
+  s_page = (Page) { .select = prv_select, .retry = prv_retry };
   page_init(&s_page, window, (MenuLayerCallbacks) {
     .get_num_rows = prv_get_num_rows,
     .draw_row = prv_draw_row,
-    .select_click = prv_select,
+    .select_click = prv_tapped,
   });
   // The lists from last time first; the phone sends the current ones by itself
   if (cache_load(CacheLists, 0, &s_lists) && s_lists.count > 0) {

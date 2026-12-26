@@ -51,7 +51,8 @@ Subscriptions can't pass parameters at present, so the list is selected with an 
 
 Actions:
 - `select_list { listId }`
-- `set_done { uid, done }`
+- `set_done { uid, done, listId? }` (the selected list if there is no `listId`). If it fails, the message is
+  the error code alone.
 - `add_task { title, listId?, parentUid? }` (the selected list if there is no `listId`)
 
 Every action reports the sources it changed in `refreshed`.
@@ -60,6 +61,7 @@ Permissions:
 - `Internet` without a fixed domain (every user has their own server), with a `reason`.
 - Other apps may read or change tasks only with the user's consent
   (the "Permissions" section of the guide).
+- `ReadTasks` and `WriteTasks`, defined by the plugin, guard its sources and actions.
 - `ReadWatchSettings` (optional): dark mode and accent color. Without it the app is light with the
   watch's default accent color.
 
@@ -74,7 +76,9 @@ Permissions:
 - Subtask: `RELATED-TO` with `RELTYPE=PARENT` or without RELTYPE. Always write `RELTYPE=PARENT`.
 - Order: `X-APPLE-SORT-ORDER` (may be a decimal number).
 - Saving: SEQUENCE +1, new LAST-MODIFIED and DTSTAMP, PUT with `If-Match`.
-  On a 412 reload, apply the change again, retry once.
+  On a 412 reload, apply the change again, retry once. Without an ETag don't save.
+- Completing sets STATUS, PERCENT-COMPLETE and COMPLETED; reopening removes the last two. A repeating
+  task is completed as a whole, as in TickDone.
 - New task: PUT with `If-None-Match: *`.
 - Leave unknown properties and components (e.g. VALARM, CATEGORIES) unchanged.
 - Line folding and text escaping as in RFC 5545.
@@ -83,7 +87,9 @@ Permissions:
 1. Start page: lists.
 2. List: only open root tasks, with progress "x/y" if there are subtasks.
 3. Select on a task: details with title, subtasks and "Complete".
-4. Long press on Select: complete or reopen a task directly.
+4. Long press on Select, or a tap on the circle of the selected row: complete or reopen a task
+   directly. The watch shows it at once and vibrates briefly. If saving fails, it takes the change
+   back and says why. A completed task stays in its place until the list is left.
 5. Colors: follow the watch's dark mode (off, on, scheduled) and accent color. The C SDK doesn't offer
    them, so PebbleKit JS reads them from the source `watch/text_setting` and passes them on. The
    watch keeps the last ones for the next start.
@@ -112,4 +118,4 @@ Permissions:
 Offline changes, creating or deleting lists, deleting tasks, multiple accounts.
 
 ## Open
-- Should completing a task complete its subtasks too? Proposal for version 1: no.
+- Should completing a task complete its subtasks too? Proposal for version 1: no. That is how it works now.

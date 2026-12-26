@@ -11,7 +11,10 @@ typedef enum {
   ErrorUnreachable = 4,
   ErrorNotCalDav = 5,
   ErrorServer = 6,
-  ErrorReadPermission = 7,
+  ErrorTaskPermission = 7,
+  ErrorGone = 8,
+  ErrorForbidden = 9,
+  ErrorConflict = 10,
   ErrorCount
 } ErrorCode;
 
@@ -20,8 +23,13 @@ typedef enum {
   StringNoLists,
   StringNoTasks,
   StringMore,
+  StringComplete,
+  StringReopen,
+  StringNotSaved,
   StringNoAnswer,
   StringNoPhone,
+  StringNoAnswerShort,
+  StringNoPhoneShort,
   StringCount
 } StringId;
 
@@ -29,6 +37,9 @@ typedef enum {
 const char *string_get(StringId id);
 const char *string_for_error(int code);
 const char *string_for_timeout(void);
+// Why a change wasn't saved. code is an ErrorCode, or CHANGE_TIMED_OUT.
+#define CHANGE_TIMED_OUT -1
+const char *string_for_failed_change(int code);
 
 // A passing problem, which shouldn't push away what is already on screen
 bool error_is_outage(int code);
