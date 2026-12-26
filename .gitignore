@@ -1,0 +1,25 @@
+# Build-Ergebnisse
+build/
+*.pbw
+.lock-waf*
+.waf*
+
+# Abhängigkeiten
+node_modules/
+
+# Python-Zwischendateien (wscript)
+__pycache__/
+*.pyc
+
+# Screenshots aus dem Emulator
+/screenshot*.png
+
+# Zugangsdaten und lokale Einstellungen
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# System
+.DS_Store
+*.swp
