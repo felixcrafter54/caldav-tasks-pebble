@@ -18,6 +18,7 @@ Pebble Round 2, Pebble Time 2 and Pebble 2 Duo, in English and German.
 - Look up what you completed last
 - Use the buttons, or touch where the watch has it
 - Follows the watch's dark mode and accent color
+- Choose what it opens at the start, which lists it shows, and whether it uses touch and vibration
 - Comes with a [plugin](#use-your-tasks-in-another-app) that other Pebble apps can use
 
 Not included: due dates, deleting tasks, changes while offline, more than one account.
@@ -31,6 +32,9 @@ reachable over HTTPS with a valid certificate. It is developed with
 1. Install CalDAV Tasks and allow the permissions it asks for.
 2. Open its settings in the Pebble app.
 3. Enter the server address, your user name and an app password, then tap "Save and test".
+
+The same page has the settings for the watch: touch, vibration, light or dark, where new tasks go,
+the list to open at the start, and the lists to show. They are saved as soon as you change them.
 
 ## Privacy
 
@@ -130,7 +134,7 @@ selected, `tasks/task` is empty.
 | Plugin | `src/plugin/` | Talks to the CalDAV server, runs on the phone |
 | PebbleKit JS | `src/pkjs/` | Passes the plugin's data on to the watch |
 | Watchapp | `src/c/` | The user interface |
-| Settings page | `config.html` | Server address and credentials |
+| Settings page | `config.html` | Server address, credentials and settings |
 
 [SPEC.md](SPEC.md) has the details.
 
