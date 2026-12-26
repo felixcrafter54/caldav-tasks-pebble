@@ -7,15 +7,18 @@ typedef struct {
   Window *window;
   MenuLayer *menu;
   TextLayer *text;
+  MenuLayerCallbacks callbacks;
   bool menu_visible;
+  bool touched; // the menu was last moved by touch, not with the buttons
   MenuLayerSelectCallback select;
   MenuLayerSelectCallback toggle; // completes or reopens the task in a row; NULL if there are none
   void (*retry)(void *context); // Select while a message is shown
   void *context;
 } Page;
 
-// Subscribes to where the screen is touched, for all pages
-void page_touch_init(void);
+// To be called from the window's handlers of the same name
+void page_appear(Page *page);
+void page_disappear(Page *page);
 // The callbacks and select, toggle and retry get page->context. A short press or a tap on a row calls
 // select, a long press or a tap on its checkbox toggle.
 void page_init(Page *page, Window *window, MenuLayerCallbacks callbacks);
@@ -24,6 +27,14 @@ void page_deinit(Page *page);
 void page_tapped(Page *page, MenuIndex *index);
 // The text has to stay valid while it is shown
 void page_show_message(Page *page, const char *text);
+// Shows the menu, or loads its data again if it is shown already
 void page_show_menu(Page *page);
+// Where a row starts in the menu
+int16_t page_get_row_y(const Page *page, uint16_t row);
+// On a rectangular watch, scrolling by touch leaves the selected row behind, and loading the data or
+// selecting a row goes back there. These two keep the menu where the finger left it. They do nothing
+// after the buttons were used, nor on a round watch, where the selection follows the finger.
+int16_t page_get_scroll(const Page *page);
+void page_restore_scroll(Page *page, int16_t scroll);
 bool page_menu_visible(const Page *page);
 void page_apply_theme(Page *page);

@@ -104,6 +104,10 @@ Permissions:
 6. Touch, through the system's touch navigation: swipe up or down to scroll, tap a row to select it,
    tap the selected row to open it, swipe right to go back, tap a message to try again. Everything
    works with the buttons too.
+   New data leaves the menu where the finger scrolled it. The buttons go on from a row on the
+   screen, never from a selected row that was scrolled off it. The app only subscribes to raw touches
+   while a menu is shown, since that turns off the system's gestures elsewhere, and gives up touch
+   when it ends.
 7. "New task", the first row of a list, and "New subtask", the last row in the details of an open root
    task, start dictation. If saving fails, Select sends the same text again.
 
