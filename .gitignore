@@ -1,20 +1,21 @@
-# Build-Ergebnisse
+# Build output
 build/
+/plugin.js
 *.pbw
 .lock-waf*
 .waf*
 
-# Abhängigkeiten
+# Dependencies
 node_modules/
 
-# Python-Zwischendateien (wscript)
+# Python cache (wscript)
 __pycache__/
 *.pyc
 
-# Screenshots aus dem Emulator
+# Emulator screenshots
 /screenshot*.png
 
-# Zugangsdaten und lokale Einstellungen
+# Credentials and local settings
 .env
 .env.*
 !.env.example

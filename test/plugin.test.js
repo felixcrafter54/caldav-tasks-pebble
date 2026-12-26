@@ -1,0 +1,103 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// Loads src/plugin/index.js with a minimal stand-in for the phone app.
+function start(fetch, account) {
+  const secure = new Map(account ? [['account', JSON.stringify(account)]] : []);
+  const local = new Map();
+  const handlers = {};
+  global.localStorage = { getItem: (k) => (local.has(k) ? local.get(k) : null), setItem: (k, v) => local.set(k, v) };
+  global.fetch = fetch;
+  global.Pebble = {
+    secureStorage: {
+      getItem: async (k) => (secure.has(k) ? secure.get(k) : null),
+      setItem: async (k, v) => { secure.set(k, v); },
+      removeItem: async (k) => { secure.delete(k); },
+    },
+    refreshSources() {},
+    registerSourceHandler: (f) => { handlers.source = f; },
+    registerConfigHandler: (f) => { handlers.config = f; },
+  };
+  delete require.cache[require.resolve('../src/plugin/index.js')];
+  require('../src/plugin/index.js');
+  const read = (item) => new Promise((resolve) => handlers.source({ category: 'tasks', item },
+    { data: resolve, error: (code) => resolve({ error: code }) }));
+  return {
+    read,
+    state: async () => (await read('status')).instances[0].properties.state.longText.text,
+    settings: (message) => new Promise((resolve) => handlers.config(message, resolve)),
+    account: () => JSON.parse(secure.get('account') || 'null'),
+  };
+}
+
+const response = (status, text = '') => ({ status, headers: { get: () => null }, text: async () => text });
+const LISTS = '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><response><href>/u/a/</href>' +
+  '<propstat><prop><resourcetype><C:calendar/></resourcetype><displayname>A</displayname>' +
+  '<C:calendar-home-set><href>/u/</href></C:calendar-home-set></prop><status>HTTP/1.1 200 OK</status></propstat>' +
+  '</response></multistatus>';
+const passwordOf = (options) => Buffer.from(options.headers.Authorization.slice(6), 'base64').toString().split(':')[1];
+const accepting = (password) => async (url, options) =>
+  (passwordOf(options) === password ? response(207, LISTS) : response(401));
+const ACCOUNT = { url: 'https://cal.example.com/', user: 'u', password: 'right' };
+
+test('reports NOT_CONFIGURED and AUTH through tasks/status', async () => {
+  const unconfigured = start(accepting('right'));
+  assert.ok((await unconfigured.read('list')).error);
+  assert.strictEqual(await unconfigured.state(), 'NOT_CONFIGURED');
+  const wrong = start(accepting('right'), { ...ACCOUNT, password: 'wrong' });
+  assert.strictEqual((await wrong.read('list')).error, 'AUTH_REQUIRED');
+  assert.strictEqual(await wrong.state(), 'AUTH');
+});
+
+test('starts over if the credentials change while the lists are loading', async () => {
+  let phone;
+  let changed = false;
+  phone = start(async (url, options) => {
+    if (!changed) {
+      changed = true;
+      await Pebble.secureStorage.setItem('account', JSON.stringify(ACCOUNT));
+    }
+    return accepting('right')(url, options);
+  }, { ...ACCOUNT, password: 'wrong' });
+  assert.strictEqual((await phone.read('list')).instances[0].properties.name.longText.text, 'A');
+  assert.strictEqual(await phone.state(), 'OK');
+  assert.strictEqual(phone.account().password, 'right');
+});
+
+test('never hands the password to the settings page', async () => {
+  const phone = start(accepting('right'), ACCOUNT);
+  for (const message of [{ type: 'load' }, { type: 'save', url: ACCOUNT.url, user: 'u', password: '' }]) {
+    assert.ok(!JSON.stringify(await phone.settings(message)).includes('right'));
+  }
+});
+
+test('reuses the stored password only for the same user and server', async () => {
+  const phone = start(accepting('right'), ACCOUNT);
+  const save = (extra) => phone.settings({ type: 'save', url: ACCOUNT.url, user: 'u', password: '', ...extra });
+  assert.strictEqual((await save({ url: 'https://other.example.com/' })).code, 'MISSING_PASSWORD');
+  assert.strictEqual((await save({ user: 'v' })).code, 'MISSING_PASSWORD');
+  assert.ok((await save({})).steps.every((step) => step.ok));
+  assert.deepStrictEqual(phone.account(), { ...ACCOUNT, home: 'https://cal.example.com/u/' });
+});
+
+test('signing out deletes the credentials', async () => {
+  const phone = start(accepting('right'), ACCOUNT);
+  assert.strictEqual((await phone.settings({ type: 'signOut' })).configured, false);
+  assert.strictEqual(phone.account(), null);
+});
+
+test('copes with a status written by another version', async () => {
+  const phone = start(accepting('right'), ACCOUNT);
+  localStorage.setItem('status', 'AUTH');
+  assert.strictEqual((await phone.read('list')).instances.length, 1);
+  assert.strictEqual(await phone.state(), 'OK');
+});
+
+test('uses no timers, which the phone refuses to plugins', () => {
+  const folder = path.join(__dirname, '../src/plugin');
+  for (const file of fs.readdirSync(folder)) {
+    assert.doesNotMatch(fs.readFileSync(path.join(folder, file), 'utf8'), /\b(set|clear)(Timeout|Interval)\(/, file);
+  }
+});

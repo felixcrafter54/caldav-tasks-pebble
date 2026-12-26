@@ -1,45 +1,32 @@
-# tickdone-pebble
+# CalDAV Tasks for Pebble
 
-A Pebble watchapp/watchface written in C using the Pebble SDK.
+A watchapp for the Pebble Round 2 (`gabbro`) that shows the task lists (VTODO) of your own CalDAV
+server, such as Radicale. The app is in English and German.
 
-## Building & running
+It is being built in milestones, see [SPEC.md](SPEC.md). So far it shows the names of your lists.
 
-```sh
-pebble build                          # build for all targetPlatforms
-pebble install --emulator emery       # install on the emery emulator
-pebble install --phone <ip>           # install to a paired phone
+## How it works
+
+One `.pbw` holds three parts:
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Plugin | `src/plugin/` | Talks to the CalDAV server, runs on the phone |
+| PebbleKit JS | `src/pkjs/` | Passes the plugin's data on to the watch |
+| Watchapp | `src/c/` | The user interface |
+
+`config.html` is the settings page. Your password is kept in the phone's secure storage and is only
+sent to the server you enter. There is no server in between.
+
+## Building
+
+Needs SDK 4.44 or later, `pebble-tool` 5.1.0 or later and the Pebble mobile app 2.0.0 or later.
+
+```bash
+node --test
+pebble build
+pebble install --emulator gabbro
 ```
 
-## Target platforms
-
-`targetPlatforms` in `package.json` controls which watches you build for. The
-modern Pebble hardware is **emery** (Pebble Time 2), **gabbro** (Pebble Round
-2), and **flint** (Pebble 2 Duo); the original Pebble platforms (aplite,
-basalt, chalk, diorite) are included by default for backwards compatibility.
-
-With `"flexible": true` beside it, `any` builds one binary for every display,
-round and rectangular, in colour and in black and white, so the app also fills
-the display of watches newer than the SDK. Lay out from the window bounds rather
-than from a display size, use `PBL_IF_ROUND_ELSE()` and `COLOR_FALLBACK()` in
-code that runs rather than `#if defined(PBL_ROUND)`, and ask
-`platform_has_feature()` for what a watch has. An entry such as `rect~color`
-narrows the binary down to those displays. Run `pebble doctor` to find what ties
-the source to one display.
-
-## Project layout
-
-```
-src/c/           C source for the watchapp
-src/pkjs/        PebbleKit JS (phone-side) source, if any
-worker_src/c/    Background worker source, if any
-resources/       Images, fonts, and other bundled resources
-package.json     Project metadata (UUID, platforms, resources, message keys)
-wscript          Build rules — usually no need to edit
-```
-
-By default this project is configured as a watchapp. To make it a watchface,
-set `pebble.watchapp.watchface` to `true` in `package.json`.
-
-## Documentation
-
-Full SDK docs, tutorials, and API reference: <https://developer.repebble.com>
+The build combines `src/plugin/*.js` into `plugin.js`, because the SDK doesn't resolve `require()` in
+a plugin. Don't edit that file.

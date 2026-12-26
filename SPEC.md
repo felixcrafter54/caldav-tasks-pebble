@@ -1,94 +1,106 @@
-# TickDone für Pebble: Spezifikation
+# CalDAV Tasks for Pebble: Specification
 
-## Ziel
-Watchapp für die Pebble Round 2 (`gabbro`), die CalDAV-Aufgabenlisten (VTODO) mit Untertasks
-anzeigt und bearbeitet. Server: Radicale, per HTTPS mit gültigem Zertifikat erreichbar.
-Handy: Android (Pebble-App). Veröffentlichung im Pebble Appstore.
+## Goal
+A watchapp for the Pebble Round 2 (`gabbro`) that shows and edits CalDAV task lists (VTODO) with
+subtasks. Server: Radicale, reachable over HTTPS with a valid certificate.
+Phone: Android (Pebble app). To be published in the Pebble appstore.
 
-Fachliche Vorlage ist TickDone (`../tickdone`): `TICKDONE_MOBILE_SPEC.md`,
+The name is "CalDAV Tasks": the app and its plugin are for any CalDAV server and any task app, not
+only for TickDone.
+
+The functional model is TickDone (`../tickdone`): `TICKDONE_MOBILE_SPEC.md`,
 `lib/services/caldav_service.dart`, `lib/models/aufgabe.dart`, `lib/services/vtodo_patch.dart`,
-dazu die Tests in `test/`.
+and the tests in `test/`.
 
-## Aufbau
-Plugin und Watchapp liegen von Anfang an in einer `.pbw` (eine UUID, ein Store-Eintrag).
-Benötigt SDK 4.44+, pebble-tool 5.1.0+ und die Pebble-App 2.0.0+.
-Anleitung: https://developer.repebble.com/guides/plugins/preview.md (zuerst vollständig lesen).
+## Languages
+- The repository is in English: code, comments, documentation, commit messages.
+- The app is in German and English. The watch follows the watch's language, the settings page the
+  phone's. Any other language gets English.
+- The plugin and PebbleKit JS pass codes; only the watch and the settings page hold texts.
 
-- `plugin.js` (Block `pebble.plugin` in `package.json`): die gesamte CalDAV-Logik.
-  - `caldav.js`: PROPFIND, REPORT, PUT per `fetch`.
-  - `vtodo.js`: Parsen und verlustfreies Patchen, ohne Pebble-APIs, mit Node testbar.
-  - Keine WebView-APIs (kein DOMParser). Das Plugin startet pro Anfrage neu, also kein
-    Zustand in Variablen.
-- `config.html` (`configPage`): Server-URL, Benutzer, App-Passwort. Kein Clay.
-  Zugangsdaten nur in `Pebble.secureStorage`.
-- `src/pkjs/`: nur Vermittler. Abonniert das eigene Plugin (UUID der pbw als `plugin`),
-  ruft dessen Aktionen auf und spricht per AppMessage mit der Uhr.
-- `src/c/`: Oberfläche. Kennt weder CalDAV noch iCalendar.
-- Kein eigener Zwischenserver.
+## Structure
+Plugin and watchapp are in one `.pbw` from the start (one UUID, one store entry).
+Needs SDK 4.44+, pebble-tool 5.1.0+ and the Pebble app 2.0.0+.
+Guide: https://developer.repebble.com/guides/plugins/preview.md (read it completely first).
 
-## Plugin-Schnittstelle
-Quellen (Kategorie `tasks`):
-- `tasks/list`: `name`; `instanceId` = Pfad der Collection.
-- `tasks/task`: Aufgaben der gewählten Liste: `name`, `done`, `parentId` (leer bei
-  Wurzel-Aufgaben), `order`; `instanceId` = UID. Höchstens 200 Instanzen: erledigte
-  Wurzel-Aufgaben weglassen, Untertasks offener Aufgaben alle liefern.
+- `src/plugin/` (the `pebble.plugin` block in `package.json`): all of the CalDAV logic. `wscript`
+  combines it into `plugin.js`, because the SDK doesn't resolve `require()` in a plugin.
+  - `caldav.js`: PROPFIND, REPORT, PUT over `fetch`.
+  - `xml.js`: reads WebDAV responses.
+  - `vtodo.js`: parsing and lossless patching, without Pebble APIs, testable with Node.
+  - No WebView APIs (no DOMParser) and no timers (`setTimeout` fails on the phone, not in the emulator). The plugin starts fresh for every request, so no state in
+    variables.
+- `config.html` (`configPage`): server URL, user, app password. No Clay.
+  Credentials only in `Pebble.secureStorage`.
+- `src/pkjs/`: only a go-between. Subscribes to the pbw's own plugin (its UUID as `plugin`), invokes
+  its actions and talks to the watch over AppMessage.
+- `src/c/`: the user interface. Knows neither CalDAV nor iCalendar.
+- No server of our own in between.
 
-Abos können derzeit keine Parameter übergeben, deshalb wird die Liste per Aktion gewählt.
+## Plugin interface
+Sources (category `tasks`):
+- `tasks/list`: `name`; `instanceId` = path of the collection.
+- `tasks/status`: `state` = `OK` or the last error code, `time` = when it was set (ms). Needed because an error of a source doesn't
+  reliably reach its subscribers.
+- `tasks/task`: tasks of the selected list: `name`, `done`, `parentId` (empty for root tasks),
+  `order`; `instanceId` = UID. At most 200 instances: leave out completed root tasks, deliver all
+  subtasks of open tasks.
 
-Aktionen:
+Subscriptions can't pass parameters at present, so the list is selected with an action.
+
+Actions:
 - `select_list { listId }`
 - `set_done { uid, done }`
-- `add_task { title, listId?, parentUid? }` (ohne `listId` die gewählte Liste)
+- `add_task { title, listId?, parentUid? }` (the selected list if there is no `listId`)
 
-Jede Aktion meldet die geänderten Quellen in `refreshed`.
+Every action reports the sources it changed in `refreshed`.
 
-Berechtigungen:
-- `Internet` ohne feste Domain (jeder Nutzer hat einen eigenen Server), mit `reason`.
-- Andere Apps dürfen Aufgaben nur mit Zustimmung des Nutzers lesen oder ändern
-  (Abschnitt "Permissions" der Anleitung).
+Permissions:
+- `Internet` without a fixed domain (every user has their own server), with a `reason`.
+- Other apps may read or change tasks only with the user's consent
+  (the "Permissions" section of the guide).
 
-## CalDAV-Regeln (aus TickDone)
-- Discovery: gespeicherte URL, eingegebene URL, `.well-known/caldav`, `/caldav/`, `/radicale/`.
-  Abschließende Slashes nicht entfernen. Bei 401 sofort abbrechen.
-- Nur Collections mit VTODO anzeigen. Meldet der Server keine Komponenten, alle anzeigen.
-- Alle Aufgaben einer Liste in einem REPORT (calendar-query, comp-filter VTODO,
-  calendar-data und getetag). Nicht nach STATUS filtern.
-- Fehlender STATUS bedeutet offen.
-- Untertask: `RELATED-TO` mit `RELTYPE=PARENT` oder ohne RELTYPE. Beim Schreiben immer
-  `RELTYPE=PARENT`.
-- Reihenfolge: `X-APPLE-SORT-ORDER` (kann als Kommazahl kommen).
-- Speichern: SEQUENCE +1, LAST-MODIFIED und DTSTAMP neu, PUT mit `If-Match`.
-  Bei 412 neu laden, Änderung erneut anwenden, einmal wiederholen.
-- Neue Aufgabe: PUT mit `If-None-Match: *`.
-- Unbekannte Properties und Komponenten (z. B. VALARM, CATEGORIES) unverändert lassen.
-- Zeilenfaltung und Text-Escaping nach RFC 5545.
+## CalDAV rules (from TickDone)
+- Discovery: stored URL, entered URL, `.well-known/caldav`, `/caldav/`, `/radicale/`.
+  Don't remove trailing slashes. Stop at once on a 401.
+- Follow redirects only within the same server, so credentials never go to another one.
+- Show only collections with VTODO. If the server reports no components, show all of them.
+- All tasks of a list in one REPORT (calendar-query, comp-filter VTODO, calendar-data and getetag).
+  Don't filter by STATUS.
+- A missing STATUS means open.
+- Subtask: `RELATED-TO` with `RELTYPE=PARENT` or without RELTYPE. Always write `RELTYPE=PARENT`.
+- Order: `X-APPLE-SORT-ORDER` (may be a decimal number).
+- Saving: SEQUENCE +1, new LAST-MODIFIED and DTSTAMP, PUT with `If-Match`.
+  On a 412 reload, apply the change again, retry once.
+- New task: PUT with `If-None-Match: *`.
+- Leave unknown properties and components (e.g. VALARM, CATEGORIES) unchanged.
+- Line folding and text escaping as in RFC 5545.
 
-## Bedienung
-1. Startseite: Listen.
-2. Liste: nur Wurzel-Aufgaben, offene zuerst, mit Fortschritt "x/y" bei Untertasks.
-3. Select auf einer Aufgabe: Detail mit Titel, Untertasks und "Erledigen".
-4. Langer Druck auf Select: Aufgabe direkt abhaken oder wieder öffnen.
-5. Ab Meilenstein 4: Eintrag "Neu" mit Diktat (Aufgabe oder Untertask).
+## User interface
+1. Start page: lists.
+2. List: only root tasks, open ones first, with progress "x/y" if there are subtasks.
+3. Select on a task: details with title, subtasks and "Complete".
+4. Long press on Select: complete or reopen a task directly.
+5. From milestone 4: a "New" entry with dictation (task or subtask).
 
-## Robustheit
-- Daten stückweise senden und auf die Bestätigung warten, bevor das nächste Stück folgt.
-- Titel für die Uhr UTF-8-sicher kürzen; das Original auf dem Server bleibt unverändert.
-- Letzte Liste auf der Uhr zwischenspeichern, soweit der Speicher reicht.
-- Klare Meldungen für: nicht konfiguriert, Anmeldung falsch, Server nicht erreichbar.
-- Keine Passwörter oder Aufgabeninhalte loggen.
+## Robustness
+- Send data in pieces and wait for the acknowledgement before the next piece.
+- Shorten titles for the watch without breaking UTF-8; the original on the server stays unchanged.
+- Cache the last list on the watch as far as memory allows.
+- Clear messages for: not configured, sign-in failed, server not reachable.
+- Don't log passwords or task contents.
 
-## Meilensteine
-1. **Machbarkeit:** Plugin mit Einstellungsseite und Quelle `tasks/list`, Listennamen auf
-   der Uhr. Auf der echten Uhr klären: erlaubt `fetch` PROPFIND und REPORT, und lässt die
-   Berechtigung ohne Domain den eigenen Server zu? Falls nicht: anhalten und berichten.
-2. **Lesen:** `select_list` und `tasks/task`, Aufgaben und Untertasks anzeigen.
-3. **Abhaken:** `set_done` mit ETag, vorher Tests für `vtodo.js`.
-4. **Anlegen:** `add_task`, auf der Uhr per Diktat (Dictation-API der C-SDK).
-5. **Store:** Berechtigungen prüfen, Icons, Screenshots, Beschreibung, `pebble publish`.
+## Milestones
+1. **Feasibility:** plugin with settings page and source `tasks/list`, list names on the watch.
+   To find out on the real watch: does `fetch` allow PROPFIND and REPORT, and does the permission
+   without a domain let the user's own server through? If not: stop and report.
+2. **Reading:** `select_list` and `tasks/task`, show tasks and subtasks.
+3. **Completing:** `set_done` with ETag, tests for `vtodo.js` first.
+4. **Adding:** `add_task`, by dictation on the watch (Dictation API of the C SDK).
+5. **Store:** check permissions, icons, screenshots, description, `pebble publish`.
 
-## Nicht in Version 1
-Offline-Änderungen, Listen anlegen oder löschen, Löschen von Aufgaben, mehrere Konten.
+## Not in version 1
+Offline changes, creating or deleting lists, deleting tasks, multiple accounts.
 
-## Offen
-- Sollen beim Abhaken einer Aufgabe die Untertasks mit erledigt werden?
-  Vorschlag für Version 1: nein.
+## Open
+- Should completing a task complete its subtasks too? Proposal for version 1: no.

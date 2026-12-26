@@ -1,32 +1,99 @@
 {
-  "name": "tickdone-pebble",
+  "name": "caldav-tasks",
   "author": "MakeAwesomeHappen",
   "version": "1.0.0",
-  "keywords": ["pebble-app"],
+  "keywords": [
+    "pebble-app"
+  ],
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "tickdone-pebble",
+    "displayName": "CalDAV Tasks",
     "uuid": "8941bea8-f086-4eae-b077-5329813e4ef1",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
-      "aplite",
-      "basalt",
-      "chalk",
-      "diorite",
-      "emery",
-      "flint",
       "gabbro"
     ],
     "watchapp": {
       "watchface": false
     },
     "messageKeys": [
-      "dummy"
+      "COUNT",
+      "INDEX",
+      "NAME",
+      "DONE",
+      "ERROR",
+      "RELOAD"
     ],
     "resources": {
       "media": []
+    },
+    "configPage": "config.html",
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "reason": "To load your tasks from your own CalDAV server",
+        "required": true
+      },
+      {
+        "name": "ReadTasks",
+        "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
+        "reason": "To show your task lists on the watch",
+        "required": true
+      }
+    ],
+    "plugin": {
+      "description": "Task lists from any CalDAV server, such as Radicale or Nextcloud.",
+      "script": "plugin.js",
+      "definesPermissions": [
+        {
+          "name": "ReadTasks",
+          "label": "Read your tasks and lists",
+          "kind": "read"
+        }
+      ],
+      "sources": [
+        {
+          "category": "tasks",
+          "items": [
+            "list"
+          ],
+          "properties": {
+            "name": [
+              "shortText",
+              "longText"
+            ]
+          },
+          "supportsMultiple": true,
+          "callerPermissions": [
+            "ReadTasks"
+          ],
+          "suggestedRefreshIntervalSec": 900
+        },
+        {
+          "category": "tasks",
+          "items": [
+            "status"
+          ],
+          "properties": {
+            "state": [
+              "longText"
+            ],
+            "time": [
+              "numericValue"
+            ]
+          },
+          "callerPermissions": [
+            "ReadTasks"
+          ],
+          "suggestedRefreshIntervalSec": 900
+        }
+      ],
+      "actions": []
     }
+  },
+  "scripts": {
+    "test": "node --test"
   }
 }
