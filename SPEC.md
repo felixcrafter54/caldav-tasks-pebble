@@ -46,6 +46,8 @@ Sources (category `tasks`):
   `listId`, `order` (left out if the task has none); `instanceId` = UID. At most 200 instances: leave
   out completed root tasks, deliver all subtasks of open tasks, each after its parent. A task whose
   parent isn't in the list counts as a root task.
+- `tasks/completed`: the same for the root tasks of the selected list that were completed last (by
+  COMPLETED, else LAST-MODIFIED), latest first, at most 50, with their subtasks.
 
 Subscriptions can't pass parameters at present, so the list is selected with an action.
 
@@ -86,7 +88,9 @@ Permissions:
 ## User interface
 1. Start page: lists.
 2. List: only open root tasks, with progress "x/y" if there are subtasks.
-3. Select on a task: details with title, subtasks and "Complete".
+   The last row, "Show completed", opens a page with the completed root tasks. They can be marked as
+   open there. This page always loads from the server; the watch only caches open tasks.
+3. Select on a task: details with title, "Complete" or "Mark as open", and subtasks.
 4. Long press on Select, or a tap on the circle of the selected row: complete or reopen a task
    directly. The watch shows it at once and vibrates briefly. If saving fails, it takes the change
    back and says why. A completed task stays in its place until the list is left.
