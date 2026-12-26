@@ -2,6 +2,7 @@
 // It is started fresh for every request, so all state lives in the phone's storage.
 const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
 const { parseTask, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('./vtodo');
+const { isListId, readSettings, changeSettings } = require('./settings');
 
 const ACCOUNT = 'account'; // secureStorage: { url, user, password, home }
 const STATUS = 'status'; // localStorage: { code, time }, the last error code or OK, no credentials
@@ -89,7 +90,11 @@ async function listInstances(limit) {
 // select: which of a list's tasks to serve, in which order
 async function taskInstances(select, limit) {
   const listId = localStorage.getItem(SELECTED);
-  if (!listId) return [];
+  if (!listId) {
+    // Signing out also forgets the list: that isn't the same as a list without tasks
+    if (!await loadAccount()) throw new CalDavError('NOT_CONFIGURED');
+    return [];
+  }
   const raw = await withAccount((account) => clientFor(account).loadRawTasks(listId));
   const tasks = select(raw.map((task) => parseTask(task.ical)).filter(Boolean));
   return tasks.slice(0, limit || MAX_TASKS).map((task) => {
@@ -138,8 +143,6 @@ Pebble.registerSourceHandler((request, respond) => {
   return respond.error('PLUGIN_UNAVAILABLE');
 });
 
-const isListId = (id) => typeof id === 'string' && id.startsWith('/');
-
 function selectList({ listId }, respond) {
   if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
   localStorage.setItem(SELECTED, listId);
@@ -161,8 +164,8 @@ async function addTask({ title, uid, parentUid = null, listId = localStorage.get
   if (uid === undefined) uid = Date.now() + '-' + Math.random().toString(16).slice(2, 10) + '@caldav-tasks';
   if (typeof uid !== 'string' || !/^[\w.@-]{1,100}$/.test(uid)) return respond.error('INVALID_ARGS', 'uid');
   return save(respond, async (client) => {
-    // New root tasks go to the top, subtasks to the end
-    const order = parentUid ? null
+    // Without an order a task comes after all others: subtasks always, root tasks if the user wants that
+    const order = parentUid || readSettings().newTasks === 'bottom' ? null
       : orderOnTop((await client.loadRawTasks(listId)).map((task) => parseTask(task.ical)).filter(Boolean));
     await client.createTask(listId, uid, newTask({ uid, title: title.trim(), parentUid, order }, new Date()));
   });
@@ -229,7 +232,7 @@ async function testConnection(account) {
       return { count: 0 };
     });
   }
-  return { steps, lists: lists.map((list) => list.name) };
+  return { steps, lists };
 }
 
 async function saveSettings(message) {
@@ -260,7 +263,11 @@ function viewOf(account) {
 async function handleSettings(message) {
   switch (message && message.type) {
     case 'load':
-      return viewOf(await loadAccount());
+      return Object.assign(viewOf(await loadAccount()), { settings: readSettings() });
+    case 'lists':
+      return { lists: await withAccount(loadLists) };
+    case 'settings':
+      return { settings: changeSettings(message.settings) };
     case 'save': {
       await saveSettings(message);
       const result = await testConnection(await loadAccount());
@@ -270,8 +277,9 @@ async function handleSettings(message) {
     case 'signOut':
       await Pebble.secureStorage.removeItem(ACCOUNT);
       localStorage.removeItem(SELECTED);
+      changeSettings({ startList: '', hiddenLists: [] }); // they were of this account
       Pebble.refreshSources(['tasks/list', ...TASK_SOURCES]);
-      return viewOf(null);
+      return Object.assign(viewOf(null), { settings: readSettings() });
     default:
       throw new CalDavError('UNKNOWN', 'unknown message');
   }

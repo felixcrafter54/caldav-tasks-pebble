@@ -38,3 +38,5 @@ int16_t page_get_scroll(const Page *page);
 void page_restore_scroll(Page *page, int16_t scroll);
 bool page_menu_visible(const Page *page);
 void page_apply_theme(Page *page);
+// To be called when settings_touch() has changed
+void page_update_touch(void);

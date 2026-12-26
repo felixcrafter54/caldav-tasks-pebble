@@ -16,13 +16,15 @@ var ACCENTS = {
 };
 var DEFAULT_ACCENT = ACCENTS['Vivid Cerulean'];
 var MODES = { Off: 0, On: 1, Schedule: 2 }; // matches DarkMode in src/c/theme.h
+var CHOICES = { light: MODES.Off, dark: MODES.On };
 
 function minutes(time) {
   var parts = time.split(':');
   return Number(parts[0]) * 60 + Number(parts[1]);
 }
 
-function themeMessage(instances) {
+// choice: 'light' or 'dark' if the user doesn't want the watch's dark mode
+function themeMessage(instances, choice) {
   var values = {};
   instances.forEach(function (instance) {
     var value = instance.properties.value;
@@ -30,7 +32,7 @@ function themeMessage(instances) {
   });
   var schedule = /^(\d\d?:\d\d)-(\d\d?:\d\d)$/.exec(values.darkModeSchedule || '') || [null, '19:00', '7:00'];
   return {
-    DARK_MODE: MODES[values.darkMode] || MODES.Off,
+    DARK_MODE: CHOICES[choice] !== undefined ? CHOICES[choice] : MODES[values.darkMode] || MODES.Off,
     DARK_START: minutes(schedule[1]),
     DARK_END: minutes(schedule[2]),
     ACCENT: ACCENTS[values.themeHighlightColor] || DEFAULT_ACCENT,

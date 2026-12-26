@@ -1,6 +1,7 @@
 #include "notice.h"
 #include <pebble.h>
 #include "layout.h"
+#include "settings.h"
 #include "theme.h"
 
 #define SHOW_MS 5000
@@ -87,7 +88,9 @@ static void prv_show(const char *text, void (*retry)(void)) {
   if (!retry) {
     s_timer = app_timer_register(SHOW_MS, prv_timed_out, NULL);
   }
-  vibes_double_pulse();
+  if (settings_vibrate_error()) {
+    vibes_double_pulse();
+  }
 }
 
 void notice_show(const char *text) {

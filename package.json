@@ -44,7 +44,10 @@
       "ADD_TASK",
       "PARENT",
       "REQUEST",
-      "TIME"
+      "TIME",
+      "TOUCH",
+      "VIBRATION",
+      "START_LIST"
     ],
     "resources": {
       "media": [

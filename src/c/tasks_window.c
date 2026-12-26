@@ -5,6 +5,7 @@
 #include "new_task.h"
 #include "notice.h"
 #include "page.h"
+#include "settings.h"
 #include "strings.h"
 #include "task_row.h"
 #include "theme.h"
@@ -342,8 +343,10 @@ void tasks_window_toggle(const ItemList *tasks, uint32_t task_key) {
     return;
   }
   prv_set_done(self, index, done);
-  static const uint32_t TICK[] = { 40 };
-  vibes_enqueue_custom_pattern((VibePattern) { .durations = TICK, .num_segments = 1 });
+  if (settings_vibrate_success()) {
+    static const uint32_t TICK[] = { 40 };
+    vibes_enqueue_custom_pattern((VibePattern) { .durations = TICK, .num_segments = 1 });
+  }
 }
 
 void tasks_window_change_failed(uint32_t list_key, uint32_t task_key, bool done, int code) {

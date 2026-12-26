@@ -30,7 +30,7 @@ Guide: https://developer.repebble.com/guides/plugins/preview.md (read it complet
   - `vtodo.js`: parsing and lossless patching, without Pebble APIs, testable with Node.
   - No WebView APIs (no DOMParser) and no timers (`setTimeout` fails on the phone, not in the emulator). The plugin starts fresh for every request, so no state in
     variables.
-- `config.html` (`configPage`): server URL, user, app password. No Clay.
+- `config.html` (`configPage`): server URL, user, app password, and the settings below. No Clay.
   Credentials only in `Pebble.secureStorage`.
 - `src/pkjs/`: only a go-between. Subscribes to the pbw's own plugin (its UUID as `plugin`), invokes
   its actions and talks to the watch over AppMessage.
@@ -83,7 +83,7 @@ Permissions:
 - Completing sets STATUS, PERCENT-COMPLETE and COMPLETED; reopening removes the last two. A repeating
   task is completed as a whole, as in TickDone.
 - New task: PUT with `If-None-Match: *`. Root tasks go to the top (1024 below the lowest order),
-  subtasks to the end (no order), as in TickDone.
+  subtasks to the end (no order), as in TickDone. Root tasks go to the end too if the user wants that.
 - Leave unknown properties and components (e.g. VALARM, CATEGORIES) unchanged.
 - Line folding and text escaping as in RFC 5545.
 
@@ -98,7 +98,8 @@ Permissions:
 4. Long press on Select, or a tap on the circle of the selected row: complete or reopen a task
    directly. The watch shows it at once and vibrates briefly. If saving fails, it takes the change
    back and says why. A completed task stays in its place until the list is left.
-5. Colors: follow the watch's dark mode (off, on, scheduled) and accent color. The C SDK doesn't offer
+5. Colors: follow the watch's dark mode (off, on, scheduled) and accent color, unless the user chose
+   light or dark in the settings. The C SDK doesn't offer
    them, so PebbleKit JS reads them from the source `watch/text_setting` and passes them on. The
    watch keeps the last ones for the next start.
 6. Touch, through the system's touch navigation: swipe up or down to scroll, tap a row to select it,
@@ -110,6 +111,22 @@ Permissions:
    when it ends.
 7. "New task", the first row of a list, and "New subtask", the last row in the details of an open root
    task, start dictation. If saving fails, Select sends the same text again.
+
+## Settings
+The settings page saves each one at once. The plugin keeps them in `localStorage` (`settings`), which
+PebbleKit JS shares and sends on to the watch: when the app starts, and at once if it is open. The
+watch keeps the last ones for the next start.
+
+| Setting | Values, the default first | Where it is applied |
+| --- | --- | --- |
+| Touch | on, off | Watch. Off: no touch navigation and no raw touches. |
+| Vibration | on, only for errors, off | Watch. Dictation is the system's and not affected. |
+| Appearance | same as the watch, light, dark | PebbleKit JS, in place of the watch's dark mode. The accent color stays. |
+| New tasks | at the top, at the bottom | Plugin, so also for other apps. At the bottom: without an order, like subtasks. |
+| Open at start | all lists, or one that isn't hidden | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
+| Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |
+
+Signing out resets the last two, since they belong to the account.
 
 ## Differences between the watches
 Sizes, margins and fonts are in `src/c/layout.h`.
@@ -136,5 +153,5 @@ Sizes, margins and fonts are in `src/c/layout.h`.
 ## Not in version 1
 Offline changes, creating or deleting lists, deleting tasks, multiple accounts.
 
-## Open
-- Should completing a task complete its subtasks too? Proposal for version 1: no. That is how it works now.
+## Decided
+- Completing a task doesn't complete its subtasks, as in TickDone.

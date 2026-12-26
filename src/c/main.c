@@ -4,6 +4,7 @@
 #include "new_task.h"
 #include "page.h"
 #include "phone.h"
+#include "settings.h"
 #include "strings.h"
 #include "tasks_window.h"
 #include "text_window.h"
@@ -41,8 +42,15 @@ static void prv_theme_changed(void) {
   text_window_apply_theme();
 }
 
+static void prv_settings_changed(void) {
+  app_touch_navigation_enable(settings_touch());
+  page_update_touch();
+  lists_window_start_list_changed();
+}
+
 int main(void) {
   theme_init();
+  settings_init();
   phone_init((PhoneHandlers) {
     .items = prv_items,
     .error = prv_error,
@@ -51,10 +59,11 @@ int main(void) {
     .added = new_task_added,
     .add_failed = new_task_failed,
     .theme_changed = prv_theme_changed,
+    .settings_changed = prv_settings_changed,
     .change_failed = tasks_window_change_failed,
   });
   // Swipes scroll the menus and taps select a row; apps are left out of this by default
-  app_touch_navigation_enable(true);
+  app_touch_navigation_enable(settings_touch());
   lists_window_push();
 
   app_event_loop();

@@ -15,6 +15,7 @@ typedef struct {
   // Nothing came back in time
   void (*timed_out)(View view, uint32_t list_key);
   void (*theme_changed)(void);
+  void (*settings_changed)(void);
   // The task couldn't be completed (done) or reopened. code is as for string_for_failed_change().
   void (*change_failed)(uint32_t list_key, uint32_t task_key, bool done, int code);
   // The full name of a task phone_request_text() asked for

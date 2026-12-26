@@ -1,6 +1,7 @@
 #include "new_task.h"
 #include "notice.h"
 #include "phone.h"
+#include "settings.h"
 #include "strings.h"
 #include "tasks_window.h"
 
@@ -48,7 +49,9 @@ bool new_task_is_saving(void) {
 
 void new_task_added(uint32_t task_key) {
   s_saving = false;
-  vibes_short_pulse();
+  if (settings_vibrate_success()) {
+    vibes_short_pulse();
+  }
   tasks_window_saving_changed();
   if (s_task.parent_key == NO_PARENT) {
     tasks_window_select_new(s_task.list_key, task_key);

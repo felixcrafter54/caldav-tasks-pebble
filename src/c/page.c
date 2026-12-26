@@ -1,5 +1,6 @@
 #include "page.h"
 #include "layout.h"
+#include "settings.h"
 #include "task_row.h"
 #include "theme.h"
 
@@ -27,9 +28,9 @@ static void prv_touched(const TouchEvent *event, void *context) {
 
 // While an app is subscribed, the system doesn't turn taps and swipes outside of menus into button
 // presses. So this is only for menus: messages and other windows need those presses.
-static void prv_update_touch(void) {
+void page_update_touch(void) {
 #if defined(PBL_TOUCH)
-  const bool wanted = s_shown && s_shown->menu_visible;
+  const bool wanted = settings_touch() && s_shown && s_shown->menu_visible;
   if (wanted && !s_subscribed) {
     touch_service_subscribe(prv_touched, NULL);
   } else if (!wanted && s_subscribed) {
@@ -41,13 +42,13 @@ static void prv_update_touch(void) {
 
 void page_appear(Page *page) {
   s_shown = page;
-  prv_update_touch();
+  page_update_touch();
 }
 
 void page_disappear(Page *page) {
   if (s_shown == page) {
     s_shown = NULL;
-    prv_update_touch();
+    page_update_touch();
   }
 }
 
@@ -177,7 +178,7 @@ void page_show_message(Page *page, const char *text) {
   // Taken out rather than hidden: a hidden menu still catches the taps meant for the message
   layer_remove_from_parent(menu_layer_get_layer(page->menu));
   page->menu_visible = false;
-  prv_update_touch();
+  page_update_touch();
 }
 
 void page_show_menu(Page *page) {
@@ -186,7 +187,7 @@ void page_show_menu(Page *page) {
     layer_add_child(window_get_root_layer(page->window), menu_layer_get_layer(page->menu));
     page->menu_visible = true;
     page->touched = false;
-    prv_update_touch();
+    page_update_touch();
   }
   const int16_t scroll = page_get_scroll(page);
   menu_layer_reload_data(page->menu);

@@ -1,4 +1,5 @@
 #include "phone.h"
+#include "settings.h"
 #include "strings.h"
 #include "theme.h"
 
@@ -351,6 +352,18 @@ static void prv_inbox_received(DictionaryIterator *message, void *context) {
       if (dict_find(message, MESSAGE_KEY_ERROR)) {
         s_handlers.change_failed(list_key, task_key, done, prv_int(message, MESSAGE_KEY_ERROR));
       }
+    }
+    return;
+  }
+
+  if (dict_find(message, MESSAGE_KEY_TOUCH)) {
+    const Settings settings = {
+      .start_list = prv_int(message, MESSAGE_KEY_START_LIST),
+      .touch = prv_int(message, MESSAGE_KEY_TOUCH) != 0,
+      .vibration = prv_int(message, MESSAGE_KEY_VIBRATION),
+    };
+    if (settings_set(settings)) {
+      s_handlers.settings_changed();
     }
     return;
   }
