@@ -1,14 +1,13 @@
 #include "tasks_window.h"
 #include "cache.h"
 #include "detail_window.h"
+#include "layout.h"
 #include "new_task.h"
 #include "notice.h"
 #include "page.h"
 #include "strings.h"
 #include "task_row.h"
 #include "theme.h"
-
-#define TEXT_ROW_HEIGHT 60
 
 typedef struct {
   View view;
@@ -81,18 +80,19 @@ static int16_t prv_get_cell_height(MenuLayer *menu, MenuIndex *index, void *cont
   const TasksWindow *self = context;
   int16_t task;
   return prv_row(self, index->row, &task) == RowTask ? task_row_height(&self->tasks, task)
-                                                     : TEXT_ROW_HEIGHT;
+                                                     : LAYOUT_ROW_HEIGHT;
 }
 
 // A row that only informs. As the subtitle of a basic cell, a round watch would show the text only
 // while the row is selected.
 static void prv_draw_info(GContext *ctx, const Layer *cell, const char *text) {
   const GRect bounds = layer_get_bounds(cell);
-  const GRect area = GRect(0, (bounds.size.h - 24) / 2 - 5, bounds.size.w, 30);
+  const int16_t margin = PBL_IF_ROUND_ELSE(0, LAYOUT_MARGIN);
+  const GRect area = GRect(margin, (bounds.size.h - 24) / 2 - 5, bounds.size.w - 2 * margin, 30);
   graphics_context_set_text_color(ctx, menu_cell_layer_is_highlighted(cell) ? theme_on_accent()
                                                                             : theme_foreground());
   graphics_draw_text(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24), area,
-                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+                     GTextOverflowModeTrailingEllipsis, LAYOUT_ALIGNMENT, NULL);
 }
 
 static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {

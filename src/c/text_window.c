@@ -1,10 +1,8 @@
 #include "text_window.h"
+#include "layout.h"
 #include "phone.h"
 #include "theme.h"
 
-#define MARGIN_X 30
-// Keeps the first and the last line out of the narrow ends of the round display
-#define MARGIN_Y 52
 #define INDICATOR_HEIGHT 24
 #define TEXT_BYTES 1024 // for MAX_DATA in src/pkjs/index.js
 
@@ -26,14 +24,14 @@ static void prv_layout(void) {
   const GSize size = layer_get_bounds(window_get_root_layer(s_self->window)).size;
   Layer *layer = text_layer_get_layer(s_self->text_layer);
   // Tall enough for any text, to measure it
-  layer_set_frame(layer, GRect(MARGIN_X, 0, size.w - 2 * MARGIN_X, 10000));
+  layer_set_frame(layer, GRect(LAYOUT_TEXT_MARGIN_X, 0, size.w - 2 * LAYOUT_TEXT_MARGIN_X, 10000));
   text_layer_set_text(s_self->text_layer, s_self->text);
   const int16_t height = text_layer_get_content_size(s_self->text_layer).h + 8;
   int16_t y = (size.h - height) / 2;
-  if (y < MARGIN_Y) {
-    y = MARGIN_Y;
+  if (y < LAYOUT_TEXT_MARGIN_Y) {
+    y = LAYOUT_TEXT_MARGIN_Y;
   }
-  layer_set_frame(layer, GRect(MARGIN_X, y, size.w - 2 * MARGIN_X, height));
+  layer_set_frame(layer, GRect(LAYOUT_TEXT_MARGIN_X, y, size.w - 2 * LAYOUT_TEXT_MARGIN_X, height));
   const int16_t content = height + 2 * y;
   scroll_layer_set_content_size(s_self->scroll, GSize(size.w, content > size.h ? content : size.h));
 }
@@ -47,8 +45,8 @@ static void prv_window_load(Window *window) {
   layer_add_child(root, scroll_layer_get_layer(s_self->scroll));
 
   s_self->text_layer = text_layer_create(bounds);
-  text_layer_set_font(s_self->text_layer, fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD));
-  text_layer_set_text_alignment(s_self->text_layer, GTextAlignmentCenter);
+  text_layer_set_font(s_self->text_layer, fonts_get_system_font(LAYOUT_TITLE_FONT));
+  text_layer_set_text_alignment(s_self->text_layer, LAYOUT_ALIGNMENT);
   text_layer_set_background_color(s_self->text_layer, GColorClear);
   scroll_layer_add_child(s_self->scroll, text_layer_get_layer(s_self->text_layer));
 

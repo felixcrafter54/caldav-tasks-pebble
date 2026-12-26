@@ -7,11 +7,11 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | App name | CalDAV Tasks |
 | Category | Tools & Utilities |
 | Version | 1.0.0 |
-| Platform | gabbro (Pebble Round 2) |
+| Platforms | gabbro (Pebble Round 2), emery (Pebble Time 2), flint (Pebble 2 Duo) |
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
 | Large icon | `store/icon_large_144.png` |
-| Screenshots | `store/screenshots/`, in the order of their numbers |
+| Screenshots | `store/screenshots/`, by platform, in the order of their numbers |
 
 The store has a single description field, so both languages go into it, English first.
 
@@ -24,7 +24,7 @@ Your CalDAV task lists on your wrist, straight from your own server.
 - Complete tasks, or mark them as open again
 - Add tasks and subtasks by voice
 - Look up what you completed last
-- Use the buttons or touch
+- Use the buttons, or touch where your watch has it
 - Follows your watch's dark mode and accent color
 - In English and German
 
@@ -42,7 +42,7 @@ Deine CalDAV-Aufgabenlisten am Handgelenk, direkt von deinem eigenen Server.
 - Aufgaben erledigen oder wieder als offen markieren
 - Aufgaben und Unteraufgaben per Sprache hinzufügen
 - Nachsehen, was du zuletzt erledigt hast
-- Bedienung mit Tasten oder Touch
+- Bedienung mit Tasten, oder mit Touch, wenn die Uhr es hat
 - Übernimmt Dunkelmodus und Akzentfarbe der Uhr
 - Auf Deutsch und Englisch
 
@@ -72,5 +72,5 @@ Dictation needs no permission: `WatchMicrophone` is only for apps that record au
 
 ## Making the images again
 
-`python3 tools/draw_icons.py` draws the icons (needs Pillow). The screenshots are from the gabbro
-emulator with made-up tasks on a local test server. Never use real lists for them.
+`python3 tools/draw_icons.py` draws the icons (needs Pillow). The screenshots are from the
+emulators with made-up tasks on a local test server. Never use real lists for them.

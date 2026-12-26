@@ -49,9 +49,10 @@ GColor theme_foreground(void) {
 }
 
 GColor theme_accent(void) {
-  return (GColor) { .argb = s_theme.accent };
+  // Black and white has no accent: invert instead, dithered grey is hard to read
+  return PBL_IF_COLOR_ELSE(((GColor) { .argb = s_theme.accent }), theme_foreground());
 }
 
 GColor theme_on_accent(void) {
-  return gcolor_legible_over(theme_accent());
+  return PBL_IF_COLOR_ELSE(gcolor_legible_over(theme_accent()), theme_background());
 }

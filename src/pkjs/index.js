@@ -10,6 +10,7 @@ var LIST_IDS = 'listIds'; // localStorage: ids of the lists the watch has
 var TASK_IDS = 'taskIds'; // localStorage, with the view added: { listId, ids } of the tasks the watch has
 var MAX_LISTS = 50;
 var MAX_TASKS = 200; // matches MAX_ITEMS in src/c/items.h
+var MAX_TASKS_SMALL = 80; // for watches with 64 KB: three such lists have to fit at once
 var MAX_COMPLETED = 50; // root tasks; matches MAX_COMPLETED in src/plugin/index.js
 var SAVE_WAIT_MS = 5000;
 var MAX_DATA = 1000; // bytes, has to fit INBOX_BYTES in src/c/phone.c
@@ -270,6 +271,8 @@ function followTheme() {
 }
 
 Pebble.addEventListener('ready', function () {
+  var watch = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
+  if (watch && watch.platform === 'flint') MAX_TASKS = MAX_TASKS_SMALL;
   sender.send('ready', [{ READY: 1 }]);
   followTheme();
   loadLists();

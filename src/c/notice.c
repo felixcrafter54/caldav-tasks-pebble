@@ -1,9 +1,9 @@
 #include "notice.h"
 #include <pebble.h>
+#include "layout.h"
 #include "theme.h"
 
 #define SHOW_MS 5000
-#define MARGIN 24
 
 static Window *s_window;
 static TextLayer *s_text_layer;
@@ -13,7 +13,7 @@ static void (*s_retry)(void);
 
 static void prv_layout(void) {
   Layer *layer = text_layer_get_layer(s_text_layer);
-  GRect area = grect_inset(layer_get_bounds(window_get_root_layer(s_window)), GEdgeInsets(MARGIN));
+  GRect area = grect_inset(layer_get_bounds(window_get_root_layer(s_window)), GEdgeInsets(LAYOUT_MESSAGE_MARGIN));
   layer_set_frame(layer, area);
   text_layer_set_text(s_text_layer, s_text);
   const int16_t height = text_layer_get_content_size(s_text_layer).h + 8;
@@ -50,7 +50,7 @@ static void prv_click_config(void *context) {
 static void prv_window_load(Window *window) {
   window_set_background_color(window, theme_accent());
   s_text_layer = text_layer_create(GRectZero);
-  text_layer_set_font(s_text_layer, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
+  text_layer_set_font(s_text_layer, fonts_get_system_font(LAYOUT_TASK_FONT));
   text_layer_set_text_alignment(s_text_layer, GTextAlignmentCenter);
   text_layer_set_background_color(s_text_layer, GColorClear);
   text_layer_set_text_color(s_text_layer, theme_on_accent());
