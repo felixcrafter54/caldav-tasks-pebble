@@ -1,4 +1,5 @@
 #include "detail_window.h"
+#include "layout.h"
 #include "new_task.h"
 #include "page.h"
 #include "phone.h"
@@ -8,10 +9,7 @@
 #include "tasks_window.h"
 #include "theme.h"
 
-#define TITLE_MARGIN 34
-#define TITLE_MIN_HEIGHT 72
 #define TITLE_MAX_HEIGHT 160
-#define ACTION_HEIGHT 48
 
 typedef struct Detail {
   struct Detail *below;
@@ -58,27 +56,27 @@ static uint16_t prv_get_num_rows(MenuLayer *menu, uint16_t section, void *contex
 
 static GRect prv_title_area(const Detail *detail) {
   const GRect bounds = layer_get_bounds(window_get_root_layer(detail->page.window));
-  return GRect(TITLE_MARGIN, 0, bounds.size.w - 2 * TITLE_MARGIN, TITLE_MAX_HEIGHT);
+  return GRect(LAYOUT_MARGIN, 0, bounds.size.w - 2 * LAYOUT_MARGIN, TITLE_MAX_HEIGHT);
 }
 
 static int16_t prv_title_height(const Detail *detail) {
   return graphics_text_layout_get_content_size(detail->tasks->items[detail->index].name,
-                                               fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
+                                               fonts_get_system_font(LAYOUT_TITLE_FONT),
                                                prv_title_area(detail), GTextOverflowModeTrailingEllipsis,
-                                               GTextAlignmentCenter).h;
+                                               LAYOUT_ALIGNMENT).h;
 }
 
 static int16_t prv_get_cell_height(MenuLayer *menu, MenuIndex *index, void *context) {
   if (index->row == RowAction) {
-    return ACTION_HEIGHT;
+    return LAYOUT_ACTION_HEIGHT;
   }
   if (index->row >= RowSubtasks) {
     const Detail *detail = context;
     const int16_t subtask = prv_subtask(detail, index->row);
-    return subtask >= 0 ? task_row_height(detail->tasks, subtask) : ACTION_HEIGHT;
+    return subtask >= 0 ? task_row_height(detail->tasks, subtask) : LAYOUT_ACTION_HEIGHT;
   }
   const int16_t height = prv_title_height(context) + 20;
-  return height < TITLE_MIN_HEIGHT ? TITLE_MIN_HEIGHT : height;
+  return height < LAYOUT_TITLE_MIN_HEIGHT ? LAYOUT_TITLE_MIN_HEIGHT : height;
 }
 
 static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {
@@ -104,8 +102,8 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
   graphics_context_set_text_color(ctx, menu_cell_layer_is_highlighted(cell) ? theme_on_accent()
                                                                             : theme_foreground());
   graphics_draw_text(ctx, detail->tasks->items[detail->index].name,
-                     fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD), area,
-                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+                     fonts_get_system_font(LAYOUT_TITLE_FONT), area,
+                     GTextOverflowModeTrailingEllipsis, LAYOUT_ALIGNMENT, NULL);
 }
 
 static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {

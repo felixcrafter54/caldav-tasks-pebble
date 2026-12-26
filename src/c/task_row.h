@@ -1,9 +1,10 @@
 #pragma once
 
 #include "items.h"
+#include "layout.h"
 
 // A tap left of this is meant for the checkbox
-#define TASK_ROW_BOX_RIGHT 62
+#define TASK_ROW_BOX_RIGHT LAYOUT_TASK_X
 
 int16_t task_row_height(const ItemList *list, uint16_t index);
 

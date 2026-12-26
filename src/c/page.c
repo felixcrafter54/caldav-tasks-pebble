@@ -1,22 +1,26 @@
 #include "page.h"
+#include "layout.h"
 #include "task_row.h"
 #include "theme.h"
 
-#define MARGIN 24
 #define REPEAT_MS 150
 #define LONG_PRESS_MS 500
 
 // Where the last touch began: the menu only says which row was tapped
 static int16_t s_touch_x;
 
+#if defined(PBL_TOUCH)
 static void prv_touched(const TouchEvent *event, void *context) {
   if (event->type == TouchEvent_Touchdown) {
     s_touch_x = event->x;
   }
 }
+#endif
 
 void page_touch_init(void) {
+#if defined(PBL_TOUCH)
   touch_service_subscribe(prv_touched, NULL);
+#endif
 }
 
 static void prv_select(ClickRecognizerRef recognizer, void *context) {
@@ -80,7 +84,7 @@ void page_show_message(Page *page, const char *text) {
   text_layer_set_text(page->text, text);
 
   // Centre the text vertically
-  GRect area = grect_inset(layer_get_bounds(window_get_root_layer(page->window)), GEdgeInsets(MARGIN));
+  GRect area = grect_inset(layer_get_bounds(window_get_root_layer(page->window)), GEdgeInsets(LAYOUT_MESSAGE_MARGIN));
   layer_set_frame(layer, area);
   const int16_t height = text_layer_get_content_size(page->text).h + 8;
   if (height < area.size.h) {
