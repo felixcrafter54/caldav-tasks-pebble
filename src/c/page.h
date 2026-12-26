@@ -7,12 +7,13 @@ typedef struct {
   Window *window;
   MenuLayer *menu;
   TextLayer *text;
-  void (*select)(uint16_t row, void *context);
+  bool menu_visible;
+  MenuLayerSelectCallback select;
   void (*retry)(void *context); // Select while a message is shown
   void *context;
 } Page;
 
-// The callbacks and select/retry get page->context
+// The callbacks and retry get page->context. callbacks.select_click opens a row, by button or by touch.
 void page_init(Page *page, Window *window, MenuLayerCallbacks callbacks);
 void page_deinit(Page *page);
 // The text has to stay valid while it is shown

@@ -45,6 +45,8 @@ int main(void) {
     .timed_out = prv_timed_out,
     .theme_changed = prv_theme_changed,
   });
+  // Swipes scroll the menus and taps select a row; apps are left out of this by default
+  app_touch_navigation_enable(true);
   lists_window_push();
 
   app_event_loop();
