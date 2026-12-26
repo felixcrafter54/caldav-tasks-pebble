@@ -4,7 +4,7 @@ var truncate = require('./text').truncate;
 
 var PLUGIN = '8941bea8-f086-4eae-b077-5329813e4ef1'; // this pbw's UUID
 var MAX_LISTS = 50;
-var MAX_NAME = 63; // bytes, matches NAME_BYTES in src/c/main.c
+var MAX_NAME = 63; // bytes, matches NAME_BYTES in src/c/list_cache.h
 
 // Matches ErrorCode in src/c/strings.h; the watch has the texts.
 var ERRORS = {
@@ -24,7 +24,6 @@ var sender = new Sender(function (message, onSuccess, onFailure) {
 });
 var listSubscription = null;
 var statusSubscription = null;
-var listsShown = false;
 var listsReceivedAt = 0;
 
 function sendLists(instances) {
@@ -36,12 +35,10 @@ function sendLists(instances) {
   });
   messages.push({ DONE: 1 });
   sender.send(messages);
-  listsShown = true;
 }
 
 function sendError(code) {
   sender.send([{ ERROR: ERRORS[code] || ERRORS.UNKNOWN }]);
-  listsShown = false;
 }
 
 // The plugin reports errors through tasks/status: a tasks/list subscription stays silent on them.
@@ -51,15 +48,12 @@ function onStatus(instance) {
   if (code === 'OK') return;
   // An error from before the lists arrived is out of date.
   if (instance.properties.time && instance.properties.time.numericValue.value <= listsReceivedAt) return;
-  // A short outage shouldn't push away lists that are already on screen.
-  if (listsShown && (code === 'UNREACHABLE' || code === 'SERVER')) return;
   sendError(code);
 }
 
 function onSubscriptionError(error) {
   console.log('Subscription: ' + error.code);
-  if (error.code === 'PERMISSION_DENIED') sendError('READ_PERMISSION');
-  else if (!listsShown) sendError('UNKNOWN');
+  sendError(error.code === 'PERMISSION_DENIED' ? 'READ_PERMISSION' : 'UNKNOWN');
 }
 
 function subscribe(item, onData) {
@@ -81,8 +75,5 @@ function load() {
 Pebble.addEventListener('ready', load);
 
 Pebble.addEventListener('appmessage', function (event) {
-  if (event.payload.RELOAD) {
-    listsShown = false;
-    load();
-  }
+  if (event.payload.RELOAD) load();
 });

@@ -1,17 +1,13 @@
 #include <pebble.h>
+#include "list_cache.h"
 #include "strings.h"
 
-// Sizes matching MAX_LISTS and MAX_NAME in src/pkjs/index.js
+// Matches MAX_LISTS in src/pkjs/index.js
 #define MAX_LISTS 50
-#define NAME_BYTES 64
 #define INBOX_BYTES 256
 #define OUTBOX_BYTES 64
 #define MARGIN 24
 #define TIMEOUT_MS 30000
-
-typedef struct {
-  char name[NAME_BYTES];
-} TaskList;
 
 static Window *s_window;
 static MenuLayer *s_menu_layer;
@@ -43,21 +39,31 @@ static void prv_show_message(const char *text) {
   layer_set_hidden(menu_layer_get_layer(s_menu_layer), true);
 }
 
-static void prv_cancel_timeout(void) {
+static bool prv_lists_visible(void) {
+  return !layer_get_hidden(menu_layer_get_layer(s_menu_layer));
+}
+
+// Ends the wait for the phone
+static void prv_stop_waiting(void) {
   if (s_timeout) {
     app_timer_cancel(s_timeout);
     s_timeout = NULL;
   }
+  app_comm_set_sniff_interval(SNIFF_INTERVAL_NORMAL);
 }
 
 static void prv_timed_out(void *context) {
   s_timeout = NULL;
-  prv_show_message(string_get(StringNoAnswer));
+  prv_stop_waiting();
+  if (!prv_lists_visible()) {
+    prv_show_message(string_get(StringNoAnswer));
+  }
 }
 
-static void prv_show_loading(void) {
-  prv_show_message(string_get(StringLoading));
-  prv_cancel_timeout();
+// Expects lists from the phone, with a faster connection until they arrive
+static void prv_start_waiting(void) {
+  prv_stop_waiting();
+  app_comm_set_sniff_interval(SNIFF_INTERVAL_REDUCED);
   s_timeout = app_timer_register(TIMEOUT_MS, prv_timed_out, NULL);
 }
 
@@ -90,7 +96,8 @@ static void prv_reload(void) {
   }
   dict_write_uint8(message, MESSAGE_KEY_RELOAD, 1);
   if (app_message_outbox_send() == APP_MSG_OK) {
-    prv_show_loading();
+    prv_show_message(string_get(StringLoading));
+    prv_start_waiting();
   }
 }
 
@@ -105,9 +112,17 @@ static void prv_inbox_received(DictionaryIterator *message, void *context) {
   Tuple *tuple;
 
   if ((tuple = dict_find(message, MESSAGE_KEY_ERROR))) {
-    prv_cancel_timeout();
+    const int32_t code = tuple->value->int32;
+    prv_stop_waiting();
     prv_discard_incoming();
-    prv_show_message(string_for_error(tuple->value->int32));
+    if (code == ErrorNotConfigured) {
+      list_cache_clear();
+    }
+    // A short outage shouldn't push away lists that are already on screen
+    const bool outage = code == ErrorUnreachable || code == ErrorServer || code == ErrorUnknown;
+    if (!outage || !prv_lists_visible()) {
+      prv_show_message(string_for_error(code));
+    }
     return;
   }
 
@@ -137,18 +152,25 @@ static void prv_inbox_received(DictionaryIterator *message, void *context) {
 
   // Only a complete transfer replaces what is on screen
   if (dict_find(message, MESSAGE_KEY_DONE) && s_incoming && s_incoming_received == s_incoming_count) {
-    prv_cancel_timeout();
-    free(s_lists);
-    s_lists = s_incoming;
-    s_count = s_incoming_count;
-    s_incoming = NULL;
+    prv_stop_waiting();
+    const bool changed = s_count != s_incoming_count ||
+                         memcmp(s_lists, s_incoming, s_count * sizeof(TaskList)) != 0;
+    if (changed) {
+      free(s_lists);
+      s_lists = s_incoming;
+      s_count = s_incoming_count;
+      s_incoming = NULL;
+      list_cache_save(s_lists, s_count);
+    }
     prv_discard_incoming();
-    prv_show_lists();
+    if (changed || !prv_lists_visible()) {
+      prv_show_lists();
+    }
   }
 }
 
 static void prv_outbox_failed(DictionaryIterator *message, AppMessageResult reason, void *context) {
-  prv_cancel_timeout();
+  prv_stop_waiting();
   prv_show_message(string_get(StringNoPhone));
 }
 
@@ -194,11 +216,18 @@ static void prv_window_load(Window *window) {
   text_layer_set_overflow_mode(s_text_layer, GTextOverflowModeWordWrap);
   layer_add_child(root, text_layer_get_layer(s_text_layer));
 
-  prv_show_loading();
+  // The lists from last time first; the phone sends the current ones by itself
+  s_count = list_cache_load(&s_lists);
+  if (s_count > 0) {
+    prv_show_lists();
+  } else {
+    prv_show_message(string_get(StringLoading));
+  }
+  prv_start_waiting();
 }
 
 static void prv_window_unload(Window *window) {
-  prv_cancel_timeout();
+  prv_stop_waiting();
   text_layer_destroy(s_text_layer);
   menu_layer_destroy(s_menu_layer);
 }
