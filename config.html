@@ -3,29 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TickDone</title>
+  <title>CalDAV Tasks</title>
   <style>
     :root { color-scheme: light dark; }
-    body { font: 16px/1.45 system-ui, sans-serif; margin: 0; padding: 20px; }
-    h1 { font-size: 22px; margin: 0 0 4px; }
-    p { margin: 0 0 8px; }
-    label { display: block; font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
-    input { box-sizing: border-box; width: 100%; padding: 12px; font: inherit; color: inherit;
-            background: transparent; border: 1px solid rgba(128,128,128,.6); border-radius: 8px; }
-    small { display: block; margin-top: 6px; opacity: .75; }
-    button { min-height: 48px; margin-top: 22px; padding: 0 18px; border: 0; border-radius: 8px;
+    * { box-sizing: border-box; }
+    body { font: 1rem/1.45 system-ui, sans-serif; max-width: 34rem; margin: 0 auto;
+           padding: clamp(1rem, 5vw, 2rem);
+           padding-bottom: calc(2rem + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
+    h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+    p { margin: 0 0 .5rem; }
+    label { display: block; font-size: .9rem; font-weight: 600; margin: 1.1rem 0 .4rem; }
+    input { display: block; width: 100%; min-height: 3rem; padding: .7rem .8rem; font: inherit; color: inherit;
+            background: transparent; border: 1px solid rgba(128,128,128,.6); border-radius: .5rem; }
+    small { display: block; margin-top: .4rem; opacity: .75; }
+    /* Side by side where both fit, below each other where they don't */
+    .buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; }
+    button { flex: 1 1 auto; min-height: 3rem; padding: 0 1.1rem; border: 0; border-radius: .5rem;
              font: inherit; font-weight: 600; background: #1f6f4a; color: #fff; }
-    button.secondary { background: rgba(128,128,128,.22); color: inherit; margin-left: 8px; }
+    button:active { filter: brightness(.85); }
+    button.secondary { background: rgba(128,128,128,.22); color: inherit; }
     button:disabled { opacity: .5; }
-    #message { margin-top: 20px; }
-    #steps { list-style: none; margin: 12px 0 0; padding: 0; }
-    #steps li { padding: 10px 0; border-top: 1px solid rgba(128,128,128,.35); overflow-wrap: anywhere; }
+    #message { margin-top: 1.25rem; }
+    #steps { list-style: none; margin: .75rem 0 0; padding: 0; }
+    #steps li { padding: .65rem 0; border-top: 1px solid rgba(128,128,128,.35); }
     #steps strong { display: block; }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <h1>TickDone</h1>
+  <h1>CalDAV Tasks</h1>
   <p data-text="intro"></p>
 
   <form id="form">
@@ -40,8 +46,10 @@
     <input id="password" type="password" autocomplete="off">
     <small id="hint" data-text="passwordStored" hidden></small>
 
-    <button id="save" type="submit" data-text="save" disabled></button>
-    <button id="signOut" class="secondary" type="button" data-text="signOut" hidden></button>
+    <div class="buttons">
+      <button id="save" type="submit" data-text="save" disabled></button>
+      <button id="signOut" class="secondary" type="button" data-text="signOut" hidden></button>
+    </div>
   </form>
 
   <p id="message" role="status"></p>
@@ -73,13 +81,13 @@
         listsFound: 'Lists found: {count}',
         tasksFound: 'Tasks in “{list}”: {count}',
         noTasks: 'Allowed, but no tasks were found.',
-        NOT_CONFIGURED: 'TickDone is not set up yet.',
+        NOT_CONFIGURED: 'CalDAV Tasks is not set up yet.',
         BAD_ADDRESS: 'Please enter a valid server address.',
         INSECURE_ADDRESS: 'The server address must start with https://.',
         MISSING_USER: 'Please enter the user.',
         MISSING_PASSWORD: 'Please enter the app password.',
         AUTH: 'Sign-in failed: wrong user or password.',
-        PERMISSION: 'Not allowed yet. Please allow internet access for TickDone in the Pebble app.',
+        PERMISSION: 'Not allowed yet. Please allow internet access for CalDAV Tasks in the Pebble app.',
         UNREACHABLE: 'Server not reachable.',
         NOT_CALDAV: 'No CalDAV server found at this address.',
         SERVER: 'The server reports an error.',
@@ -109,13 +117,13 @@
         listsFound: 'Gefundene Listen: {count}',
         tasksFound: 'Aufgaben in „{list}“: {count}',
         noTasks: 'Erlaubt, aber keine Aufgaben gefunden.',
-        NOT_CONFIGURED: 'TickDone ist noch nicht eingerichtet.',
+        NOT_CONFIGURED: 'CalDAV Tasks ist noch nicht eingerichtet.',
         BAD_ADDRESS: 'Bitte eine gültige Server-Adresse eingeben.',
         INSECURE_ADDRESS: 'Die Server-Adresse muss mit https:// beginnen.',
         MISSING_USER: 'Bitte den Benutzer eingeben.',
         MISSING_PASSWORD: 'Bitte das App-Passwort eingeben.',
         AUTH: 'Anmeldung fehlgeschlagen: Benutzer oder Passwort ist falsch.',
-        PERMISSION: 'Noch nicht erlaubt. Bitte in der Pebble-App den Internetzugriff für TickDone erlauben.',
+        PERMISSION: 'Noch nicht erlaubt. Bitte in der Pebble-App den Internetzugriff für CalDAV Tasks erlauben.',
         UNREACHABLE: 'Server nicht erreichbar.',
         NOT_CALDAV: 'Unter dieser Adresse wurde kein CalDAV-Server gefunden.',
         SERVER: 'Der Server meldet einen Fehler.',

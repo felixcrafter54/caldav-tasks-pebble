@@ -1,5 +1,5 @@
 {
-  "name": "tickdone-pebble",
+  "name": "caldav-tasks",
   "author": "MakeAwesomeHappen",
   "version": "1.0.0",
   "keywords": [
@@ -8,7 +8,7 @@
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "TickDone",
+    "displayName": "CalDAV Tasks",
     "uuid": "8941bea8-f086-4eae-b077-5329813e4ef1",
     "sdkVersion": "3",
     "enableMultiJS": true,
@@ -44,7 +44,7 @@
       }
     ],
     "plugin": {
-      "description": "Task lists from your own CalDAV server, such as Radicale.",
+      "description": "Task lists from any CalDAV server, such as Radicale or Nextcloud.",
       "script": "plugin.js",
       "definesPermissions": [
         {

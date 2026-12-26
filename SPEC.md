@@ -1,9 +1,12 @@
-# TickDone for Pebble: Specification
+# CalDAV Tasks for Pebble: Specification
 
 ## Goal
 A watchapp for the Pebble Round 2 (`gabbro`) that shows and edits CalDAV task lists (VTODO) with
 subtasks. Server: Radicale, reachable over HTTPS with a valid certificate.
 Phone: Android (Pebble app). To be published in the Pebble appstore.
+
+The name is "CalDAV Tasks": the app and its plugin are for any CalDAV server and any task app, not
+only for TickDone.
 
 The functional model is TickDone (`../tickdone`): `TICKDONE_MOBILE_SPEC.md`,
 `lib/services/caldav_service.dart`, `lib/models/aufgabe.dart`, `lib/services/vtodo_patch.dart`,

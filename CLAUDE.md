@@ -1,7 +1,8 @@
 @AGENTS.md
 
-## Project: TickDone for Pebble
+## Project: CalDAV Tasks for Pebble
 
+- The app is called "CalDAV Tasks" and is generic. TickDone is only the model, not a name to show users.
 - Read `SPEC.md` first. The model for the CalDAV logic is in `../tickdone` (read only).
 - The target platform is `gabbro` (Pebble Round 2), not `emery`.
 - Everything in this repository is in English: code, comments, documentation and commit messages.

@@ -1,4 +1,4 @@
-# TickDone for Pebble
+# CalDAV Tasks for Pebble
 
 A watchapp for the Pebble Round 2 (`gabbro`) that shows the task lists (VTODO) of your own CalDAV
 server, such as Radicale. The app is in English and German.

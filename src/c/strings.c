@@ -21,23 +21,23 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
 static const char *const ERRORS[LanguageCount][ErrorCount] = {
   [LanguageEnglish] = {
     [ErrorUnknown] = "Could not load the lists.",
-    [ErrorNotConfigured] = "Please set up TickDone on your phone.",
+    [ErrorNotConfigured] = "Please set up CalDAV Tasks on your phone.",
     [ErrorAuth] = "Sign-in failed: wrong user or password.",
-    [ErrorPermission] = "Please allow TickDone to use the internet on your phone.",
+    [ErrorPermission] = "Please allow CalDAV Tasks to use the internet on your phone.",
     [ErrorUnreachable] = "Server not reachable.",
     [ErrorNotCalDav] = "No CalDAV server found. Please check the address.",
     [ErrorServer] = "The server reports an error.",
-    [ErrorReadPermission] = "Please allow TickDone to read your tasks on your phone.",
+    [ErrorReadPermission] = "Please allow CalDAV Tasks to read your tasks on your phone.",
   },
   [LanguageGerman] = {
     [ErrorUnknown] = "Listen konnten nicht geladen werden.",
-    [ErrorNotConfigured] = "Bitte TickDone am Handy einrichten.",
+    [ErrorNotConfigured] = "Bitte CalDAV Tasks am Handy einrichten.",
     [ErrorAuth] = "Anmeldung fehlgeschlagen: Benutzer oder Passwort ist falsch.",
-    [ErrorPermission] = "Bitte TickDone am Handy den Internetzugriff erlauben.",
+    [ErrorPermission] = "Bitte CalDAV Tasks am Handy den Internetzugriff erlauben.",
     [ErrorUnreachable] = "Server nicht erreichbar.",
     [ErrorNotCalDav] = "Kein CalDAV-Server gefunden. Bitte die Adresse prüfen.",
     [ErrorServer] = "Der Server meldet einen Fehler.",
-    [ErrorReadPermission] = "Bitte TickDone am Handy den Zugriff auf Aufgaben erlauben.",
+    [ErrorReadPermission] = "Bitte CalDAV Tasks am Handy den Zugriff auf Aufgaben erlauben.",
   },
 };
 
