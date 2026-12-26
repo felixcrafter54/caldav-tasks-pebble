@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 
 // Loads src/plugin/index.js with a minimal stand-in for the phone app.
 function start(fetch, account) {
@@ -91,4 +93,11 @@ test('copes with a status written by another version', async () => {
   localStorage.setItem('status', 'AUTH');
   assert.strictEqual((await phone.read('list')).instances.length, 1);
   assert.strictEqual(await phone.state(), 'OK');
+});
+
+test('uses no timers, which the phone refuses to plugins', () => {
+  const folder = path.join(__dirname, '../src/plugin');
+  for (const file of fs.readdirSync(folder)) {
+    assert.doesNotMatch(fs.readFileSync(path.join(folder, file), 'utf8'), /\b(set|clear)(Timeout|Interval)\(/, file);
+  }
 });

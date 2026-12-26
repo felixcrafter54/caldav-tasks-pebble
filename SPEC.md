@@ -25,7 +25,7 @@ Guide: https://developer.repebble.com/guides/plugins/preview.md (read it complet
   - `caldav.js`: PROPFIND, REPORT, PUT over `fetch`.
   - `xml.js`: reads WebDAV responses.
   - `vtodo.js`: parsing and lossless patching, without Pebble APIs, testable with Node.
-  - No WebView APIs (no DOMParser). The plugin starts fresh for every request, so no state in
+  - No WebView APIs (no DOMParser) and no timers (`setTimeout` fails on the phone, not in the emulator). The plugin starts fresh for every request, so no state in
     variables.
 - `config.html` (`configPage`): server URL, user, app password. No Clay.
   Credentials only in `Pebble.secureStorage`.

@@ -1,7 +1,6 @@
 // CalDAV access over fetch. Uses no Pebble APIs, so it can be tested with Node.
 const xml = require('./xml');
 
-const TIMEOUT_MS = 12000;
 const MAX_REDIRECTS = 3;
 
 // Carries a code, never a text for the user: the watch and the settings page translate it.
@@ -143,21 +142,13 @@ class CalDavClient {
     throw new CalDavError('SERVER', 'too many redirects');
   }
 
+  // Without a timeout of its own: the phone doesn't let plugins use setTimeout.
   async send(url, options) {
-    let timer;
-    const attempts = [Promise.resolve().then(() => this.fetch(url, options))];
-    if (typeof setTimeout === 'function') {
-      attempts.push(new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS);
-      }));
-    }
     try {
-      return await Promise.race(attempts);
+      return await this.fetch(url, options);
     } catch (e) {
       const detail = options.method + ': ' + (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : e);
       throw new CalDavError(e && e.name === 'NotAllowedError' ? 'PERMISSION' : 'UNREACHABLE', detail);
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
     }
   }
 
