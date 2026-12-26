@@ -2,31 +2,98 @@
   "name": "tickdone-pebble",
   "author": "MakeAwesomeHappen",
   "version": "1.0.0",
-  "keywords": ["pebble-app"],
+  "keywords": [
+    "pebble-app"
+  ],
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "tickdone-pebble",
+    "displayName": "TickDone",
     "uuid": "8941bea8-f086-4eae-b077-5329813e4ef1",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
-      "aplite",
-      "basalt",
-      "chalk",
-      "diorite",
-      "emery",
-      "flint",
       "gabbro"
     ],
     "watchapp": {
       "watchface": false
     },
     "messageKeys": [
-      "dummy"
+      "ANZAHL",
+      "INDEX",
+      "NAME",
+      "FERTIG",
+      "MELDUNG",
+      "NEU_LADEN"
     ],
     "resources": {
       "media": []
+    },
+    "configPage": "config.html",
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "reason": "Um deine Aufgaben von deinem eigenen CalDAV-Server zu laden",
+        "required": true
+      },
+      {
+        "name": "ReadTasks",
+        "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
+        "reason": "Um deine Aufgabenlisten auf der Uhr zu zeigen",
+        "required": true
+      }
+    ],
+    "plugin": {
+      "description": "Aufgabenlisten vom eigenen CalDAV-Server (z. B. Radicale).",
+      "script": "plugin.js",
+      "definesPermissions": [
+        {
+          "name": "ReadTasks",
+          "label": "Deine Aufgaben und Listen lesen",
+          "kind": "read"
+        }
+      ],
+      "sources": [
+        {
+          "category": "tasks",
+          "items": [
+            "list"
+          ],
+          "properties": {
+            "name": [
+              "shortText",
+              "longText"
+            ]
+          },
+          "supportsMultiple": true,
+          "callerPermissions": [
+            "ReadTasks"
+          ],
+          "suggestedRefreshIntervalSec": 900
+        },
+        {
+          "category": "tasks",
+          "items": [
+            "status"
+          ],
+          "properties": {
+            "state": [
+              "longText"
+            ],
+            "message": [
+              "longText"
+            ]
+          },
+          "callerPermissions": [
+            "ReadTasks"
+          ],
+          "suggestedRefreshIntervalSec": 900
+        }
+      ],
+      "actions": []
     }
+  },
+  "scripts": {
+    "test": "node --test"
   }
 }

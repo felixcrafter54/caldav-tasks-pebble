@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TickDone</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 16px/1.45 system-ui, sans-serif; margin: 0; padding: 20px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    p { margin: 0 0 8px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
+    input { box-sizing: border-box; width: 100%; padding: 12px; font: inherit; color: inherit;
+            background: transparent; border: 1px solid rgba(128,128,128,.6); border-radius: 8px; }
+    small { display: block; margin-top: 6px; opacity: .75; }
+    button { min-height: 48px; margin-top: 22px; padding: 0 18px; border: 0; border-radius: 8px;
+             font: inherit; font-weight: 600; background: #1f6f4a; color: #fff; }
+    button.zweit { background: rgba(128,128,128,.22); color: inherit; margin-left: 8px; }
+    button:disabled { opacity: .5; }
+    #meldung { margin-top: 20px; }
+    #schritte { list-style: none; margin: 12px 0 0; padding: 0; }
+    #schritte li { padding: 10px 0; border-top: 1px solid rgba(128,128,128,.35); overflow-wrap: anywhere; }
+    #schritte strong { display: block; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>TickDone</h1>
+  <p>Verbinde die Uhr mit deinem CalDAV-Server.</p>
+
+  <form id="formular">
+    <label for="url">Server-Adresse</label>
+    <input id="url" type="text" inputmode="url" autocapitalize="none" autocomplete="off"
+           spellcheck="false" placeholder="https://cal.example.com">
+
+    <label for="benutzer">Benutzer</label>
+    <input id="benutzer" type="text" autocapitalize="none" autocomplete="off" spellcheck="false">
+
+    <label for="passwort">App-Passwort</label>
+    <input id="passwort" type="password" autocomplete="off">
+    <small id="hinweis" hidden>Ein Passwort ist gespeichert. Leer lassen, um es zu behalten.</small>
+
+    <button id="speichern" type="submit" disabled>Speichern und testen</button>
+    <button id="loeschen" class="zweit" type="button" hidden>Abmelden</button>
+  </form>
+
+  <p id="meldung" role="status">Verbinde mit dem Plugin …</p>
+  <ul id="schritte"></ul>
+
+  <script>
+    var $ = function (id) { return document.getElementById(id); };
+
+    function melde(text) { $('meldung').textContent = text; }
+
+    function zeigeSchritte(schritte) {
+      $('schritte').replaceChildren.apply($('schritte'), (schritte || []).map(function (s) {
+        var zeile = document.createElement('li');
+        var titel = document.createElement('strong');
+        titel.textContent = (s.ok ? '✓ ' : '✗ ') + s.name;
+        zeile.append(titel, s.text);
+        return zeile;
+      }));
+    }
+
+    function zeigeKonto(konto) {
+      $('url').value = konto.url;
+      $('benutzer').value = konto.benutzer;
+      $('passwort').value = '';
+      $('hinweis').hidden = $('loeschen').hidden = !konto.eingerichtet;
+    }
+
+    async function frage(nachricht, warten) {
+      $('speichern').disabled = $('loeschen').disabled = true;
+      zeigeSchritte([]);
+      melde(warten);
+      try {
+        var antwort = await Pebble.sendMessage('plugin', nachricht);
+        var fehler = !antwort ? 'Das Plugin antwortet nicht.' : antwort.fehler || antwort.error;
+        if (fehler) { melde(fehler); return null; }
+        return antwort;
+      } catch (e) {
+        melde('Das Plugin antwortet nicht: ' + (e && e.message ? e.message : e));
+        return null;
+      } finally {
+        $('speichern').disabled = $('loeschen').disabled = false;
+      }
+    }
+
+    $('formular').addEventListener('submit', async function (ereignis) {
+      ereignis.preventDefault();
+      var antwort = await frage({
+        type: 'speichern', url: $('url').value, benutzer: $('benutzer').value, passwort: $('passwort').value,
+      }, 'Verbindung wird getestet …');
+      if (!antwort) return;
+      zeigeKonto(antwort);
+      zeigeSchritte(antwort.schritte);
+      melde(antwort.schritte.every(function (s) { return s.ok; })
+        ? (antwort.listen.length ? 'Verbunden. Listen: ' + antwort.listen.join(', ') : 'Verbunden, aber keine Aufgabenliste gefunden.')
+        : 'Gespeichert, aber der Test ist nicht vollständig gelungen.');
+    });
+
+    $('loeschen').addEventListener('click', async function () {
+      var antwort = await frage({ type: 'loeschen' }, 'Zugangsdaten werden gelöscht …');
+      if (antwort) { zeigeKonto(antwort); melde('Zugangsdaten gelöscht.'); }
+    });
+
+    Pebble.addEventListener('ready', async function (ereignis) {
+      if (ereignis.target !== 'plugin') return;
+      var konto = await frage({ type: 'laden' }, 'Einstellungen werden geladen …');
+      if (konto) { zeigeKonto(konto); melde(''); }
+    });
+  </script>
+</body>
+</html>
