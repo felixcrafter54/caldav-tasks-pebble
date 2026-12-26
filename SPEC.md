@@ -43,8 +43,9 @@ Sources (category `tasks`):
 - `tasks/status`: `state` = `OK` or the last error code, `time` = when it was set (ms). Needed because an error of a source doesn't
   reliably reach its subscribers.
 - `tasks/task`: tasks of the selected list: `name`, `done`, `parentId` (empty for root tasks),
-  `order`; `instanceId` = UID. At most 200 instances: leave out completed root tasks, deliver all
-  subtasks of open tasks.
+  `listId`, `order` (left out if the task has none); `instanceId` = UID. At most 200 instances: leave
+  out completed root tasks, deliver all subtasks of open tasks, each after its parent. A task whose
+  parent isn't in the list counts as a root task.
 
 Subscriptions can't pass parameters at present, so the list is selected with an action.
 
@@ -59,6 +60,8 @@ Permissions:
 - `Internet` without a fixed domain (every user has their own server), with a `reason`.
 - Other apps may read or change tasks only with the user's consent
   (the "Permissions" section of the guide).
+- `ReadWatchSettings` (optional): dark mode and accent color. Without it the app is light with the
+  watch's default accent color.
 
 ## CalDAV rules (from TickDone)
 - Discovery: stored URL, entered URL, `.well-known/caldav`, `/caldav/`, `/radicale/`.
@@ -78,10 +81,13 @@ Permissions:
 
 ## User interface
 1. Start page: lists.
-2. List: only root tasks, open ones first, with progress "x/y" if there are subtasks.
+2. List: only open root tasks, with progress "x/y" if there are subtasks.
 3. Select on a task: details with title, subtasks and "Complete".
 4. Long press on Select: complete or reopen a task directly.
-5. From milestone 4: a "New" entry with dictation (task or subtask).
+5. Colors: follow the watch's dark mode (off, on, scheduled) and accent color. The C SDK doesn't offer
+   them, so PebbleKit JS reads them from the source `watch/text_setting` and passes them on. The
+   watch keeps the last ones for the next start.
+6. From milestone 4: a "New" entry with dictation (task or subtask).
 
 ## Robustness
 - Send data in pieces and wait for the acknowledgement before the next piece.
