@@ -1,0 +1,156 @@
+#include "detail_window.h"
+#include "page.h"
+#include "task_row.h"
+#include "theme.h"
+
+#define TITLE_MARGIN 34
+#define TITLE_MIN_HEIGHT 72
+#define TITLE_MAX_HEIGHT 160
+
+typedef struct Detail {
+  struct Detail *below;
+  Page page;
+  const ItemList *tasks;
+  uint32_t key;
+  int16_t index;
+} Detail;
+
+static Detail *s_top;
+
+// Row 0 is the title, the others are the subtasks
+static int16_t prv_subtask(const Detail *detail, uint16_t row) {
+  for (uint16_t i = detail->index + 1; row > 0 && i < detail->tasks->count; i++) {
+    if (detail->tasks->items[i].parent == detail->index && --row == 0) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+static uint16_t prv_get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
+  const Detail *detail = context;
+  uint16_t done, total;
+  items_progress(detail->tasks, detail->index, &done, &total);
+  return total + 1;
+}
+
+static GRect prv_title_area(const Detail *detail) {
+  const GRect bounds = layer_get_bounds(window_get_root_layer(detail->page.window));
+  return GRect(TITLE_MARGIN, 0, bounds.size.w - 2 * TITLE_MARGIN, TITLE_MAX_HEIGHT);
+}
+
+static int16_t prv_title_height(const Detail *detail) {
+  return graphics_text_layout_get_content_size(detail->tasks->items[detail->index].name,
+                                               fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
+                                               prv_title_area(detail), GTextOverflowModeTrailingEllipsis,
+                                               GTextAlignmentCenter).h;
+}
+
+static int16_t prv_get_cell_height(MenuLayer *menu, MenuIndex *index, void *context) {
+  if (index->row > 0) {
+    const Detail *detail = context;
+    const int16_t subtask = prv_subtask(detail, index->row);
+    return subtask >= 0 ? task_row_height(detail->tasks, subtask) : 0;
+  }
+  const int16_t height = prv_title_height(context) + 20;
+  return height < TITLE_MIN_HEIGHT ? TITLE_MIN_HEIGHT : height;
+}
+
+static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {
+  const Detail *detail = context;
+  if (index->row > 0) {
+    const int16_t subtask = prv_subtask(detail, index->row);
+    if (subtask >= 0) {
+      task_row_draw(ctx, cell, detail->tasks, subtask);
+    }
+    return;
+  }
+  GRect area = prv_title_area(detail);
+  const int16_t height = prv_title_height(detail);
+  area.origin.y = (layer_get_bounds(cell).size.h - height) / 2 - 5;
+  area.size.h = height + 6;
+  graphics_context_set_text_color(ctx, menu_cell_layer_is_highlighted(cell) ? theme_on_accent()
+                                                                            : theme_foreground());
+  graphics_draw_text(ctx, detail->tasks->items[detail->index].name,
+                     fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD), area,
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+}
+
+static void prv_select(uint16_t row, void *context) {
+  const Detail *detail = context;
+  const int16_t subtask = prv_subtask(detail, row);
+  if (subtask >= 0) {
+    detail_window_push(detail->tasks, detail->tasks->items[subtask].key);
+  }
+}
+
+static void prv_window_load(Window *window) {
+  Detail *detail = window_get_user_data(window);
+  detail->page.select = prv_select;
+  detail->page.context = detail;
+  page_init(&detail->page, window, (MenuLayerCallbacks) {
+    .get_num_rows = prv_get_num_rows,
+    .get_cell_height = prv_get_cell_height,
+    .draw_row = prv_draw_row,
+  });
+  page_show_menu(&detail->page);
+}
+
+static void prv_window_unload(Window *window) {
+  Detail *detail = window_get_user_data(window);
+  for (Detail **link = &s_top; *link; link = &(*link)->below) {
+    if (*link == detail) {
+      *link = detail->below;
+      break;
+    }
+  }
+  page_deinit(&detail->page);
+  window_destroy(window);
+  free(detail);
+}
+
+void detail_window_push(const ItemList *tasks, uint32_t task_key) {
+  const int16_t index = items_find(tasks, task_key);
+  Detail *detail = index >= 0 ? calloc(1, sizeof(Detail)) : NULL;
+  if (!detail) {
+    return;
+  }
+  detail->tasks = tasks;
+  detail->key = task_key;
+  detail->index = index;
+  detail->below = s_top;
+  s_top = detail;
+
+  Window *window = window_create();
+  window_set_user_data(window, detail);
+  window_set_window_handlers(window, (WindowHandlers) {
+    .load = prv_window_load,
+    .unload = prv_window_unload,
+  });
+  window_stack_push(window, true);
+}
+
+void detail_windows_reload(void) {
+  for (Detail *detail = s_top; detail;) {
+    Detail *below = detail->below; // removing the window frees the detail
+    detail->index = items_find(detail->tasks, detail->key);
+    if (detail->index < 0) {
+      window_stack_remove(detail->page.window, false);
+    } else {
+      menu_layer_reload_data(detail->page.menu);
+    }
+    detail = below;
+  }
+}
+
+void detail_windows_apply_theme(void) {
+  for (Detail *detail = s_top; detail; detail = detail->below) {
+    page_apply_theme(&detail->page);
+  }
+}
+
+void detail_windows_close(void) {
+  while (s_top) {
+    window_stack_remove(s_top->page.window, false);
+  }
+}

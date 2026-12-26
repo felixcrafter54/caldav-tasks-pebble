@@ -1,0 +1,101 @@
+#include "lists_window.h"
+#include "cache.h"
+#include "page.h"
+#include "phone.h"
+#include "strings.h"
+#include "tasks_window.h"
+
+static Page s_page;
+static ItemList s_lists;
+
+static uint16_t prv_get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
+  return s_lists.count;
+}
+
+static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {
+  if (index->row < s_lists.count) {
+    menu_cell_basic_draw(ctx, cell, s_lists.items[index->row].name, NULL, NULL);
+  }
+}
+
+static void prv_select(uint16_t row, void *context) {
+  if (row < s_lists.count) {
+    tasks_window_push(s_lists.items[row].key);
+  }
+}
+
+static void prv_retry(void *context) {
+  page_show_message(&s_page, string_get(StringLoading));
+  phone_request_lists();
+}
+
+static void prv_show(void) {
+  if (s_lists.count > 0) {
+    page_show_menu(&s_page);
+  } else {
+    page_show_message(&s_page, string_get(StringNoLists));
+  }
+}
+
+static void prv_window_load(Window *window) {
+  s_page = (Page) { .select = prv_select, .retry = prv_retry };
+  page_init(&s_page, window, (MenuLayerCallbacks) {
+    .get_num_rows = prv_get_num_rows,
+    .draw_row = prv_draw_row,
+  });
+  // The lists from last time first; the phone sends the current ones by itself
+  if (cache_load(CacheLists, 0, &s_lists) && s_lists.count > 0) {
+    prv_show();
+  } else {
+    page_show_message(&s_page, string_get(StringLoading));
+  }
+  phone_expect_lists();
+}
+
+static void prv_window_unload(Window *window) {
+  page_deinit(&s_page);
+  items_free(&s_lists);
+  window_destroy(window);
+}
+
+void lists_window_push(void) {
+  Window *window = window_create();
+  window_set_window_handlers(window, (WindowHandlers) {
+    .load = prv_window_load,
+    .unload = prv_window_unload,
+  });
+  window_stack_push(window, true);
+}
+
+void lists_window_set_items(ItemList lists) {
+  const bool changed = !s_lists.items || !items_equal(&s_lists, &lists);
+  if (changed) {
+    items_free(&s_lists);
+    s_lists = lists;
+    cache_save(CacheLists, 0, &s_lists);
+  } else {
+    items_free(&lists);
+  }
+  if (changed || !page_menu_visible(&s_page)) {
+    prv_show();
+  }
+}
+
+void lists_window_show_error(int code) {
+  if (code == ErrorNotConfigured) {
+    cache_clear();
+  }
+  if (!error_is_outage(code) || !page_menu_visible(&s_page)) {
+    page_show_message(&s_page, string_for_error(code));
+  }
+}
+
+void lists_window_timed_out(void) {
+  if (!page_menu_visible(&s_page)) {
+    page_show_message(&s_page, string_for_timeout());
+  }
+}
+
+void lists_window_apply_theme(void) {
+  page_apply_theme(&s_page);
+}

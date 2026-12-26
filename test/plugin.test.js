@@ -8,7 +8,7 @@ function start(fetch, account) {
   const secure = new Map(account ? [['account', JSON.stringify(account)]] : []);
   const local = new Map();
   const handlers = {};
-  global.localStorage = { getItem: (k) => (local.has(k) ? local.get(k) : null), setItem: (k, v) => local.set(k, v) };
+  global.localStorage = { getItem: (k) => (local.has(k) ? local.get(k) : null), setItem: (k, v) => local.set(k, v), removeItem: (k) => local.delete(k) };
   global.fetch = fetch;
   global.Pebble = {
     secureStorage: {
@@ -18,6 +18,7 @@ function start(fetch, account) {
     },
     refreshSources() {},
     registerSourceHandler: (f) => { handlers.source = f; },
+    registerActionHandler: (f) => { handlers.action = f; },
     registerConfigHandler: (f) => { handlers.config = f; },
   };
   delete require.cache[require.resolve('../src/plugin/index.js')];
@@ -27,6 +28,8 @@ function start(fetch, account) {
   return {
     read,
     state: async () => (await read('status')).instances[0].properties.state.longText.text,
+    invoke: (action, args) => new Promise((resolve) => handlers.action({ action, args },
+      { ok: (result) => resolve({ ok: true, ...result }), error: (code) => resolve({ ok: false, code }) })),
     settings: (message) => new Promise((resolve) => handlers.config(message, resolve)),
     account: () => JSON.parse(secure.get('account') || 'null'),
   };
@@ -86,6 +89,27 @@ test('signing out deletes the credentials', async () => {
   const phone = start(accepting('right'), ACCOUNT);
   assert.strictEqual((await phone.settings({ type: 'signOut' })).configured, false);
   assert.strictEqual(phone.account(), null);
+});
+
+test('serves the tasks of the selected list', async () => {
+  const todo = (uid, extra) => `<response><href>/u/a/${uid}.ics</href><propstat><prop><getetag>"1"</getetag>` +
+    `<C:calendar-data>BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:${uid}\nSUMMARY:Task ${uid}\n${extra}END:VTODO\nEND:VCALENDAR</C:calendar-data>` +
+    '</prop><status>HTTP/1.1 200 OK</status></propstat></response>';
+  const requested = [];
+  const phone = start(async (url, options) => {
+    requested.push(options.method + ' ' + url);
+    return response(207, '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">' +
+      todo('b', 'RELATED-TO:a\nSTATUS:COMPLETED\n') + todo('a', 'X-APPLE-SORT-ORDER:5\n') + '</multistatus>');
+  }, ACCOUNT);
+  assert.deepStrictEqual((await phone.read('task')).instances, []);
+  assert.strictEqual((await phone.invoke('select_list', { listId: 'https://evil.example.com/' })).ok, false);
+  assert.deepStrictEqual(await phone.invoke('select_list', { listId: '/u/a/' }), { ok: true, refreshed: ['tasks/task'] });
+  const { instances } = await phone.read('task');
+  assert.deepStrictEqual(requested, ['REPORT https://cal.example.com/u/a/']);
+  assert.deepStrictEqual(instances.map((i) => [i.instanceId, i.properties.name.longText.text, i.properties.done.boolean.value,
+    i.properties.parentId.longText.text]), [['a', 'Task a', false, ''], ['b', 'Task b', true, 'a']]);
+  assert.strictEqual(instances[0].properties.order.numericValue.value, 5);
+  assert.strictEqual(instances[1].properties.order, undefined);
 });
 
 test('copes with a status written by another version', async () => {

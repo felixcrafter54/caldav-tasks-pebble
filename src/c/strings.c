@@ -5,14 +5,18 @@ typedef enum { LanguageEnglish, LanguageGerman, LanguageCount } Language;
 
 static const char *const STRINGS[LanguageCount][StringCount] = {
   [LanguageEnglish] = {
-    [StringLoading] = "Loading lists…",
+    [StringLoading] = "Loading…",
     [StringNoLists] = "No task lists found.",
+    [StringNoTasks] = "No open tasks.",
+    [StringMore] = "More on the server",
     [StringNoAnswer] = "The phone does not answer. Select: try again",
     [StringNoPhone] = "No connection to the phone. Select: try again",
   },
   [LanguageGerman] = {
-    [StringLoading] = "Lade Listen …",
+    [StringLoading] = "Lade …",
     [StringNoLists] = "Keine Aufgabenlisten gefunden.",
+    [StringNoTasks] = "Keine offenen Aufgaben.",
+    [StringMore] = "Weitere auf dem Server",
     [StringNoAnswer] = "Das Handy antwortet nicht. Select: erneut versuchen",
     [StringNoPhone] = "Keine Verbindung zum Handy. Select: erneut versuchen",
   },
@@ -20,7 +24,7 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
 
 static const char *const ERRORS[LanguageCount][ErrorCount] = {
   [LanguageEnglish] = {
-    [ErrorUnknown] = "Could not load the lists.",
+    [ErrorUnknown] = "Could not load.",
     [ErrorNotConfigured] = "Please set up CalDAV Tasks on your phone.",
     [ErrorAuth] = "Sign-in failed: wrong user or password.",
     [ErrorPermission] = "Please allow CalDAV Tasks to use the internet on your phone.",
@@ -30,7 +34,7 @@ static const char *const ERRORS[LanguageCount][ErrorCount] = {
     [ErrorReadPermission] = "Please allow CalDAV Tasks to read your tasks on your phone.",
   },
   [LanguageGerman] = {
-    [ErrorUnknown] = "Listen konnten nicht geladen werden.",
+    [ErrorUnknown] = "Laden fehlgeschlagen.",
     [ErrorNotConfigured] = "Bitte CalDAV Tasks am Handy einrichten.",
     [ErrorAuth] = "Anmeldung fehlgeschlagen: Benutzer oder Passwort ist falsch.",
     [ErrorPermission] = "Bitte CalDAV Tasks am Handy den Internetzugriff erlauben.",
@@ -51,4 +55,12 @@ const char *string_get(StringId id) {
 
 const char *string_for_error(int code) {
   return ERRORS[prv_language()][code >= 0 && code < ErrorCount ? code : ErrorUnknown];
+}
+
+const char *string_for_timeout(void) {
+  return string_get(connection_service_peek_pebble_app_connection() ? StringNoAnswer : StringNoPhone);
+}
+
+bool error_is_outage(int code) {
+  return code == ErrorUnreachable || code == ErrorServer || code == ErrorUnknown;
 }

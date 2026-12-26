@@ -19,12 +19,21 @@
       "watchface": false
     },
     "messageKeys": [
+      "READY",
+      "VIEW",
+      "LIST",
       "COUNT",
       "INDEX",
-      "NAME",
+      "DATA",
       "DONE",
+      "MORE",
       "ERROR",
-      "RELOAD"
+      "RELOAD",
+      "OPEN_LIST",
+      "DARK_MODE",
+      "DARK_START",
+      "DARK_END",
+      "ACCENT"
     ],
     "resources": {
       "media": []
@@ -41,6 +50,17 @@
         "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
         "reason": "To show your task lists on the watch",
         "required": true
+      },
+      {
+        "name": "InvokeAction",
+        "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
+        "reason": "To open the list you select on the watch",
+        "required": true
+      },
+      {
+        "name": "ReadWatchSettings",
+        "reason": "To follow the watch's dark mode and accent color",
+        "required": false
       }
     ],
     "plugin": {
@@ -74,6 +94,35 @@
         {
           "category": "tasks",
           "items": [
+            "task"
+          ],
+          "properties": {
+            "name": [
+              "shortText",
+              "longText"
+            ],
+            "done": [
+              "boolean"
+            ],
+            "parentId": [
+              "longText"
+            ],
+            "listId": [
+              "longText"
+            ],
+            "order": [
+              "numericValue"
+            ]
+          },
+          "supportsMultiple": true,
+          "callerPermissions": [
+            "ReadTasks"
+          ],
+          "suggestedRefreshIntervalSec": 300
+        },
+        {
+          "category": "tasks",
+          "items": [
             "status"
           ],
           "properties": {
@@ -90,7 +139,31 @@
           "suggestedRefreshIntervalSec": 900
         }
       ],
-      "actions": []
+      "actions": [
+        {
+          "name": "select_list",
+          "description": "Choose the list whose tasks tasks/task serves. Use an instanceId from tasks/list.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "listId": {
+                "type": "string",
+                "description": "instanceId from tasks/list."
+              }
+            },
+            "required": [
+              "listId"
+            ],
+            "additionalProperties": false
+          },
+          "targets": [
+            "tasks/list"
+          ],
+          "callerPermissions": [
+            "ReadTasks"
+          ]
+        }
+      ]
     }
   },
   "scripts": {
