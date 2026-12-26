@@ -1,227 +1,225 @@
 #include <pebble.h>
+#include "strings.h"
 
-// Größen passend zu MAX_LISTEN, MAX_NAME und MAX_MELDUNG in src/pkjs/index.js
-#define MAX_LISTEN 50
+// Sizes matching MAX_LISTS and MAX_NAME in src/pkjs/index.js
+#define MAX_LISTS 50
 #define NAME_BYTES 64
-#define MELDUNG_BYTES 160
-#define POSTEINGANG_BYTES 256
-#define POSTAUSGANG_BYTES 64
-#define RAND 24
-#define ZEITLIMIT_MS 30000
+#define INBOX_BYTES 256
+#define OUTBOX_BYTES 64
+#define MARGIN 24
+#define TIMEOUT_MS 30000
 
 typedef struct {
   char name[NAME_BYTES];
-} Liste;
+} TaskList;
 
-static Window *s_fenster;
-static MenuLayer *s_menue;
-static TextLayer *s_text;
+static Window *s_window;
+static MenuLayer *s_menu_layer;
+static TextLayer *s_text_layer;
 
-static Liste *s_listen;       // was gerade angezeigt wird
-static uint16_t s_anzahl;
-static Liste *s_neu;          // wird gerade übertragen
-static uint16_t s_neu_anzahl;
-static uint16_t s_neu_da;     // so viele Einträge sind schon angekommen
-static char s_meldung[MELDUNG_BYTES];
-static AppTimer *s_wecker;    // läuft, solange auf das Handy gewartet wird
+static TaskList *s_lists;          // what is on screen
+static uint16_t s_count;
+static TaskList *s_incoming;       // being transferred
+static uint16_t s_incoming_count;
+static uint16_t s_incoming_received;
+static AppTimer *s_timeout;        // runs while waiting for the phone
 
-// --- Anzeige ---------------------------------------------------------------
+// --- Display ---------------------------------------------------------------
 
-static void zeige_meldung(const char *text) {
-  strncpy(s_meldung, text, sizeof(s_meldung) - 1);
-  s_meldung[sizeof(s_meldung) - 1] = '\0';
-  text_layer_set_text(s_text, s_meldung);
+// The text must stay valid while it is shown; all of them are constants in strings.c.
+static void prv_show_message(const char *text) {
+  text_layer_set_text(s_text_layer, text);
 
-  // Text senkrecht mittig setzen
-  GRect flaeche = grect_inset(layer_get_bounds(window_get_root_layer(s_fenster)), GEdgeInsets(RAND));
-  layer_set_frame(text_layer_get_layer(s_text), flaeche);
-  int16_t hoehe = text_layer_get_content_size(s_text).h + 8;
-  if (hoehe < flaeche.size.h) {
-    flaeche.origin.y += (flaeche.size.h - hoehe) / 2;
-    flaeche.size.h = hoehe;
-    layer_set_frame(text_layer_get_layer(s_text), flaeche);
+  // Centre the text vertically
+  GRect area = grect_inset(layer_get_bounds(window_get_root_layer(s_window)), GEdgeInsets(MARGIN));
+  layer_set_frame(text_layer_get_layer(s_text_layer), area);
+  int16_t height = text_layer_get_content_size(s_text_layer).h + 8;
+  if (height < area.size.h) {
+    area.origin.y += (area.size.h - height) / 2;
+    area.size.h = height;
+    layer_set_frame(text_layer_get_layer(s_text_layer), area);
   }
-  layer_set_hidden(text_layer_get_layer(s_text), false);
-  layer_set_hidden(menu_layer_get_layer(s_menue), true);
+  layer_set_hidden(text_layer_get_layer(s_text_layer), false);
+  layer_set_hidden(menu_layer_get_layer(s_menu_layer), true);
 }
 
-static void wecker_aus(void) {
-  if (s_wecker) {
-    app_timer_cancel(s_wecker);
-    s_wecker = NULL;
+static void prv_cancel_timeout(void) {
+  if (s_timeout) {
+    app_timer_cancel(s_timeout);
+    s_timeout = NULL;
   }
 }
 
-static void zeit_abgelaufen(void *kontext) {
-  s_wecker = NULL;
-  zeige_meldung("Das Handy antwortet nicht. Select: erneut versuchen");
+static void prv_timed_out(void *context) {
+  s_timeout = NULL;
+  prv_show_message(string_get(StringNoAnswer));
 }
 
-static void zeige_warten(void) {
-  zeige_meldung("Lade Listen …");
-  wecker_aus();
-  s_wecker = app_timer_register(ZEITLIMIT_MS, zeit_abgelaufen, NULL);
+static void prv_show_loading(void) {
+  prv_show_message(string_get(StringLoading));
+  prv_cancel_timeout();
+  s_timeout = app_timer_register(TIMEOUT_MS, prv_timed_out, NULL);
 }
 
-static void zeige_listen(void) {
-  if (s_anzahl == 0) {
-    zeige_meldung("Keine Aufgabenlisten gefunden.");
+static void prv_show_lists(void) {
+  if (s_count == 0) {
+    prv_show_message(string_get(StringNoLists));
     return;
   }
-  layer_set_hidden(text_layer_get_layer(s_text), true);
-  layer_set_hidden(menu_layer_get_layer(s_menue), false);
-  menu_layer_reload_data(s_menue);
+  layer_set_hidden(text_layer_get_layer(s_text_layer), true);
+  layer_set_hidden(menu_layer_get_layer(s_menu_layer), false);
+  menu_layer_reload_data(s_menu_layer);
 }
 
-static uint16_t zeilen(MenuLayer *menue, uint16_t abschnitt, void *kontext) {
-  return s_anzahl;
+static uint16_t prv_get_num_rows(MenuLayer *menu_layer, uint16_t section, void *context) {
+  return s_count;
 }
 
-static void zeichne_zeile(GContext *ctx, const Layer *zelle, MenuIndex *index, void *kontext) {
-  if (index->row < s_anzahl) {
-    menu_cell_basic_draw(ctx, zelle, s_listen[index->row].name, NULL, NULL);
+static void prv_draw_row(GContext *ctx, const Layer *cell_layer, MenuIndex *index, void *context) {
+  if (index->row < s_count) {
+    menu_cell_basic_draw(ctx, cell_layer, s_lists[index->row].name, NULL, NULL);
   }
 }
 
-// --- Verbindung zum Handy --------------------------------------------------
+// --- Phone connection ------------------------------------------------------
 
-static void neu_laden(void) {
-  DictionaryIterator *nachricht;
-  if (app_message_outbox_begin(&nachricht) != APP_MSG_OK) {
+static void prv_reload(void) {
+  DictionaryIterator *message;
+  if (app_message_outbox_begin(&message) != APP_MSG_OK) {
     return;
   }
-  dict_write_uint8(nachricht, MESSAGE_KEY_NEU_LADEN, 1);
+  dict_write_uint8(message, MESSAGE_KEY_RELOAD, 1);
   if (app_message_outbox_send() == APP_MSG_OK) {
-    zeige_warten();
+    prv_show_loading();
   }
 }
 
-static void verwirf_uebertragung(void) {
-  free(s_neu);
-  s_neu = NULL;
-  s_neu_anzahl = 0;
-  s_neu_da = 0;
+static void prv_discard_incoming(void) {
+  free(s_incoming);
+  s_incoming = NULL;
+  s_incoming_count = 0;
+  s_incoming_received = 0;
 }
 
-static void empfangen(DictionaryIterator *nachricht, void *kontext) {
-  Tuple *feld;
+static void prv_inbox_received(DictionaryIterator *message, void *context) {
+  Tuple *tuple;
 
-  if ((feld = dict_find(nachricht, MESSAGE_KEY_MELDUNG))) {
-    wecker_aus();
-    verwirf_uebertragung();
-    zeige_meldung(feld->value->cstring);
+  if ((tuple = dict_find(message, MESSAGE_KEY_ERROR))) {
+    prv_cancel_timeout();
+    prv_discard_incoming();
+    prv_show_message(string_for_error(tuple->value->int32));
     return;
   }
 
-  if ((feld = dict_find(nachricht, MESSAGE_KEY_ANZAHL))) {
-    verwirf_uebertragung();
-    int32_t anzahl = feld->value->int32;
-    if (anzahl < 0 || anzahl > MAX_LISTEN) {
+  if ((tuple = dict_find(message, MESSAGE_KEY_COUNT))) {
+    prv_discard_incoming();
+    int32_t count = tuple->value->int32;
+    if (count < 0 || count > MAX_LISTS) {
       return;
     }
-    // Ein Platz mehr, damit auch eine leere Übertragung gültig ist
-    s_neu = calloc(anzahl + 1, sizeof(Liste));
-    s_neu_anzahl = s_neu ? anzahl : 0;
+    // One extra entry, so that an empty transfer is valid too
+    s_incoming = calloc(count + 1, sizeof(TaskList));
+    s_incoming_count = s_incoming ? count : 0;
     return;
   }
 
-  Tuple *index = dict_find(nachricht, MESSAGE_KEY_INDEX);
-  Tuple *name = dict_find(nachricht, MESSAGE_KEY_NAME);
-  if (index && name && s_neu) {
-    // Nur der Reihe nach annehmen; eine doppelt gesendete Nachricht überschreibt sich selbst
+  Tuple *index = dict_find(message, MESSAGE_KEY_INDEX);
+  Tuple *name = dict_find(message, MESSAGE_KEY_NAME);
+  if (index && name && s_incoming) {
+    // Accept them in order only; a message sent twice overwrites itself
     int32_t i = index->value->int32;
-    if (i >= 0 && i < s_neu_anzahl && i <= s_neu_da) {
-      strncpy(s_neu[i].name, name->value->cstring, NAME_BYTES - 1);
-      s_neu_da = i + 1;
+    if (i >= 0 && i < s_incoming_count && i <= s_incoming_received) {
+      strncpy(s_incoming[i].name, name->value->cstring, NAME_BYTES - 1);
+      s_incoming_received = i + 1;
     }
     return;
   }
 
-  // Erst die vollständige Übertragung ersetzt die Anzeige
-  if (dict_find(nachricht, MESSAGE_KEY_FERTIG) && s_neu && s_neu_da == s_neu_anzahl) {
-    free(s_listen);
-    s_listen = s_neu;
-    s_anzahl = s_neu_anzahl;
-    s_neu = NULL;
-    wecker_aus();
-    verwirf_uebertragung();
-    zeige_listen();
+  // Only a complete transfer replaces what is on screen
+  if (dict_find(message, MESSAGE_KEY_DONE) && s_incoming && s_incoming_received == s_incoming_count) {
+    prv_cancel_timeout();
+    free(s_lists);
+    s_lists = s_incoming;
+    s_count = s_incoming_count;
+    s_incoming = NULL;
+    prv_discard_incoming();
+    prv_show_lists();
   }
 }
 
-static void sendefehler(DictionaryIterator *nachricht, AppMessageResult grund, void *kontext) {
-  wecker_aus();
-  zeige_meldung("Keine Verbindung zum Handy. Select: erneut versuchen");
+static void prv_outbox_failed(DictionaryIterator *message, AppMessageResult reason, void *context) {
+  prv_cancel_timeout();
+  prv_show_message(string_get(StringNoPhone));
 }
 
-// --- Bedienung -------------------------------------------------------------
+// --- Buttons ---------------------------------------------------------------
 
-static void select_gedrueckt(ClickRecognizerRef taste, void *kontext) {
-  // Steht eine Meldung da, lädt Select neu. Eine Liste öffnen folgt mit Meilenstein 2.
-  if (!layer_get_hidden(text_layer_get_layer(s_text))) {
-    neu_laden();
+static void prv_select_click(ClickRecognizerRef recognizer, void *context) {
+  // Reloads while a message is shown. Opening a list follows with milestone 2.
+  if (!layer_get_hidden(text_layer_get_layer(s_text_layer))) {
+    prv_reload();
   }
 }
 
-static void hoch_gedrueckt(ClickRecognizerRef taste, void *kontext) {
-  menu_layer_set_selected_next(s_menue, true, MenuRowAlignCenter, true);
+static void prv_up_click(ClickRecognizerRef recognizer, void *context) {
+  menu_layer_set_selected_next(s_menu_layer, true, MenuRowAlignCenter, true);
 }
 
-static void runter_gedrueckt(ClickRecognizerRef taste, void *kontext) {
-  menu_layer_set_selected_next(s_menue, false, MenuRowAlignCenter, true);
+static void prv_down_click(ClickRecognizerRef recognizer, void *context) {
+  menu_layer_set_selected_next(s_menu_layer, false, MenuRowAlignCenter, true);
 }
 
-static void tasten(void *kontext) {
-  window_single_click_subscribe(BUTTON_ID_SELECT, select_gedrueckt);
-  window_single_repeating_click_subscribe(BUTTON_ID_UP, 150, hoch_gedrueckt);
-  window_single_repeating_click_subscribe(BUTTON_ID_DOWN, 150, runter_gedrueckt);
+static void prv_click_config_provider(void *context) {
+  window_single_click_subscribe(BUTTON_ID_SELECT, prv_select_click);
+  window_single_repeating_click_subscribe(BUTTON_ID_UP, 150, prv_up_click);
+  window_single_repeating_click_subscribe(BUTTON_ID_DOWN, 150, prv_down_click);
 }
 
-// --- Aufbau ----------------------------------------------------------------
+// --- Setup -----------------------------------------------------------------
 
-static void fenster_laden(Window *fenster) {
-  Layer *wurzel = window_get_root_layer(fenster);
+static void prv_window_load(Window *window) {
+  Layer *root = window_get_root_layer(window);
 
-  s_menue = menu_layer_create(layer_get_bounds(wurzel));
-  menu_layer_set_callbacks(s_menue, NULL, (MenuLayerCallbacks) {
-    .get_num_rows = zeilen,
-    .draw_row = zeichne_zeile,
+  s_menu_layer = menu_layer_create(layer_get_bounds(root));
+  menu_layer_set_callbacks(s_menu_layer, NULL, (MenuLayerCallbacks) {
+    .get_num_rows = prv_get_num_rows,
+    .draw_row = prv_draw_row,
   });
-  menu_layer_set_highlight_colors(s_menue, GColorDarkGreen, GColorWhite);
-  layer_add_child(wurzel, menu_layer_get_layer(s_menue));
+  menu_layer_set_highlight_colors(s_menu_layer, GColorDarkGreen, GColorWhite);
+  layer_add_child(root, menu_layer_get_layer(s_menu_layer));
 
-  s_text = text_layer_create(layer_get_bounds(wurzel));
-  text_layer_set_font(s_text, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
-  text_layer_set_text_alignment(s_text, GTextAlignmentCenter);
-  text_layer_set_overflow_mode(s_text, GTextOverflowModeWordWrap);
-  layer_add_child(wurzel, text_layer_get_layer(s_text));
+  s_text_layer = text_layer_create(layer_get_bounds(root));
+  text_layer_set_font(s_text_layer, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD));
+  text_layer_set_text_alignment(s_text_layer, GTextAlignmentCenter);
+  text_layer_set_overflow_mode(s_text_layer, GTextOverflowModeWordWrap);
+  layer_add_child(root, text_layer_get_layer(s_text_layer));
 
-  zeige_warten();
+  prv_show_loading();
 }
 
-static void fenster_entladen(Window *fenster) {
-  wecker_aus();
-  text_layer_destroy(s_text);
-  menu_layer_destroy(s_menue);
+static void prv_window_unload(Window *window) {
+  prv_cancel_timeout();
+  text_layer_destroy(s_text_layer);
+  menu_layer_destroy(s_menu_layer);
 }
 
 int main(void) {
-  s_fenster = window_create();
-  window_set_click_config_provider(s_fenster, tasten);
-  window_set_window_handlers(s_fenster, (WindowHandlers) {
-    .load = fenster_laden,
-    .unload = fenster_entladen,
+  s_window = window_create();
+  window_set_click_config_provider(s_window, prv_click_config_provider);
+  window_set_window_handlers(s_window, (WindowHandlers) {
+    .load = prv_window_load,
+    .unload = prv_window_unload,
   });
-  window_stack_push(s_fenster, true);
+  window_stack_push(s_window, true);
 
-  app_message_register_inbox_received(empfangen);
-  app_message_register_outbox_failed(sendefehler);
-  app_message_open(POSTEINGANG_BYTES, POSTAUSGANG_BYTES);
+  app_message_register_inbox_received(prv_inbox_received);
+  app_message_register_outbox_failed(prv_outbox_failed);
+  app_message_open(INBOX_BYTES, OUTBOX_BYTES);
 
   app_event_loop();
 
   app_message_deregister_callbacks();
-  window_destroy(s_fenster);
-  verwirf_uebertragung();
-  free(s_listen);
+  window_destroy(s_window);
+  prv_discard_incoming();
+  free(s_lists);
 }

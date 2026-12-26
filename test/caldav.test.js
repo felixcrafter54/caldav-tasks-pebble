@@ -1,132 +1,132 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { CalDavClient, adressePruefen, aufloesen } = require('../src/plugin/caldav');
+const { CalDavClient, checkAddress, resolve } = require('../src/plugin/caldav');
 
-const KONTO = { url: 'https://cal.example.com', benutzer: 'test', passwort: 'geheim-ä' };
+const ACCOUNT = { url: 'https://cal.example.com', user: 'test', password: 'secret-ä' };
 
-function ms(...antworten) {
+function ms(...responses) {
   return '<?xml version="1.0"?><multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">' +
-    antworten.join('') + '</multistatus>';
+    responses.join('') + '</multistatus>';
 }
-function eintrag(href, prop, status = '200 OK') {
+function entry(href, prop, status = '200 OK') {
   return `<response><href>${href}</href><propstat><prop>${prop}</prop><status>HTTP/1.1 ${status}</status></propstat></response>`;
 }
-const HOME = ms(eintrag('/', '<C:calendar-home-set><href>/test/</href></C:calendar-home-set>'));
-function liste(href, name, ...komponenten) {
-  return eintrag(href, `<resourcetype><C:calendar/><collection/></resourcetype><displayname>${name}</displayname>` +
-    (komponenten.length ? `<C:supported-calendar-component-set>${komponenten.map((k) => `<C:comp name="${k}"/>`).join('')}</C:supported-calendar-component-set>` : ''));
+const HOME = ms(entry('/', '<C:calendar-home-set><href>/test/</href></C:calendar-home-set>'));
+function list(href, name, ...components) {
+  return entry(href, `<resourcetype><C:calendar/><collection/></resourcetype><displayname>${name}</displayname>` +
+    (components.length ? `<C:supported-calendar-component-set>${components.map((k) => `<C:comp name="${k}"/>`).join('')}</C:supported-calendar-component-set>` : ''));
 }
 
-// routen: { 'METHODE pfad': [status, text, header] }, alles andere ist 404
-function server(routen) {
-  const aufrufe = [];
-  const fetch = async (url, optionen) => {
-    aufrufe.push({ url, ...optionen });
-    const [status, text = '', kopf = {}] = routen[optionen.method + ' ' + url.replace(/^https:\/\/[^/]+/, '')] || [404];
-    return { status, headers: { get: (n) => kopf[n.toLowerCase()] || null }, text: async () => text };
+// routes: { 'METHOD path': [status, text, headers] }, anything else is a 404
+function server(routes) {
+  const calls = [];
+  const fetch = async (url, options) => {
+    calls.push({ url, ...options });
+    const [status, text = '', headers = {}] = routes[options.method + ' ' + url.replace(/^https:\/\/[^/]+/, '')] || [404];
+    return { status, headers: { get: (n) => headers[n.toLowerCase()] || null }, text: async () => text };
   };
-  return { fetch, aufrufe, client: (extra) => new CalDavClient({ ...KONTO, ...extra }, fetch) };
+  return { fetch, calls, client: (extra) => new CalDavClient({ ...ACCOUNT, ...extra }, fetch) };
 }
-const code = (erwartet) => (e) => { assert.strictEqual(e.code, erwartet); return true; };
+const code = (expected) => (e) => { assert.strictEqual(e.code, expected); return true; };
 
-test('findet Listen und zeigt nur solche mit VTODO', async () => {
+test('finds lists and shows only those with VTODO', async () => {
   const s = server({
     'PROPFIND ': [207, HOME],
     'PROPFIND /test/': [207, ms(
-      eintrag('/test/', '<resourcetype><principal/></resourcetype>'),
-      liste('/test/a/', 'Einkauf &amp; Co', 'VTODO'),
-      liste('/test/b/', 'Termine', 'VEVENT'))],
+      entry('/test/', '<resourcetype><principal/></resourcetype>'),
+      list('/test/a/', 'Shopping &amp; Co', 'VTODO'),
+      list('/test/b/', 'Events', 'VEVENT'))],
   });
-  const { home, listen } = await s.client().ladeListen();
+  const { home, lists } = await s.client().loadLists();
   assert.strictEqual(home, 'https://cal.example.com/test/');
-  assert.deepStrictEqual(listen, [{ id: '/test/a/', name: 'Einkauf & Co' }]);
-  assert.strictEqual(s.aufrufe[1].headers.Depth, '1');
-  const erwartet = 'Basic ' + Buffer.from('test:geheim-ä', 'utf8').toString('base64');
-  assert.strictEqual(s.aufrufe[0].headers.Authorization, erwartet);
+  assert.deepStrictEqual(lists, [{ id: '/test/a/', name: 'Shopping & Co' }]);
+  assert.strictEqual(s.calls[1].headers.Depth, '1');
+  const expected = 'Basic ' + Buffer.from('test:secret-ä', 'utf8').toString('base64');
+  assert.strictEqual(s.calls[0].headers.Authorization, expected);
 });
 
-test('ohne Angabe von Komponenten werden alle Listen gezeigt, ohne Namen der Pfad', async () => {
-  const s = server({ 'PROPFIND /h/': [207, ms(liste('/h/m%C3%BCll/', ''), liste('/h/b/', 'B'))] });
-  const { listen } = await s.client({ home: 'https://cal.example.com/h/' }).ladeListen();
-  assert.deepStrictEqual(listen.map((l) => l.name), ['müll', 'B']);
+test('shows every list if no components are reported, and the path if there is no name', async () => {
+  const s = server({ 'PROPFIND /h/': [207, ms(list('/h/m%C3%BCsli/', ''), list('/h/b/', 'B'))] });
+  const { lists } = await s.client({ home: 'https://cal.example.com/h/' }).loadLists();
+  assert.deepStrictEqual(lists.map((l) => l.name), ['müsli', 'B']);
 });
 
-test('geht über den Principal, wenn calendar-home-set fehlt (404-propstat)', async () => {
+test('goes through the principal if calendar-home-set is missing (404 propstat)', async () => {
   const s = server({
     'PROPFIND ': [207, ms('<response><href>/</href>' +
       '<propstat><prop><current-user-principal><href>/p/</href></current-user-principal></prop><status>HTTP/1.1 200 OK</status></propstat>' +
-      '<propstat><prop><C:calendar-home-set><href>/falsch/</href></C:calendar-home-set></prop><status>HTTP/1.1 404 Not Found</status></propstat></response>')],
+      '<propstat><prop><C:calendar-home-set><href>/wrong/</href></C:calendar-home-set></prop><status>HTTP/1.1 404 Not Found</status></propstat></response>')],
     'PROPFIND /p/': [207, HOME],
-    'PROPFIND /test/': [207, ms(liste('/test/a/', 'A', 'VTODO'))],
+    'PROPFIND /test/': [207, ms(list('/test/a/', 'A', 'VTODO'))],
   });
-  assert.strictEqual((await s.client().ladeListen()).listen.length, 1);
+  assert.strictEqual((await s.client().loadLists()).lists.length, 1);
 });
 
-test('probiert .well-known, folgt der Umleitung und behält den End-Slash', async () => {
+test('tries .well-known, follows the redirect and keeps the trailing slash', async () => {
   const s = server({
     'PROPFIND /.well-known/caldav': [301, '', { location: '/dav/' }],
     'PROPFIND /dav/': [207, HOME],
-    'PROPFIND /test/': [207, ms(liste('/test/a/', 'A', 'VTODO'))],
+    'PROPFIND /test/': [207, ms(list('/test/a/', 'A', 'VTODO'))],
   });
-  assert.strictEqual((await s.client().ladeListen()).listen[0].name, 'A');
+  assert.strictEqual((await s.client().loadLists()).lists[0].name, 'A');
 });
 
-test('probiert danach /caldav/ und /radicale/', async () => {
+test('then tries /caldav/ and /radicale/', async () => {
   const s = server({ 'PROPFIND /radicale/': [207, HOME], 'PROPFIND /test/': [207, ms()] });
-  await s.client().ladeListen();
-  assert.deepStrictEqual(s.aufrufe.slice(0, 4).map((a) => a.url.slice(23)),
+  await s.client().loadLists();
+  assert.deepStrictEqual(s.calls.slice(0, 4).map((a) => a.url.slice(23)),
     ['', '/.well-known/caldav', '/caldav/', '/radicale/']);
 });
 
-test('bricht bei 401 sofort ab', async () => {
+test('stops at once on a 401', async () => {
   const s = server({ 'PROPFIND ': [401] });
-  await assert.rejects(s.client().ladeListen(), code('ANMELDUNG'));
-  assert.strictEqual(s.aufrufe.length, 1);
+  await assert.rejects(s.client().loadLists(), code('AUTH'));
+  assert.strictEqual(s.calls.length, 1);
 });
 
-test('schickt Zugangsdaten nie an einen fremden Server', async () => {
-  const s = server({ 'PROPFIND ': [302, '', { location: 'https://boese.example.org/' }] });
-  await assert.rejects(s.client().findeHome());
-  assert.ok(s.aufrufe.every((a) => a.url.startsWith('https://cal.example.com')));
+test('never sends credentials to another server', async () => {
+  const s = server({ 'PROPFIND ': [302, '', { location: 'https://evil.example.org/' }] });
+  await assert.rejects(s.client().findHome());
+  assert.ok(s.calls.every((a) => a.url.startsWith('https://cal.example.com')));
 });
 
-test('sucht neu, wenn der gespeicherte Ort nicht mehr stimmt', async () => {
+test('searches again if the stored home no longer works', async () => {
   const s = server({ 'PROPFIND ': [207, HOME], 'PROPFIND /test/': [207, ms()] });
-  const { home } = await s.client({ home: 'https://cal.example.com/alt/' }).ladeListen();
+  const { home } = await s.client({ home: 'https://cal.example.com/old/' }).loadLists();
   assert.strictEqual(home, 'https://cal.example.com/test/');
 });
 
-test('unterscheidet fehlende Berechtigung und Netzfehler', async () => {
-  const mit = (fehler) => new CalDavClient(KONTO, async () => { throw fehler; }).ladeListen();
-  await assert.rejects(mit(Object.assign(new Error('x'), { name: 'NotAllowedError' })), code('BERECHTIGUNG'));
-  await assert.rejects(mit(new TypeError('x')), code('NICHT_ERREICHBAR'));
+test('tells a missing permission from a network error', async () => {
+  const failing = (error) => new CalDavClient(ACCOUNT, async () => { throw error; }).loadLists();
+  await assert.rejects(failing(Object.assign(new Error('x'), { name: 'NotAllowedError' })), code('PERMISSION'));
+  await assert.rejects(failing(new TypeError('x')), code('UNREACHABLE'));
 });
 
-test('HTML statt XML ergibt eine klare Meldung', async () => {
+test('reports HTML instead of XML as NOT_CALDAV', async () => {
   const s = server({ 'PROPFIND /h/': [207, '<html><br><p>x</html>'] });
-  await assert.rejects(s.client().dav('PROPFIND', 'https://cal.example.com/h/', 1, ''), code('KEIN_CALDAV'));
+  await assert.rejects(s.client().dav('PROPFIND', 'https://cal.example.com/h/', 1, ''), code('NOT_CALDAV'));
 });
 
-test('liest Aufgaben per REPORT, auch aus CDATA', async () => {
+test('reads tasks with REPORT, from CDATA too', async () => {
   const s = server({ 'REPORT /test/a/': [207, ms(
-    eintrag('/test/a/1.ics', '<getetag>"e1"</getetag><C:calendar-data>A&#13;\nB</C:calendar-data>'),
-    eintrag('/test/a/2.ics', '<getetag>"e2"</getetag><C:calendar-data><![CDATA[A<B]]></C:calendar-data>'))] });
-  assert.deepStrictEqual(await s.client().ladeRohAufgaben('/test/a/'), [
+    entry('/test/a/1.ics', '<getetag>"e1"</getetag><C:calendar-data>A&#13;\nB</C:calendar-data>'),
+    entry('/test/a/2.ics', '<getetag>"e2"</getetag><C:calendar-data><![CDATA[A<B]]></C:calendar-data>'))] });
+  assert.deepStrictEqual(await s.client().loadRawTasks('/test/a/'), [
     { href: '/test/a/1.ics', etag: '"e1"', ical: 'A\r\nB' }, { href: '/test/a/2.ics', etag: '"e2"', ical: 'A<B' }]);
-  assert.match(s.aufrufe[0].body, /VTODO/);
+  assert.match(s.calls[0].body, /VTODO/);
 });
 
-test('Adresse: Schema ergänzen, Slash behalten, http ablehnen', () => {
-  assert.strictEqual(adressePruefen(' cal.example.com/dav/ '), 'https://cal.example.com/dav/');
-  assert.throws(() => adressePruefen('http://cal.example.com'), code('ADRESSE'));
-  assert.throws(() => adressePruefen('http://localhost.example.com'), code('ADRESSE'));
-  assert.throws(() => adressePruefen('https://name:pw@example.com'), code('ADRESSE'));
-  assert.throws(() => adressePruefen(''), code('ADRESSE'));
-  assert.strictEqual(adressePruefen('http://localhost:5232/'), 'http://localhost:5232/');
+test('address: adds the scheme, keeps the slash, refuses http', () => {
+  assert.strictEqual(checkAddress(' cal.example.com/dav/ '), 'https://cal.example.com/dav/');
+  assert.throws(() => checkAddress('http://cal.example.com'), code('INSECURE_ADDRESS'));
+  assert.throws(() => checkAddress('http://localhost.example.com'), code('INSECURE_ADDRESS'));
+  assert.throws(() => checkAddress('https://name:pw@example.com'), code('BAD_ADDRESS'));
+  assert.throws(() => checkAddress(''), code('BAD_ADDRESS'));
+  assert.strictEqual(checkAddress('http://localhost:5232/'), 'http://localhost:5232/');
 });
 
-test('löst relative Adressen auf', () => {
-  assert.strictEqual(aufloesen('https://a.de/x/y', 'z'), 'https://a.de/x/z');
-  assert.strictEqual(aufloesen('https://a.de', '/z/'), 'https://a.de/z/');
-  assert.strictEqual(aufloesen('https://a.de', 'z'), 'https://a.de/z');
+test('resolves relative addresses', () => {
+  assert.strictEqual(resolve('https://a.de/x/y', 'z'), 'https://a.de/x/z');
+  assert.strictEqual(resolve('https://a.de', '/z/'), 'https://a.de/z/');
+  assert.strictEqual(resolve('https://a.de', 'z'), 'https://a.de/z');
 });

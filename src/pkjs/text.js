@@ -1,24 +1,24 @@
-// Kürzt einen Text auf höchstens maxBytes UTF-8-Bytes, ohne ein Zeichen zu zerschneiden.
-function kuerzen(text, maxBytes) {
-  var sauber = String(text).replace(/\s+/g, ' ').trim();
-  if (bytes(sauber) <= maxBytes) return sauber;
-  var ergebnis = '';
-  var laenge = 3; // für das Auslassungszeichen
-  for (var zeichen of sauber) {
-    laenge += bytes(zeichen);
-    if (laenge > maxBytes) break;
-    ergebnis += zeichen;
+// Shortens a text to at most maxBytes of UTF-8 without cutting a character in half.
+function truncate(text, maxBytes) {
+  var clean = String(text).replace(/\s+/g, ' ').trim();
+  if (byteLength(clean) <= maxBytes) return clean;
+  var result = '';
+  var length = 3; // for the ellipsis
+  for (var character of clean) {
+    length += byteLength(character);
+    if (length > maxBytes) break;
+    result += character;
   }
-  return ergebnis.trim() + '…';
+  return result.trim() + '…';
 }
 
-function bytes(text) {
-  var summe = 0;
-  for (var zeichen of text) {
-    var punkt = zeichen.codePointAt(0);
-    summe += punkt < 0x80 ? 1 : punkt < 0x800 ? 2 : punkt < 0x10000 ? 3 : 4;
+function byteLength(text) {
+  var sum = 0;
+  for (var character of text) {
+    var point = character.codePointAt(0);
+    sum += point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
   }
-  return summe;
+  return sum;
 }
 
-module.exports = { kuerzen: kuerzen, bytes: bytes };
+module.exports = { truncate: truncate, byteLength: byteLength };

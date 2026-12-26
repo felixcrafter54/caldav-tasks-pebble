@@ -1,169 +1,199 @@
-// Einstieg des Plugins: verbindet die Pebble-Schnittstelle mit der CalDAV-Logik.
-// Startet für jede Anfrage neu, deshalb liegt aller Zustand im Speicher des Handys.
-const { CalDavClient, CalDavFehler, adressePruefen, ursprung } = require('./caldav');
+// Plugin entry point: connects the Pebble plugin API to the CalDAV code.
+// It is started fresh for every request, so all state lives in the phone's storage.
+const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
 
-const KONTO = 'konto'; // secureStorage: { url, benutzer, passwort, home }
-const STATUS = 'status'; // localStorage: letzter Zustand { code, meldung }, ohne Zugangsdaten
-const MAX_LISTEN = 50;
+const ACCOUNT = 'account'; // secureStorage: { url, user, password, home }
+const STATUS = 'status'; // localStorage: { code, time }, the last error code or OK, no credentials
+const MAX_LISTS = 50;
 
-async function ladeKonto() {
-  const roh = await Pebble.secureStorage.getItem(KONTO);
-  return roh ? JSON.parse(roh) : null;
+async function loadAccount() {
+  const raw = await Pebble.secureStorage.getItem(ACCOUNT);
+  return raw ? JSON.parse(raw) : null;
 }
 
-function speichereKonto(konto) {
-  return Pebble.secureStorage.setItem(KONTO, JSON.stringify(konto));
+function saveAccount(account) {
+  return Pebble.secureStorage.setItem(ACCOUNT, JSON.stringify(account));
 }
 
-function client(konto) {
-  return new CalDavClient(konto, (url, optionen) => fetch(url, optionen));
+function clientFor(account) {
+  return new CalDavClient(account, (url, options) => fetch(url, options));
 }
 
-function merkeStatus(code, meldung) {
-  const neu = JSON.stringify({ code, meldung });
-  if (localStorage.getItem(STATUS) === neu) return;
-  localStorage.setItem(STATUS, neu);
-  Pebble.refreshSources(['tasks/status']);
-}
-
-function alsFehler(e) {
-  return e instanceof CalDavFehler ? e : new CalDavFehler('UNBEKANNT', 'Unerwarteter Fehler.', String(e));
-}
-
-async function listenLaden(konto) {
-  const { home, listen } = await client(konto).ladeListen();
-  if (home !== konto.home) await speichereKonto(Object.assign({}, konto, { home }));
-  return listen;
-}
-
-async function quelleListen(request, respond) {
+function readStatus() {
   try {
-    const konto = await ladeKonto();
-    if (!konto) {
-      throw new CalDavFehler('NICHT_KONFIGURIERT', 'Bitte TickDone am Handy einrichten.');
+    const status = JSON.parse(localStorage.getItem(STATUS) || 'null');
+    return status && status.code && status.time ? status : null;
+  } catch (e) {
+    return null; // written by another version
+  }
+}
+
+function setStatus(code) {
+  const old = readStatus();
+  localStorage.setItem(STATUS, JSON.stringify({ code, time: Date.now() }));
+  if (!old || old.code !== code) Pebble.refreshSources(['tasks/status']);
+}
+
+function asError(e) {
+  return e instanceof CalDavError ? e : new CalDavError('UNKNOWN', String(e));
+}
+
+async function loadLists(account) {
+  const { home, lists } = await clientFor(account).loadLists();
+  // Don't overwrite credentials that were changed in the meantime
+  if (home !== account.home && sameAccount(account, await loadAccount())) {
+    await saveAccount(Object.assign({}, account, { home }));
+  }
+  return lists;
+}
+
+function sameAccount(a, b) {
+  return a === b || (!!a && !!b && a.url === b.url && a.user === b.user && a.password === b.password);
+}
+
+// Loads the lists of the current account. If the user changes it on the settings page meanwhile,
+// starts over: the refresh the page asks for can get lost while this request is running.
+async function loadCurrentLists() {
+  for (let attempt = 1; ; attempt++) {
+    const account = await loadAccount();
+    let lists;
+    let error;
+    try {
+      if (!account) throw new CalDavError('NOT_CONFIGURED');
+      lists = await loadLists(account);
+    } catch (e) {
+      error = e;
     }
-    const listen = await listenLaden(konto);
-    merkeStatus('OK', '');
+    if (attempt < 3 && !sameAccount(account, await loadAccount())) continue;
+    if (error) throw error;
+    return lists;
+  }
+}
+
+async function serveLists(request, respond) {
+  try {
+    const lists = await loadCurrentLists();
+    setStatus('OK');
     respond.data({
-      instances: listen.slice(0, request.limit || MAX_LISTEN).map(({ id, name }) => ({
+      instances: lists.slice(0, request.limit || MAX_LISTS).map(({ id, name }) => ({
         instanceId: id,
         properties: { name: { shortText: { text: name }, longText: { text: name } } },
       })),
     });
   } catch (e) {
-    const fehler = alsFehler(e);
-    // Ein Quellenfehler erreicht den Abonnenten nicht zuverlässig, deshalb steht der Grund in tasks/status.
-    merkeStatus(fehler.code, fehler.message);
-    respond.error(fehler.code === 'ANMELDUNG' ? 'AUTH_REQUIRED' : 'PLUGIN_UNAVAILABLE', fehler.message);
+    const error = asError(e);
+    // A source error doesn't reliably reach the subscriber, so tasks/status carries the reason.
+    setStatus(error.code);
+    respond.error(error.code === 'AUTH' ? 'AUTH_REQUIRED' : 'PLUGIN_UNAVAILABLE', error.message);
   }
 }
 
-function quelleStatus(respond) {
-  const status = JSON.parse(localStorage.getItem(STATUS) || '{"code":"UNBEKANNT","meldung":""}');
+function serveStatus(respond) {
+  const status = readStatus();
   respond.data({
-    instances: [{
+    instances: status ? [{
       instanceId: 'status',
-      properties: {
-        state: { longText: { text: status.code } },
-        message: { longText: { text: status.meldung } },
-      },
-    }],
+      properties: { state: { longText: { text: status.code } }, time: { numericValue: { value: status.time } } },
+    }] : [],
   });
 }
 
 Pebble.registerSourceHandler((request, respond) => {
-  if (request.category === 'tasks' && request.item === 'list') return quelleListen(request, respond);
-  if (request.category === 'tasks' && request.item === 'status') return quelleStatus(respond);
+  if (request.category === 'tasks' && request.item === 'list') return serveLists(request, respond);
+  if (request.category === 'tasks' && request.item === 'status') return serveStatus(respond);
   return respond.error('PLUGIN_UNAVAILABLE');
 });
 
-// Prüft Schritt für Schritt, was das Handy erlaubt. Liest nur, ändert nichts auf dem Server.
-async function verbindungTesten(konto) {
-  const schritte = [];
-  const schritt = async (name, arbeit) => {
+// Checks step by step what the phone allows. Only reads, changes nothing on the server.
+async function testConnection(account) {
+  const steps = [];
+  const step = async (id, work) => {
     try {
-      schritte.push({ name, ok: true, text: await arbeit() });
+      steps.push(Object.assign({ id, ok: true }, await work()));
       return true;
     } catch (e) {
-      const fehler = alsFehler(e);
-      schritte.push({ name, ok: false, text: fehler.message + (fehler.detail ? ' (' + fehler.detail + ')' : '') });
+      const { code, detail } = asError(e);
+      steps.push({ id, ok: false, code, detail });
       return false;
     }
   };
 
-  const dav = client(konto);
-  let listen = [];
-  // Klappt GET, aber PROPFIND nicht, liegt es an der Methode und nicht am Server.
-  await schritt('Server erreichbar (GET)', async () => {
+  const client = clientFor(account);
+  let lists = [];
+  // If GET works but PROPFIND doesn't, the method is the problem, not the server.
+  await step('GET', async () => {
     try {
-      return 'HTTP ' + (await dav.anfrage('GET', konto.url)).status;
+      return { detail: 'HTTP ' + (await client.request('GET', account.url)).status };
     } catch (e) {
-      // Auch eine Ablehnung ist eine Antwort: der Server ist erreichbar.
-      if (e.code === 'ANMELDUNG' || e.code === 'SERVER') return e.message;
+      // A refusal is an answer too: the server is reachable.
+      if (['AUTH', 'SERVER', 'FOREIGN_REDIRECT'].includes(e.code)) return { detail: e.detail };
       throw e;
     }
   });
-  const gefunden = await schritt('Listen suchen (PROPFIND)', async () => {
-    listen = await listenLaden(konto);
-    return listen.length === 1 ? '1 Liste gefunden' : listen.length + ' Listen gefunden';
+  const found = await step('PROPFIND', async () => {
+    lists = await loadLists(account);
+    return { count: lists.length };
   });
-  if (gefunden && listen.length) {
-    await schritt('Aufgaben lesen (REPORT)', async () => {
-      // Bis zur ersten gefüllten Liste, damit auch das Lesen der Inhalte geprüft ist
-      for (const liste of listen.slice(0, 5)) {
-        const aufgaben = await dav.ladeRohAufgaben(liste.id);
-        if (aufgaben.length) return aufgaben.length + ' Aufgaben in „' + liste.name + '“';
+  if (found && lists.length) {
+    await step('REPORT', async () => {
+      // Up to the first list with tasks, so that reading their contents is checked as well.
+      for (const list of lists.slice(0, 5)) {
+        const tasks = await client.loadRawTasks(list.id);
+        if (tasks.length) return { count: tasks.length, list: list.name };
       }
-      return 'Erlaubt, aber keine Aufgaben gefunden';
+      return { count: 0 };
     });
   }
-  return { schritte, listen: listen.map((l) => l.name) };
+  return { steps, lists: lists.map((list) => list.name) };
 }
 
-async function speichern(nachricht) {
-  const alt = await ladeKonto();
-  const url = adressePruefen(nachricht.url);
-  const benutzer = String(nachricht.benutzer || '').trim();
-  if (!benutzer) throw new CalDavFehler('ADRESSE', 'Bitte den Benutzer eingeben.');
-  let passwort = String(nachricht.passwort || '');
-  if (!passwort) {
-    // Das gespeicherte Passwort nur für denselben Benutzer auf demselben Server weiterverwenden.
-    if (!alt || alt.benutzer !== benutzer || ursprung(alt.url) !== ursprung(url)) {
-      throw new CalDavFehler('ADRESSE', 'Bitte das App-Passwort eingeben.');
+async function saveSettings(message) {
+  const old = await loadAccount();
+  const url = checkAddress(message.url);
+  const user = String(message.user || '').trim();
+  if (!user) throw new CalDavError('MISSING_USER');
+  let password = String(message.password || '');
+  if (!password) {
+    // Reuse the stored password only for the same user on the same server.
+    if (!old || old.user !== user || originOf(old.url) !== originOf(url)) {
+      throw new CalDavError('MISSING_PASSWORD');
     }
-    passwort = alt.passwort;
+    password = old.password;
   }
-  const konto = { url, benutzer, passwort };
-  if (alt && alt.url === url && alt.benutzer === benutzer && alt.home) konto.home = alt.home;
-  await speichereKonto(konto);
+  const account = { url, user, password };
+  if (old && old.url === url && old.user === user && old.home) account.home = old.home;
+  await saveAccount(account);
 }
 
-function ansicht(konto) {
-  // Das Passwort verlässt den sicheren Speicher nicht, die Seite erfährt nur, dass es eins gibt.
-  return konto
-    ? { url: konto.url, benutzer: konto.benutzer, eingerichtet: true }
-    : { url: '', benutzer: '', eingerichtet: false };
+function viewOf(account) {
+  // The password never leaves secure storage; the page only learns that there is one.
+  return account
+    ? { url: account.url, user: account.user, configured: true }
+    : { url: '', user: '', configured: false };
 }
 
-async function einstellung(nachricht) {
-  switch (nachricht && nachricht.type) {
-    case 'laden':
-      return ansicht(await ladeKonto());
-    case 'speichern': {
-      await speichern(nachricht);
-      const ergebnis = await verbindungTesten(await ladeKonto());
+async function handleSettings(message) {
+  switch (message && message.type) {
+    case 'load':
+      return viewOf(await loadAccount());
+    case 'save': {
+      await saveSettings(message);
+      const result = await testConnection(await loadAccount());
       Pebble.refreshSources(['tasks/list']);
-      return Object.assign(ansicht(await ladeKonto()), ergebnis);
+      return Object.assign(viewOf(await loadAccount()), result);
     }
-    case 'loeschen':
-      await Pebble.secureStorage.removeItem(KONTO);
+    case 'signOut':
+      await Pebble.secureStorage.removeItem(ACCOUNT);
       Pebble.refreshSources(['tasks/list']);
-      return ansicht(null);
+      return viewOf(null);
     default:
-      throw new CalDavFehler('UNBEKANNT', 'Unbekannte Nachricht.');
+      throw new CalDavError('UNKNOWN', 'unknown message');
   }
 }
 
-Pebble.registerConfigHandler((nachricht, respond) => {
-  einstellung(nachricht).then(respond, (e) => respond({ fehler: alsFehler(e).message }));
+Pebble.registerConfigHandler((message, respond) => {
+  handleSettings(message).then(respond, (e) => {
+    const { code, detail } = asError(e);
+    respond({ code, detail });
+  });
 });

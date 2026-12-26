@@ -1,253 +1,243 @@
-// CalDAV-Zugriff per fetch. Ohne Pebble-APIs, damit es sich mit Node testen lässt.
+// CalDAV access over fetch. Uses no Pebble APIs, so it can be tested with Node.
 const xml = require('./xml');
 
-const ZEITLIMIT_MS = 12000;
-const MAX_UMLEITUNGEN = 3;
+const TIMEOUT_MS = 12000;
+const MAX_REDIRECTS = 3;
 
-class CalDavFehler extends Error {
-  // code: NICHT_KONFIGURIERT, ADRESSE, ANMELDUNG, BERECHTIGUNG, NICHT_ERREICHBAR, KEIN_CALDAV, SERVER
-  constructor(code, meldung, detail) {
-    super(meldung);
-    this.name = 'CalDavFehler';
+// Carries a code, never a text for the user: the watch and the settings page translate it.
+// Codes: NOT_CONFIGURED, BAD_ADDRESS, INSECURE_ADDRESS, AUTH, PERMISSION, UNREACHABLE, NOT_CALDAV,
+// SERVER, FOREIGN_REDIRECT, MISSING_USER, MISSING_PASSWORD, UNKNOWN
+class CalDavError extends Error {
+  constructor(code, detail) {
+    super(code + (detail ? ': ' + detail : ''));
+    this.name = 'CalDavError';
     this.code = code;
     this.detail = detail || '';
   }
 }
 
 function base64Utf8(text) {
-  const binaer = encodeURIComponent(text).replace(/%([0-9A-F]{2})/g,
+  const binary = encodeURIComponent(text).replace(/%([0-9A-F]{2})/g,
     (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-  return btoa(binaer);
+  return btoa(binary);
 }
 
-// "https://host:port" einer Adresse, kleingeschrieben; null, wenn es keine http(s)-Adresse ist.
-function ursprung(url) {
-  const treffer = /^(https?:\/\/[^/?#\s@]+)(?=[/?#]|$)/i.exec(url);
-  return treffer ? treffer[1].toLowerCase().replace(/^(https:.*):443$/, '$1') : null;
+// "https://host:port" of a URL in lower case; null if it isn't an http(s) URL.
+function originOf(url) {
+  const match = /^(https?:\/\/[^/?#\s@]+)(?=[/?#]|$)/i.exec(url);
+  return match ? match[1].toLowerCase().replace(/^(https:.*):443$/, '$1') : null;
 }
 
-function istLokalerRechner(url) {
-  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(ursprung(url) || '');
+function isLocalhost(url) {
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(originOf(url) || '');
 }
 
-// Ergänzt https://, lässt den Rest (auch den End-Slash) unangetastet.
-function adressePruefen(eingabe) {
-  let url = String(eingabe || '').trim();
-  if (!url) throw new CalDavFehler('ADRESSE', 'Bitte die Server-Adresse eingeben.');
+// Adds https:// if missing and leaves everything else (including a trailing slash) alone.
+function checkAddress(input) {
+  let url = String(input || '').trim();
+  if (!url) throw new CalDavError('BAD_ADDRESS');
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url;
-  if (!ursprung(url)) throw new CalDavFehler('ADRESSE', 'Die Server-Adresse ist ungültig.');
-  // Unverschlüsselt ginge das Passwort offen durchs Netz. Ausnahme: Testserver auf dem Entwicklungsrechner.
-  if (!/^https:/i.test(url) && !istLokalerRechner(url)) {
-    throw new CalDavFehler('ADRESSE', 'Die Server-Adresse muss mit https:// beginnen.');
-  }
+  if (!originOf(url)) throw new CalDavError('BAD_ADDRESS');
+  // Plain HTTP would expose the password. Exception: a test server on the development machine.
+  if (!/^https:/i.test(url) && !isLocalhost(url)) throw new CalDavError('INSECURE_ADDRESS');
   return url;
 }
 
-// Löst einen href gegen die Adresse der Anfrage auf.
-function aufloesen(basis, href) {
+// Resolves an href against the URL of the request it came from.
+function resolve(base, href) {
   if (/^https?:\/\//i.test(href)) return href;
-  if (href.startsWith('//')) return basis.split(':')[0] + ':' + href;
-  if (href.startsWith('/')) return ursprung(basis) + href;
-  const ohneAnfrage = basis.split(/[?#]/)[0];
-  const ordner = ohneAnfrage.length > ursprung(basis).length
-    ? ohneAnfrage.slice(0, ohneAnfrage.lastIndexOf('/') + 1) : ohneAnfrage + '/';
-  return ordner + href;
+  if (href.startsWith('//')) return base.split(':')[0] + ':' + href;
+  if (href.startsWith('/')) return originOf(base) + href;
+  const withoutQuery = base.split(/[?#]/)[0];
+  const folder = withoutQuery.length > originOf(base).length
+    ? withoutQuery.slice(0, withoutQuery.lastIndexOf('/') + 1) : withoutQuery + '/';
+  return folder + href;
 }
 
-function pfadVon(url) {
+function pathOf(url) {
   const start = /^https?:\/\/[^/?#]+/i.exec(url);
   return (start ? url.slice(start[0].length) : url) || '/';
 }
 
-const PROPFIND_KONTO = '<?xml version="1.0" encoding="utf-8"?>' +
+const PROPFIND_ACCOUNT = '<?xml version="1.0" encoding="utf-8"?>' +
   '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop>' +
   '<d:current-user-principal/><c:calendar-home-set/></d:prop></d:propfind>';
 
-const PROPFIND_LISTEN = '<?xml version="1.0" encoding="utf-8"?>' +
+const PROPFIND_LISTS = '<?xml version="1.0" encoding="utf-8"?>' +
   '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop>' +
   '<d:resourcetype/><d:displayname/><c:supported-calendar-component-set/></d:prop></d:propfind>';
 
-const REPORT_AUFGABEN = '<?xml version="1.0" encoding="utf-8"?>' +
+const REPORT_TASKS = '<?xml version="1.0" encoding="utf-8"?>' +
   '<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">' +
   '<d:prop><d:getetag/><c:calendar-data/></d:prop>' +
   '<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VTODO"/></c:comp-filter></c:filter>' +
   '</c:calendar-query>';
 
-// Multistatus -> [{ href, prop }], nur Eigenschaften mit Status 2xx.
-function multistatus(text) {
-  let wurzel;
+// Multistatus -> [{ href, prop }], keeping only properties with a 2xx status.
+function parseMultistatus(text) {
+  let root;
   try {
-    wurzel = xml.finde(xml.lesen(text), 'multistatus');
+    root = xml.find(xml.parse(text), 'multistatus');
   } catch (e) {
-    wurzel = null;
+    root = null;
   }
-  if (!wurzel) throw new CalDavFehler('KEIN_CALDAV', 'Der Server antwortet nicht wie ein CalDAV-Server.');
-  return xml.kinder(wurzel, 'response').map((antwort) => {
-    const prop = { name: 'prop', attribute: {}, kinder: [], text: '' };
-    for (const propstat of xml.kinder(antwort, 'propstat')) {
-      const status = xml.finde(propstat, 'status');
+  if (!root) throw new CalDavError('NOT_CALDAV', 'no multistatus');
+  return xml.children(root, 'response').map((response) => {
+    const prop = { name: 'prop', attributes: {}, children: [], text: '' };
+    for (const propstat of xml.children(response, 'propstat')) {
+      const status = xml.find(propstat, 'status');
       if (status && !/\s2\d\d(\s|$)/.test(status.text)) continue;
-      const teil = xml.finde(propstat, 'prop');
-      if (teil) prop.kinder.push(...teil.kinder);
+      const part = xml.find(propstat, 'prop');
+      if (part) prop.children.push(...part.children);
     }
-    const href = xml.finde(antwort, 'href');
+    const href = xml.find(response, 'href');
     return { href: href ? href.text.trim() : '', prop };
-  }).filter((eintrag) => eintrag.href);
+  }).filter((entry) => entry.href);
 }
 
-function listenAus(antworten) {
-  const listen = [];
-  for (const { href, prop } of antworten) {
-    if (!xml.finde(prop, 'resourcetype', 'calendar')) continue;
-    const satz = xml.finde(prop, 'supported-calendar-component-set');
-    const komponenten = xml.kinder(satz, 'comp').map((k) => (k.attribute.name || '').toUpperCase());
-    const anzeige = xml.finde(prop, 'displayname');
-    const pfad = pfadVon(href);
-    let ersatz = pfad.replace(/\/+$/, '').split('/').pop();
-    try { ersatz = decodeURIComponent(ersatz); } catch (e) { /* roh anzeigen */ }
-    listen.push({ id: pfad, name: (anzeige && anzeige.text.trim()) || ersatz, komponenten });
+function listsFrom(entries) {
+  const lists = [];
+  for (const { href, prop } of entries) {
+    if (!xml.find(prop, 'resourcetype', 'calendar')) continue;
+    const set = xml.find(prop, 'supported-calendar-component-set');
+    const components = xml.children(set, 'comp').map((c) => (c.attributes.name || '').toUpperCase());
+    const displayName = xml.find(prop, 'displayname');
+    const path = pathOf(href);
+    let fallback = path.replace(/\/+$/, '').split('/').pop();
+    try { fallback = decodeURIComponent(fallback); } catch (e) { /* show it undecoded */ }
+    lists.push({ id: path, name: (displayName && displayName.text.trim()) || fallback, components });
   }
-  // Meldet der Server gar keine Komponenten, lieber alle Listen zeigen als keine.
-  const ohneAngabe = listen.every((l) => !l.komponenten.length);
-  return listen
-    .filter((l) => ohneAngabe || l.komponenten.includes('VTODO'))
+  // If the server reports no components at all, show every list rather than none.
+  const unreported = lists.every((list) => !list.components.length);
+  return lists
+    .filter((list) => unreported || list.components.includes('VTODO'))
     .map(({ id, name }) => ({ id, name }));
 }
 
 class CalDavClient {
-  // konto: { url, benutzer, passwort, home? }
-  constructor(konto, fetchFunktion) {
-    this.konto = konto;
-    this.fetch = fetchFunktion;
-    this.ursprung = ursprung(konto.url);
-    this.anmeldung = 'Basic ' + base64Utf8(konto.benutzer + ':' + konto.passwort);
+  // account: { url, user, password, home? }
+  constructor(account, fetchFunction) {
+    this.account = account;
+    this.fetch = fetchFunction;
+    this.origin = originOf(account.url);
+    this.authorization = 'Basic ' + base64Utf8(account.user + ':' + account.password);
   }
 
-  // Eine Anfrage, folgt Umleitungen nur auf demselben Server.
-  async anfrage(methode, url, { tiefe, body } = {}) {
-    for (let i = 0; i <= MAX_UMLEITUNGEN; i++) {
-      // Die Zugangsdaten gehen nur an den Server, den der Nutzer eingetragen hat.
-      if (ursprung(url) !== this.ursprung) {
-        throw new CalDavFehler('SERVER', 'Der Server verweist auf ' + ursprung(url) +
-          '. Bitte diese Adresse direkt eintragen.');
-      }
-      const headers = { Authorization: this.anmeldung };
-      if (tiefe !== undefined) headers.Depth = String(tiefe);
+  // One request, following redirects only within the same server.
+  async request(method, url, { depth, body } = {}) {
+    for (let i = 0; i <= MAX_REDIRECTS; i++) {
+      // Credentials only ever go to the server the user entered.
+      if (originOf(url) !== this.origin) throw new CalDavError('FOREIGN_REDIRECT', originOf(url) || '');
+      const headers = { Authorization: this.authorization };
+      if (depth !== undefined) headers.Depth = String(depth);
       if (body) headers['Content-Type'] = 'application/xml; charset=utf-8';
-      const antwort = await this.senden(url, { method: methode, headers, body, redirect: 'manual' });
-      if (antwort.status === 401) {
-        throw new CalDavFehler('ANMELDUNG', 'Anmeldung fehlgeschlagen: Benutzer oder Passwort ist falsch.');
-      }
-      const ziel = antwort.headers && antwort.headers.get('location');
-      if ([301, 302, 307, 308].includes(antwort.status) && ziel) {
-        url = aufloesen(url, ziel);
+      const response = await this.send(url, { method, headers, body, redirect: 'manual' });
+      if (response.status === 401) throw new CalDavError('AUTH', method + ': HTTP 401');
+      const target = response.headers && response.headers.get('location');
+      if ([301, 302, 307, 308].includes(response.status) && target) {
+        url = resolve(url, target);
         continue;
       }
-      return { status: antwort.status, text: await antwort.text(), url };
+      return { status: response.status, text: await response.text(), url };
     }
-    throw new CalDavFehler('SERVER', 'Der Server leitet zu oft um.');
+    throw new CalDavError('SERVER', 'too many redirects');
   }
 
-  async senden(url, optionen) {
-    let wecker;
-    const versuche = [Promise.resolve().then(() => this.fetch(url, optionen))];
+  async send(url, options) {
+    let timer;
+    const attempts = [Promise.resolve().then(() => this.fetch(url, options))];
     if (typeof setTimeout === 'function') {
-      versuche.push(new Promise((_, ablehnen) => {
-        wecker = setTimeout(() => ablehnen(new Error('Zeitüberschreitung')), ZEITLIMIT_MS);
+      attempts.push(new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS);
       }));
     }
     try {
-      return await Promise.race(versuche);
+      return await Promise.race(attempts);
     } catch (e) {
-      const detail = optionen.method + ': ' + (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : e);
-      if (e && e.name === 'NotAllowedError') {
-        throw new CalDavFehler('BERECHTIGUNG',
-          'Zugriff noch nicht erlaubt. Bitte in der Pebble-App bei TickDone das Internet erlauben.', detail);
-      }
-      throw new CalDavFehler('NICHT_ERREICHBAR', 'Server nicht erreichbar.', detail);
+      const detail = options.method + ': ' + (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : e);
+      throw new CalDavError(e && e.name === 'NotAllowedError' ? 'PERMISSION' : 'UNREACHABLE', detail);
     } finally {
-      if (wecker !== undefined) clearTimeout(wecker);
+      if (timer !== undefined) clearTimeout(timer);
     }
   }
 
-  async dav(methode, url, tiefe, body) {
-    const antwort = await this.anfrage(methode, url, { tiefe, body });
-    if (antwort.status !== 207) {
-      throw new CalDavFehler(antwort.status >= 500 ? 'SERVER' : 'KEIN_CALDAV',
-        'Der Server meldet HTTP ' + antwort.status + ' auf ' + methode + '.');
+  async dav(method, url, depth, body) {
+    const response = await this.request(method, url, { depth, body });
+    if (response.status !== 207) {
+      throw new CalDavError(response.status >= 500 ? 'SERVER' : 'NOT_CALDAV',
+        method + ': HTTP ' + response.status);
     }
-    return { eintraege: multistatus(antwort.text), url: antwort.url };
+    return { entries: parseMultistatus(response.text), url: response.url };
   }
 
-  // Kandidaten: eingegebene Adresse, .well-known/caldav, /caldav/, /radicale/.
-  kandidaten() {
-    const basis = this.konto.url.replace(/\/+$/, '');
-    return [this.konto.url, this.ursprung + '/.well-known/caldav', basis + '/caldav/', basis + '/radicale/']
-      .filter((url, i, alle) => alle.indexOf(url) === i);
+  // The address as entered, .well-known/caldav, /caldav/, /radicale/.
+  candidates() {
+    const base = this.account.url.replace(/\/+$/, '');
+    return [this.account.url, this.origin + '/.well-known/caldav', base + '/caldav/', base + '/radicale/']
+      .filter((url, i, all) => all.indexOf(url) === i);
   }
 
-  async homeVon(url) {
-    const konto = await this.dav('PROPFIND', url, 0, PROPFIND_KONTO);
-    const home = (antwort) => {
-      for (const { prop } of antwort.eintraege) {
-        const href = xml.finde(prop, 'calendar-home-set', 'href');
-        if (href && href.text.trim()) return aufloesen(antwort.url, href.text.trim());
+  async homeFrom(url) {
+    const answer = await this.dav('PROPFIND', url, 0, PROPFIND_ACCOUNT);
+    const homeIn = ({ entries, url: base }) => {
+      for (const { prop } of entries) {
+        const href = xml.find(prop, 'calendar-home-set', 'href');
+        if (href && href.text.trim()) return resolve(base, href.text.trim());
       }
       return null;
     };
-    const direkt = home(konto);
-    if (direkt) return direkt;
-    for (const { prop } of konto.eintraege) {
-      const principal = xml.finde(prop, 'current-user-principal', 'href');
-      if (principal && principal.text.trim()) {
-        const ziel = aufloesen(konto.url, principal.text.trim());
-        return home(await this.dav('PROPFIND', ziel, 0, PROPFIND_KONTO)) || ziel;
+    const direct = homeIn(answer);
+    if (direct) return direct;
+    for (const { prop } of answer.entries) {
+      const href = xml.find(prop, 'current-user-principal', 'href');
+      if (href && href.text.trim()) {
+        const principal = resolve(answer.url, href.text.trim());
+        return homeIn(await this.dav('PROPFIND', principal, 0, PROPFIND_ACCOUNT)) || principal;
       }
     }
-    throw new CalDavFehler('KEIN_CALDAV', 'Unter dieser Adresse wurde kein CalDAV-Konto gefunden.');
+    throw new CalDavError('NOT_CALDAV', 'no principal');
   }
 
-  async findeHome() {
-    let letzter;
-    for (const url of this.kandidaten()) {
+  async findHome() {
+    let first;
+    for (const url of this.candidates()) {
       try {
-        return await this.homeVon(url);
+        return await this.homeFrom(url);
       } catch (e) {
-        // Anmeldung falsch, keine Verbindung, keine Berechtigung: andere Pfade ändern daran nichts.
-        if (!(e instanceof CalDavFehler) || !['KEIN_CALDAV', 'SERVER'].includes(e.code)) throw e;
-        letzter = letzter || e;
+        // Wrong credentials, no connection, no permission: another path won't change that.
+        if (!(e instanceof CalDavError) || !['NOT_CALDAV', 'SERVER'].includes(e.code)) throw e;
+        first = first || e;
       }
     }
-    throw letzter;
+    throw first;
   }
 
-  // Liefert { home, listen }. Der gespeicherte Ort spart die Suche; stimmt er nicht mehr, wird neu gesucht.
-  async ladeListen() {
-    if (this.konto.home) {
+  // Returns { home, lists }. A stored home saves the discovery; if it no longer works, search again.
+  async loadLists() {
+    if (this.account.home) {
       try {
-        return { home: this.konto.home, listen: await this.listenUnter(this.konto.home) };
+        return { home: this.account.home, lists: await this.listsUnder(this.account.home) };
       } catch (e) {
-        if (!(e instanceof CalDavFehler) || e.code !== 'KEIN_CALDAV') throw e;
+        if (!(e instanceof CalDavError) || e.code !== 'NOT_CALDAV') throw e;
       }
     }
-    const home = await this.findeHome();
-    return { home, listen: await this.listenUnter(home) };
+    const home = await this.findHome();
+    return { home, lists: await this.listsUnder(home) };
   }
 
-  async listenUnter(home) {
-    return listenAus((await this.dav('PROPFIND', home, 1, PROPFIND_LISTEN)).eintraege);
+  async listsUnder(home) {
+    return listsFrom((await this.dav('PROPFIND', home, 1, PROPFIND_LISTS)).entries);
   }
 
-  // Alle Aufgaben einer Liste in einem REPORT: [{ href, etag, ical }].
-  async ladeRohAufgaben(listenId) {
-    const url = aufloesen(this.konto.url, listenId);
-    const { eintraege } = await this.dav('REPORT', url, 1, REPORT_AUFGABEN);
-    return eintraege.map(({ href, prop }) => {
-      const etag = xml.finde(prop, 'getetag');
-      const daten = xml.finde(prop, 'calendar-data');
-      return { href, etag: etag ? etag.text.trim() : null, ical: daten ? daten.text : '' };
-    }).filter((aufgabe) => aufgabe.ical);
+  // Every task of a list in one REPORT: [{ href, etag, ical }].
+  async loadRawTasks(listId) {
+    const { entries } = await this.dav('REPORT', resolve(this.account.url, listId), 1, REPORT_TASKS);
+    return entries.map(({ href, prop }) => {
+      const etag = xml.find(prop, 'getetag');
+      const data = xml.find(prop, 'calendar-data');
+      return { href, etag: etag ? etag.text.trim() : null, ical: data ? data.text : '' };
+    }).filter((task) => task.ical);
   }
 }
 
-module.exports = { CalDavClient, CalDavFehler, adressePruefen, aufloesen, ursprung };
+module.exports = { CalDavClient, CalDavError, checkAddress, resolve, originOf };

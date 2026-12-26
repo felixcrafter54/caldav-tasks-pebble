@@ -1,68 +1,68 @@
-// Kleiner XML-Leser für WebDAV-Antworten. Im Plugin gibt es keinen DOMParser.
-// Präfixe werden entfernt: <D:href> und <href> ergeben beide den Namen "href".
+// Small XML reader for WebDAV responses: plugins have no DOMParser.
+// Prefixes are dropped, so <D:href> and <href> are both named "href".
 
-const ENTITAETEN = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+const ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 
-function entschluesseln(text) {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (alles, name) => {
+function decode(text) {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (match, name) => {
     if (name[0] === '#') {
-      const zahl = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
-      return zahl <= 0x10ffff ? String.fromCodePoint(zahl) : alles;
+      const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : match;
     }
-    return ENTITAETEN[name] || alles;
+    return ENTITIES[name] || match;
   });
 }
 
-function attribute(text) {
-  const ergebnis = {};
-  const muster = /([^\s=/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-  let treffer;
-  while ((treffer = muster.exec(text))) {
-    const wert = treffer[2] === undefined ? treffer[3] : treffer[2];
-    ergebnis[treffer[1].replace(/^.*:/, '')] = entschluesseln(wert);
+function parseAttributes(text) {
+  const result = {};
+  const pattern = /([^\s=/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+  let match;
+  while ((match = pattern.exec(text))) {
+    const value = match[2] === undefined ? match[3] : match[2];
+    result[match[1].replace(/^.*:/, '')] = decode(value);
   }
-  return ergebnis;
+  return result;
 }
 
-// Liefert einen Wurzelknoten { name, attribute, kinder, text }. Wirft bei kaputtem XML.
-function lesen(quelle) {
-  const wurzel = { name: '', attribute: {}, kinder: [], text: '' };
-  const stapel = [wurzel];
-  const muster = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<![^>]*>|<(\/?)([^\s>/]+)((?:"[^"]*"|'[^']*'|[^>"'])*)>|([^<]+)/g;
-  let treffer;
-  while ((treffer = muster.exec(quelle))) {
-    const oben = stapel[stapel.length - 1];
-    if (treffer[1] !== undefined) {
-      oben.text += treffer[1];
-    } else if (treffer[5] !== undefined) {
-      oben.text += entschluesseln(treffer[5]);
-    } else if (treffer[3] !== undefined) {
-      const name = treffer[3].replace(/^.*:/, '');
-      if (treffer[2]) {
-        if (stapel.length < 2 || oben.name !== name) throw new Error('XML: unerwartetes </' + name + '>');
-        stapel.pop();
+// Returns a root node { name, attributes, children, text }. Throws on malformed XML.
+function parse(source) {
+  const root = { name: '', attributes: {}, children: [], text: '' };
+  const stack = [root];
+  const pattern = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<![^>]*>|<(\/?)([^\s>/]+)((?:"[^"]*"|'[^']*'|[^>"'])*)>|([^<]+)/g;
+  let match;
+  while ((match = pattern.exec(source))) {
+    const top = stack[stack.length - 1];
+    if (match[1] !== undefined) {
+      top.text += match[1];
+    } else if (match[5] !== undefined) {
+      top.text += decode(match[5]);
+    } else if (match[3] !== undefined) {
+      const name = match[3].replace(/^.*:/, '');
+      if (match[2]) {
+        if (stack.length < 2 || top.name !== name) throw new Error('XML: unexpected </' + name + '>');
+        stack.pop();
         continue;
       }
-      const knoten = { name, attribute: attribute(treffer[4]), kinder: [], text: '' };
-      oben.kinder.push(knoten);
-      if (!/\/\s*$/.test(treffer[4])) stapel.push(knoten);
+      const node = { name, attributes: parseAttributes(match[4]), children: [], text: '' };
+      top.children.push(node);
+      if (!/\/\s*$/.test(match[4])) stack.push(node);
     }
   }
-  if (stapel.length !== 1 || !wurzel.kinder.length) throw new Error('XML: unvollständig');
-  return wurzel;
+  if (stack.length !== 1 || !root.children.length) throw new Error('XML: incomplete');
+  return root;
 }
 
-function kinder(knoten, name) {
-  return knoten ? knoten.kinder.filter((k) => k.name === name) : [];
+function children(node, name) {
+  return node ? node.children.filter((child) => child.name === name) : [];
 }
 
-// Folgt einem Pfad aus Kindnamen, sonst null.
-function finde(knoten, ...pfad) {
-  for (const name of pfad) {
-    knoten = kinder(knoten, name)[0];
-    if (!knoten) return null;
+// Follows a path of child names; null if any is missing.
+function find(node, ...path) {
+  for (const name of path) {
+    node = children(node, name)[0];
+    if (!node) return null;
   }
-  return knoten;
+  return node;
 }
 
-module.exports = { lesen, kinder, finde };
+module.exports = { parse, children, find };

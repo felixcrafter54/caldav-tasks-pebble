@@ -1,41 +1,41 @@
-// Schickt Nachrichten einzeln an die Uhr und wartet jedes Mal auf die Bestätigung.
-var VERSUCHE = 3;
+// Sends messages to the watch one at a time, waiting for each to be acknowledged.
+var ATTEMPTS = 3;
 var PAUSE_MS = 300;
 
-// sendAppMessage: function (nachricht, erfolg, fehler)
+// sendAppMessage: function (message, onSuccess, onFailure)
 function Sender(sendAppMessage) {
   this.sendAppMessage = sendAppMessage;
-  this.warteschlange = [];
-  this.laeuft = false;
+  this.queue = [];
+  this.busy = false;
 }
 
-// Ersetzt alles, was noch nicht unterwegs ist: nur der neueste Stand zählt.
-Sender.prototype.senden = function (nachrichten) {
-  this.warteschlange = nachrichten.slice();
-  if (!this.laeuft) this._weiter(1);
+// Replaces everything not yet on its way: only the latest state matters.
+Sender.prototype.send = function (messages) {
+  this.queue = messages.slice();
+  if (!this.busy) this._next(1);
 };
 
-Sender.prototype._weiter = function (versuch) {
-  var selbst = this;
-  var schlange = this.warteschlange;
-  if (!schlange.length) {
-    this.laeuft = false;
+Sender.prototype._next = function (attempt) {
+  var self = this;
+  var queue = this.queue;
+  if (!queue.length) {
+    this.busy = false;
     return;
   }
-  this.laeuft = true;
-  this.sendAppMessage(schlange[0], function () {
-    // Wurde inzwischen ein neuer Stand eingereiht, beginnt der von vorn.
-    if (schlange === selbst.warteschlange) schlange.shift();
-    selbst._weiter(1);
+  this.busy = true;
+  this.sendAppMessage(queue[0], function () {
+    // If a newer state was queued meanwhile, that one starts from its beginning.
+    if (queue === self.queue) queue.shift();
+    self._next(1);
   }, function () {
-    if (schlange !== selbst.warteschlange) {
-      selbst._weiter(1);
-    } else if (versuch < VERSUCHE) {
-      setTimeout(function () { selbst._weiter(versuch + 1); }, PAUSE_MS * versuch);
+    if (queue !== self.queue) {
+      self._next(1);
+    } else if (attempt < ATTEMPTS) {
+      setTimeout(function () { self._next(attempt + 1); }, PAUSE_MS * attempt);
     } else {
-      console.log('Uhr bestätigt nicht, Übertragung abgebrochen');
-      selbst.warteschlange = [];
-      selbst.laeuft = false;
+      console.log('Watch does not acknowledge, giving up on this transfer');
+      self.queue = [];
+      self.busy = false;
     }
   });
 };

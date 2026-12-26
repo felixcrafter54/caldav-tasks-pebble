@@ -2,43 +2,43 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { kuerzen, bytes } = require('../src/pkjs/text');
+const { truncate, byteLength } = require('../src/pkjs/text');
 const Sender = require('../src/pkjs/sender');
 
-test('kürzt UTF-8-sicher', () => {
-  assert.strictEqual(kuerzen('Einkauf', 63), 'Einkauf');
+test('truncates without breaking UTF-8', () => {
+  assert.strictEqual(truncate('Shopping', 63), 'Shopping');
   for (const text of ['ä'.repeat(50), '🛒'.repeat(30), 'x'.repeat(100)]) {
-    const kurz = kuerzen(text, 63);
-    assert.ok(bytes(kurz) <= 63 && Buffer.byteLength(kurz) === bytes(kurz));
-    assert.ok(kurz.endsWith('…') && !kurz.includes('\ufffd'));
+    const short = truncate(text, 63);
+    assert.ok(byteLength(short) <= 63 && Buffer.byteLength(short) === byteLength(short));
+    assert.ok(short.endsWith('…') && !short.includes('\ufffd'));
   }
 });
 
-test('sendet erst nach Bestätigung weiter und wiederholt bei Fehlern', async () => {
-  const gesendet = [];
-  const sender = new Sender((n, ok, fehler) => {
-    gesendet.push(n);
-    setImmediate(gesendet.length === 2 ? fehler : ok);
+test('waits for each acknowledgement and retries on failure', async () => {
+  const sent = [];
+  const sender = new Sender((n, ok, fail) => {
+    sent.push(n);
+    setImmediate(sent.length === 2 ? fail : ok);
   });
-  sender.senden([1, 2, 3]);
-  assert.deepStrictEqual(gesendet, [1]);
+  sender.send([1, 2, 3]);
+  assert.deepStrictEqual(sent, [1]);
   await new Promise((r) => setTimeout(r, 500));
-  assert.deepStrictEqual(gesendet, [1, 2, 2, 3]);
+  assert.deepStrictEqual(sent, [1, 2, 2, 3]);
 });
 
-test('ein neuer Stand ersetzt den alten, ohne gleichzeitig zu senden', () => {
-  const gesendet = [];
+test('a newer state replaces the old one without overlapping', () => {
+  const sent = [];
   let ok;
-  const sender = new Sender((n, erfolg) => { gesendet.push(n); ok = erfolg; });
-  sender.senden(['a1', 'a2']);
-  sender.senden(['b1', 'b2']);
-  assert.deepStrictEqual(gesendet, ['a1']);
+  const sender = new Sender((n, onSuccess) => { sent.push(n); ok = onSuccess; });
+  sender.send(['a1', 'a2']);
+  sender.send(['b1', 'b2']);
+  assert.deepStrictEqual(sent, ['a1']);
   ok(); ok(); ok();
-  assert.deepStrictEqual(gesendet, ['a1', 'b1', 'b2']);
+  assert.deepStrictEqual(sent, ['a1', 'b1', 'b2']);
 });
 
-test('die UUID im Vermittler passt zur package.json', () => {
-  const wurzel = path.join(__dirname, '..');
-  const { uuid } = JSON.parse(fs.readFileSync(path.join(wurzel, 'package.json'))).pebble;
-  assert.ok(fs.readFileSync(path.join(wurzel, 'src/pkjs/index.js'), 'utf8').includes(uuid));
+test('the UUID in PebbleKit JS matches package.json', () => {
+  const root = path.join(__dirname, '..');
+  const { uuid } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).pebble;
+  assert.ok(fs.readFileSync(path.join(root, 'src/pkjs/index.js'), 'utf8').includes(uuid));
 });

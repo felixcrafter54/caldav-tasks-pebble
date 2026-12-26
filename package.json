@@ -19,12 +19,12 @@
       "watchface": false
     },
     "messageKeys": [
-      "ANZAHL",
+      "COUNT",
       "INDEX",
       "NAME",
-      "FERTIG",
-      "MELDUNG",
-      "NEU_LADEN"
+      "DONE",
+      "ERROR",
+      "RELOAD"
     ],
     "resources": {
       "media": []
@@ -33,23 +33,23 @@
     "usesPermissions": [
       {
         "name": "Internet",
-        "reason": "Um deine Aufgaben von deinem eigenen CalDAV-Server zu laden",
+        "reason": "To load your tasks from your own CalDAV server",
         "required": true
       },
       {
         "name": "ReadTasks",
         "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
-        "reason": "Um deine Aufgabenlisten auf der Uhr zu zeigen",
+        "reason": "To show your task lists on the watch",
         "required": true
       }
     ],
     "plugin": {
-      "description": "Aufgabenlisten vom eigenen CalDAV-Server (z. B. Radicale).",
+      "description": "Task lists from your own CalDAV server, such as Radicale.",
       "script": "plugin.js",
       "definesPermissions": [
         {
           "name": "ReadTasks",
-          "label": "Deine Aufgaben und Listen lesen",
+          "label": "Read your tasks and lists",
           "kind": "read"
         }
       ],
@@ -80,8 +80,8 @@
             "state": [
               "longText"
             ],
-            "message": [
-              "longText"
+            "time": [
+              "numericValue"
             ]
           },
           "callerPermissions": [

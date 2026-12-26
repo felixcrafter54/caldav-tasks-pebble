@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,99 +15,197 @@
     small { display: block; margin-top: 6px; opacity: .75; }
     button { min-height: 48px; margin-top: 22px; padding: 0 18px; border: 0; border-radius: 8px;
              font: inherit; font-weight: 600; background: #1f6f4a; color: #fff; }
-    button.zweit { background: rgba(128,128,128,.22); color: inherit; margin-left: 8px; }
+    button.secondary { background: rgba(128,128,128,.22); color: inherit; margin-left: 8px; }
     button:disabled { opacity: .5; }
-    #meldung { margin-top: 20px; }
-    #schritte { list-style: none; margin: 12px 0 0; padding: 0; }
-    #schritte li { padding: 10px 0; border-top: 1px solid rgba(128,128,128,.35); overflow-wrap: anywhere; }
-    #schritte strong { display: block; }
+    #message { margin-top: 20px; }
+    #steps { list-style: none; margin: 12px 0 0; padding: 0; }
+    #steps li { padding: 10px 0; border-top: 1px solid rgba(128,128,128,.35); overflow-wrap: anywhere; }
+    #steps strong { display: block; }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <h1>TickDone</h1>
-  <p>Verbinde die Uhr mit deinem CalDAV-Server.</p>
+  <p data-text="intro"></p>
 
-  <form id="formular">
-    <label for="url">Server-Adresse</label>
+  <form id="form">
+    <label for="url" data-text="address"></label>
     <input id="url" type="text" inputmode="url" autocapitalize="none" autocomplete="off"
            spellcheck="false" placeholder="https://cal.example.com">
 
-    <label for="benutzer">Benutzer</label>
-    <input id="benutzer" type="text" autocapitalize="none" autocomplete="off" spellcheck="false">
+    <label for="user" data-text="user"></label>
+    <input id="user" type="text" autocapitalize="none" autocomplete="off" spellcheck="false">
 
-    <label for="passwort">App-Passwort</label>
-    <input id="passwort" type="password" autocomplete="off">
-    <small id="hinweis" hidden>Ein Passwort ist gespeichert. Leer lassen, um es zu behalten.</small>
+    <label for="password" data-text="password"></label>
+    <input id="password" type="password" autocomplete="off">
+    <small id="hint" data-text="passwordStored" hidden></small>
 
-    <button id="speichern" type="submit" disabled>Speichern und testen</button>
-    <button id="loeschen" class="zweit" type="button" hidden>Abmelden</button>
+    <button id="save" type="submit" data-text="save" disabled></button>
+    <button id="signOut" class="secondary" type="button" data-text="signOut" hidden></button>
   </form>
 
-  <p id="meldung" role="status">Verbinde mit dem Plugin …</p>
-  <ul id="schritte"></ul>
+  <p id="message" role="status"></p>
+  <ul id="steps"></ul>
 
   <script>
+    // The plugin only sends codes; every text is here, in both languages.
+    var TEXTS = {
+      en: {
+        intro: 'Connect your watch to your CalDAV server.',
+        address: 'Server address',
+        user: 'User',
+        password: 'App password',
+        passwordStored: 'A password is stored. Leave empty to keep it.',
+        save: 'Save and test',
+        signOut: 'Sign out',
+        connecting: 'Connecting to the plugin…',
+        loading: 'Loading settings…',
+        testing: 'Testing the connection…',
+        signingOut: 'Deleting your credentials…',
+        signedOut: 'Credentials deleted.',
+        connected: 'Connected. Lists: ',
+        connectedNoLists: 'Connected, but no task lists were found.',
+        incomplete: 'Saved, but the test did not fully succeed.',
+        noAnswer: 'The plugin does not answer.',
+        GET: 'Reach the server (GET)',
+        PROPFIND: 'Find lists (PROPFIND)',
+        REPORT: 'Read tasks (REPORT)',
+        listsFound: 'Lists found: {count}',
+        tasksFound: 'Tasks in “{list}”: {count}',
+        noTasks: 'Allowed, but no tasks were found.',
+        NOT_CONFIGURED: 'TickDone is not set up yet.',
+        BAD_ADDRESS: 'Please enter a valid server address.',
+        INSECURE_ADDRESS: 'The server address must start with https://.',
+        MISSING_USER: 'Please enter the user.',
+        MISSING_PASSWORD: 'Please enter the app password.',
+        AUTH: 'Sign-in failed: wrong user or password.',
+        PERMISSION: 'Not allowed yet. Please allow internet access for TickDone in the Pebble app.',
+        UNREACHABLE: 'Server not reachable.',
+        NOT_CALDAV: 'No CalDAV server found at this address.',
+        SERVER: 'The server reports an error.',
+        FOREIGN_REDIRECT: 'The server redirects to another address. Please enter that one directly.',
+        UNKNOWN: 'Unexpected error.',
+      },
+      de: {
+        intro: 'Verbinde die Uhr mit deinem CalDAV-Server.',
+        address: 'Server-Adresse',
+        user: 'Benutzer',
+        password: 'App-Passwort',
+        passwordStored: 'Ein Passwort ist gespeichert. Leer lassen, um es zu behalten.',
+        save: 'Speichern und testen',
+        signOut: 'Abmelden',
+        connecting: 'Verbinde mit dem Plugin …',
+        loading: 'Einstellungen werden geladen …',
+        testing: 'Verbindung wird getestet …',
+        signingOut: 'Zugangsdaten werden gelöscht …',
+        signedOut: 'Zugangsdaten gelöscht.',
+        connected: 'Verbunden. Listen: ',
+        connectedNoLists: 'Verbunden, aber keine Aufgabenliste gefunden.',
+        incomplete: 'Gespeichert, aber der Test ist nicht vollständig gelungen.',
+        noAnswer: 'Das Plugin antwortet nicht.',
+        GET: 'Server erreichen (GET)',
+        PROPFIND: 'Listen suchen (PROPFIND)',
+        REPORT: 'Aufgaben lesen (REPORT)',
+        listsFound: 'Gefundene Listen: {count}',
+        tasksFound: 'Aufgaben in „{list}“: {count}',
+        noTasks: 'Erlaubt, aber keine Aufgaben gefunden.',
+        NOT_CONFIGURED: 'TickDone ist noch nicht eingerichtet.',
+        BAD_ADDRESS: 'Bitte eine gültige Server-Adresse eingeben.',
+        INSECURE_ADDRESS: 'Die Server-Adresse muss mit https:// beginnen.',
+        MISSING_USER: 'Bitte den Benutzer eingeben.',
+        MISSING_PASSWORD: 'Bitte das App-Passwort eingeben.',
+        AUTH: 'Anmeldung fehlgeschlagen: Benutzer oder Passwort ist falsch.',
+        PERMISSION: 'Noch nicht erlaubt. Bitte in der Pebble-App den Internetzugriff für TickDone erlauben.',
+        UNREACHABLE: 'Server nicht erreichbar.',
+        NOT_CALDAV: 'Unter dieser Adresse wurde kein CalDAV-Server gefunden.',
+        SERVER: 'Der Server meldet einen Fehler.',
+        FOREIGN_REDIRECT: 'Der Server leitet auf eine andere Adresse um. Bitte diese direkt eintragen.',
+        UNKNOWN: 'Unerwarteter Fehler.',
+      },
+    };
+    var language = /^de\b/i.test(navigator.language) ? 'de' : 'en';
+    var texts = TEXTS[language];
+
     var $ = function (id) { return document.getElementById(id); };
 
-    function melde(text) { $('meldung').textContent = text; }
+    function format(text, values) {
+      return text.replace(/\{(\w+)\}/g, function (_, key) { return values[key]; });
+    }
 
-    function zeigeSchritte(schritte) {
-      $('schritte').replaceChildren.apply($('schritte'), (schritte || []).map(function (s) {
-        var zeile = document.createElement('li');
-        var titel = document.createElement('strong');
-        titel.textContent = (s.ok ? '✓ ' : '✗ ') + s.name;
-        zeile.append(titel, s.text);
-        return zeile;
+    function errorText(error) {
+      return (texts[error.code] || texts.UNKNOWN) + (error.detail ? ' (' + error.detail + ')' : '');
+    }
+
+    function show(text) { $('message').textContent = text; }
+
+    function stepText(step) {
+      if (!step.ok) return errorText(step);
+      if (step.id === 'GET') return step.detail;
+      if (step.id === 'PROPFIND') return format(texts.listsFound, step);
+      return step.count ? format(texts.tasksFound, step) : texts.noTasks;
+    }
+
+    function showSteps(steps) {
+      $('steps').replaceChildren.apply($('steps'), steps.map(function (step) {
+        var row = document.createElement('li');
+        var title = document.createElement('strong');
+        title.textContent = (step.ok ? '✓ ' : '✗ ') + texts[step.id];
+        row.append(title, stepText(step));
+        return row;
       }));
     }
 
-    function zeigeKonto(konto) {
-      $('url').value = konto.url;
-      $('benutzer').value = konto.benutzer;
-      $('passwort').value = '';
-      $('hinweis').hidden = $('loeschen').hidden = !konto.eingerichtet;
+    function showAccount(account) {
+      $('url').value = account.url;
+      $('user').value = account.user;
+      $('password').value = '';
+      $('hint').hidden = $('signOut').hidden = !account.configured;
     }
 
-    async function frage(nachricht, warten) {
-      $('speichern').disabled = $('loeschen').disabled = true;
-      zeigeSchritte([]);
-      melde(warten);
+    async function ask(message, waiting) {
+      $('save').disabled = $('signOut').disabled = true;
+      showSteps([]);
+      show(waiting);
       try {
-        var antwort = await Pebble.sendMessage('plugin', nachricht);
-        var fehler = !antwort ? 'Das Plugin antwortet nicht.' : antwort.fehler || antwort.error;
-        if (fehler) { melde(fehler); return null; }
-        return antwort;
+        var reply = await Pebble.sendMessage('plugin', message);
+        if (!reply || reply.error) { show(texts.noAnswer); return null; }
+        if (reply.code) { show(errorText(reply)); return null; }
+        return reply;
       } catch (e) {
-        melde('Das Plugin antwortet nicht: ' + (e && e.message ? e.message : e));
+        show(texts.noAnswer + ' (' + (e && e.message ? e.message : e) + ')');
         return null;
       } finally {
-        $('speichern').disabled = $('loeschen').disabled = false;
+        $('save').disabled = $('signOut').disabled = false;
       }
     }
 
-    $('formular').addEventListener('submit', async function (ereignis) {
-      ereignis.preventDefault();
-      var antwort = await frage({
-        type: 'speichern', url: $('url').value, benutzer: $('benutzer').value, passwort: $('passwort').value,
-      }, 'Verbindung wird getestet …');
-      if (!antwort) return;
-      zeigeKonto(antwort);
-      zeigeSchritte(antwort.schritte);
-      melde(antwort.schritte.every(function (s) { return s.ok; })
-        ? (antwort.listen.length ? 'Verbunden. Listen: ' + antwort.listen.join(', ') : 'Verbunden, aber keine Aufgabenliste gefunden.')
-        : 'Gespeichert, aber der Test ist nicht vollständig gelungen.');
+    document.documentElement.lang = language;
+    document.querySelectorAll('[data-text]').forEach(function (element) {
+      element.textContent = texts[element.dataset.text];
+    });
+    show(texts.connecting);
+
+    $('form').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var reply = await ask({
+        type: 'save', url: $('url').value, user: $('user').value, password: $('password').value,
+      }, texts.testing);
+      if (!reply) return;
+      showAccount(reply);
+      showSteps(reply.steps);
+      if (!reply.steps.every(function (step) { return step.ok; })) show(texts.incomplete);
+      else show(reply.lists.length ? texts.connected + reply.lists.join(', ') : texts.connectedNoLists);
     });
 
-    $('loeschen').addEventListener('click', async function () {
-      var antwort = await frage({ type: 'loeschen' }, 'Zugangsdaten werden gelöscht …');
-      if (antwort) { zeigeKonto(antwort); melde('Zugangsdaten gelöscht.'); }
+    $('signOut').addEventListener('click', async function () {
+      var reply = await ask({ type: 'signOut' }, texts.signingOut);
+      if (reply) { showAccount(reply); show(texts.signedOut); }
     });
 
-    Pebble.addEventListener('ready', async function (ereignis) {
-      if (ereignis.target !== 'plugin') return;
-      var konto = await frage({ type: 'laden' }, 'Einstellungen werden geladen …');
-      if (konto) { zeigeKonto(konto); melde(''); }
+    Pebble.addEventListener('ready', async function (event) {
+      if (event.target !== 'plugin') return;
+      var account = await ask({ type: 'load' }, texts.loading);
+      if (account) { showAccount(account); show(''); }
     });
   </script>
 </body>
