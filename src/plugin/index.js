@@ -1,7 +1,7 @@
 // Plugin entry point: connects the Pebble plugin API to the CalDAV code.
 // It is started fresh for every request, so all state lives in the phone's storage.
 const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
-const { parseTask, openTasks } = require('./vtodo');
+const { parseTask, openTasks, setDone } = require('./vtodo');
 
 const ACCOUNT = 'account'; // secureStorage: { url, user, password, home }
 const STATUS = 'status'; // localStorage: { code, time }, the last error code or OK, no credentials
@@ -131,12 +131,35 @@ Pebble.registerSourceHandler((request, respond) => {
   return respond.error('PLUGIN_UNAVAILABLE');
 });
 
-Pebble.registerActionHandler((request, respond) => {
-  if (request.action !== 'select_list') return respond.error('INVALID_REQUEST');
-  const listId = request.args && request.args.listId;
-  if (typeof listId !== 'string' || !listId.startsWith('/')) return respond.error('INVALID_ARGS', 'listId');
+const isListId = (id) => typeof id === 'string' && id.startsWith('/');
+
+function selectList({ listId }, respond) {
+  if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
   localStorage.setItem(SELECTED, listId);
   return respond.ok({ refreshed: ['tasks/task'] });
+}
+
+async function setTaskDone({ uid, done, listId = localStorage.getItem(SELECTED) }, respond) {
+  if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
+  if (typeof uid !== 'string' || !uid) return respond.error('INVALID_ARGS', 'uid');
+  if (typeof done !== 'boolean') return respond.error('INVALID_ARGS', 'done');
+  try {
+    const account = await loadAccount();
+    if (!account) throw new CalDavError('NOT_CONFIGURED');
+    await clientFor(account).changeTask(listId, uid, (ical) => setDone(ical, done, new Date()));
+    return respond.ok({ refreshed: ['tasks/task'] });
+  } catch (e) {
+    // The message is the code alone, for the caller to act on
+    const { code } = asError(e);
+    return respond.error(code === 'AUTH' ? 'AUTH_REQUIRED' : 'UNKNOWN', code);
+  }
+}
+
+Pebble.registerActionHandler((request, respond) => {
+  const args = request.args || {};
+  if (request.action === 'select_list') return selectList(args, respond);
+  if (request.action === 'set_done') return setTaskDone(args, respond);
+  return respond.error('INVALID_REQUEST');
 });
 
 // Checks step by step what the phone allows. Only reads, changes nothing on the server.

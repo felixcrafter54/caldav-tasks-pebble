@@ -1,4 +1,4 @@
-// Reads VTODOs from iCalendar text. Uses no Pebble APIs, so it can be tested with Node.
+// Reads and changes VTODOs in iCalendar text. Uses no Pebble APIs, so it can be tested with Node.
 
 // Joins folded lines (RFC 5545, 3.1).
 function unfold(ical) {
@@ -98,4 +98,62 @@ function openTasks(tasks) {
   return result;
 }
 
-module.exports = { parseTask, openTasks };
+// 20260705T143000Z
+function utcStamp(date) {
+  return date.toISOString().replace(/[-:]|\.\d+/g, '');
+}
+
+// Returns the text with the first VTODO's own properties changed: changes maps a name to its new
+// value, or to null to remove it. Every other line stays exactly as it is, folding included.
+function patchTask(ical, changes) {
+  const result = [];
+  const missing = Object.keys(changes).filter((name) => changes[name] !== null);
+  let depth = -1; // -1 before the VTODO, 0 in it, more in components inside it, null after it
+  let written = false;
+  for (const raw of ical.split(/\r?\n(?![ \t])/)) {
+    const line = raw.replace(/\r?\n/g, '\r\n');
+    const property = parseLine(unfold(raw)[0]);
+    const component = property ? property.value.trim().toUpperCase() : '';
+    if (property && depth === -1) {
+      if (property.name === 'BEGIN' && component === 'VTODO') depth = 0;
+    } else if (property && depth !== null) {
+      const boundary = property.name === 'BEGIN' || property.name === 'END';
+      if (boundary && depth === 0 && !written) {
+        // New properties go before the components inside the VTODO
+        written = true;
+        for (const name of missing) result.push(name + ':' + changes[name]);
+      }
+      if (property.name === 'BEGIN') depth++;
+      else if (property.name === 'END') depth = depth === 0 ? null : depth - 1;
+      else if (depth === 0 && property.name in changes) {
+        const at = missing.indexOf(property.name);
+        if (at < 0) continue; // to be removed, or there twice
+        missing.splice(at, 1);
+        result.push(property.name + ':' + changes[property.name]);
+        continue;
+      }
+    }
+    result.push(line);
+  }
+  return result.join('\r\n');
+}
+
+// Completes or reopens a task. Returns the text itself if there is nothing to change, null if there
+// is no task in it.
+function setDone(ical, done, now) {
+  const properties = propertiesOf(ical);
+  if (!properties) return null;
+  if (parseTask(ical) && parseTask(ical).done === done) return ical;
+  const sequence = properties.find((p) => p.name === 'SEQUENCE');
+  const stamp = utcStamp(now);
+  return patchTask(ical, {
+    STATUS: done ? 'COMPLETED' : 'NEEDS-ACTION',
+    'PERCENT-COMPLETE': done ? '100' : null,
+    COMPLETED: done ? stamp : null,
+    SEQUENCE: String(((sequence && parseInt(sequence.value, 10)) || 0) + 1),
+    'LAST-MODIFIED': stamp,
+    DTSTAMP: stamp,
+  });
+}
+
+module.exports = { parseTask, openTasks, setDone };

@@ -130,3 +130,54 @@ test('resolves relative addresses', () => {
   assert.strictEqual(resolve('https://a.de', '/z/'), 'https://a.de/z/');
   assert.strictEqual(resolve('https://a.de', 'z'), 'https://a.de/z');
 });
+
+const TASK = 'BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:a&amp;b\r\nSUMMARY:x\r\nEND:VTODO\r\nEND:VCALENDAR\r\n';
+const task = (etag, uid = 'a&amp;b') => ms(entry(`/l/${etag}.ics`,
+  `<getetag>"${etag}"</getetag><C:calendar-data>${TASK.replace('a&amp;b', uid)}</C:calendar-data>`));
+// Answers the requests in this order: [method, status, text]
+function sequence(...answers) {
+  const calls = [];
+  const client = new CalDavClient(ACCOUNT, async (url, options) => {
+    const [method, status, text = ''] = answers[calls.length];
+    calls.push({ url, ...options });
+    assert.strictEqual(options.method, method);
+    return { status, headers: { get: () => null }, text: async () => text };
+  });
+  return { calls, client };
+}
+const change = (ical) => ical.replace('SUMMARY:x', 'SUMMARY:y');
+
+test('saves a change with If-Match', async () => {
+  const s = sequence(['REPORT', 207, task('1')], ['PUT', 204]);
+  await s.client.changeTask('/l/', 'a&b', change);
+  assert.ok(s.calls[0].body.includes('>a&amp;b</c:text-match>'));
+  const put = s.calls[1];
+  assert.strictEqual(put.url, 'https://cal.example.com/l/1.ics');
+  assert.strictEqual(put.headers['If-Match'], '"1"');
+  assert.match(put.headers['Content-Type'], /^text\/calendar/);
+  assert.ok(put.body.includes('UID:a&b') && put.body.includes('SUMMARY:y'));
+});
+
+test('on a conflict applies the change to the new state, once', async () => {
+  const s = sequence(['REPORT', 207, task('1')], ['PUT', 412], ['REPORT', 207, task('2')], ['PUT', 201]);
+  await s.client.changeTask('/l/', 'a&b', change);
+  assert.strictEqual(s.calls[3].headers['If-Match'], '"2"');
+  const again = sequence(['REPORT', 207, task('1')], ['PUT', 412], ['REPORT', 207, task('2')], ['PUT', 412]);
+  await assert.rejects(again.client.changeTask('/l/', 'a&b', change), code('CONFLICT'));
+});
+
+test('saves nothing if there is nothing to change, or no ETag', async () => {
+  await sequence(['REPORT', 207, task('1')]).client.changeTask('/l/', 'a&b', (ical) => ical);
+  const s = sequence(['REPORT', 207, task('1').replace(/<getetag>.*<\/getetag>/, '')]);
+  await assert.rejects(s.client.changeTask('/l/', 'a&b', change), code('SERVER'));
+});
+
+test('only changes the task with exactly this UID', async () => {
+  const s = sequence(['REPORT', 207, task('1', 'xa&amp;b')], ['REPORT', 207, task('1', 'xa&amp;b')]);
+  await assert.rejects(s.client.changeTask('/l/', 'a&b', change), code('GONE'));
+});
+
+test('reports a list that is read-only', async () => {
+  const s = sequence(['REPORT', 207, task('1')], ['PUT', 403]);
+  await assert.rejects(s.client.changeTask('/l/', 'a&b', change), code('FORBIDDEN'));
+});

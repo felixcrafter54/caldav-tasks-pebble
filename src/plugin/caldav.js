@@ -1,11 +1,13 @@
 // CalDAV access over fetch. Uses no Pebble APIs, so it can be tested with Node.
 const xml = require('./xml');
+const { parseTask } = require('./vtodo');
 
 const MAX_REDIRECTS = 3;
 
 // Carries a code, never a text for the user: the watch and the settings page translate it.
 // Codes: NOT_CONFIGURED, BAD_ADDRESS, INSECURE_ADDRESS, AUTH, PERMISSION, UNREACHABLE, NOT_CALDAV,
 // SERVER, FOREIGN_REDIRECT, MISSING_USER, MISSING_PASSWORD, UNKNOWN
+// and when saving: GONE (no such task), FORBIDDEN, CONFLICT (changed elsewhere, twice in a row)
 class CalDavError extends Error {
   constructor(code, detail) {
     super(code + (detail ? ': ' + detail : ''));
@@ -66,11 +68,17 @@ const PROPFIND_LISTS = '<?xml version="1.0" encoding="utf-8"?>' +
   '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop>' +
   '<d:resourcetype/><d:displayname/><c:supported-calendar-component-set/></d:prop></d:propfind>';
 
-const REPORT_TASKS = '<?xml version="1.0" encoding="utf-8"?>' +
+const reportTasks = (filter) => '<?xml version="1.0" encoding="utf-8"?>' +
   '<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">' +
   '<d:prop><d:getetag/><c:calendar-data/></d:prop>' +
-  '<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VTODO"/></c:comp-filter></c:filter>' +
+  '<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VTODO">' + filter + '</c:comp-filter></c:comp-filter></c:filter>' +
   '</c:calendar-query>';
+
+const REPORT_TASKS = reportTasks('');
+
+function escapeXml(text) {
+  return text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
 
 // Multistatus -> [{ href, prop }], keeping only properties with a 2xx status.
 function parseMultistatus(text) {
@@ -123,13 +131,14 @@ class CalDavClient {
   }
 
   // One request, following redirects only within the same server.
-  async request(method, url, { depth, body } = {}) {
+  async request(method, url, { depth, body, headers: extra } = {}) {
     for (let i = 0; i <= MAX_REDIRECTS; i++) {
       // Credentials only ever go to the server the user entered.
       if (originOf(url) !== this.origin) throw new CalDavError('FOREIGN_REDIRECT', originOf(url) || '');
       const headers = { Authorization: this.authorization };
       if (depth !== undefined) headers.Depth = String(depth);
       if (body) headers['Content-Type'] = 'application/xml; charset=utf-8';
+      Object.assign(headers, extra);
       const response = await this.send(url, { method, headers, body, redirect: 'manual' });
       if (response.status === 401) throw new CalDavError('AUTH', method + ': HTTP 401');
       const target = response.headers && response.headers.get('location');
@@ -221,13 +230,44 @@ class CalDavClient {
   }
 
   // Every task of a list in one REPORT: [{ href, etag, ical }].
-  async loadRawTasks(listId) {
-    const { entries } = await this.dav('REPORT', resolve(this.account.url, listId), 1, REPORT_TASKS);
+  async loadRawTasks(listId, body = REPORT_TASKS) {
+    const { entries } = await this.dav('REPORT', resolve(this.account.url, listId), 1, body);
     return entries.map(({ href, prop }) => {
       const etag = xml.find(prop, 'getetag');
       const data = xml.find(prop, 'calendar-data');
       return { href, etag: etag ? etag.text.trim() : null, ical: data ? data.text : '' };
     }).filter((task) => task.ical);
+  }
+
+  // The current state of one task. The server's filter also finds UIDs that only contain this one.
+  async loadRawTask(listId, uid) {
+    const isIt = (task) => (parseTask(task.ical) || {}).uid === uid;
+    const filter = '<c:prop-filter name="UID"><c:text-match collation="i;octet">' + escapeXml(uid) +
+      '</c:text-match></c:prop-filter>';
+    const found = (await this.loadRawTasks(listId, reportTasks(filter))).find(isIt) ||
+      (await this.loadRawTasks(listId)).find(isIt); // for servers that can't filter by UID
+    if (!found) throw new CalDavError('GONE');
+    return found;
+  }
+
+  // Applies change(ical) to a task and saves it, unless someone else changed the task in between:
+  // then the change is applied once more, to the new state. change returns the same text if there
+  // is nothing to do.
+  async changeTask(listId, uid, change) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const { href, etag, ical } = await this.loadRawTask(listId, uid);
+      const body = change(ical);
+      if (body === ical) return;
+      // Without an ETag a change made elsewhere could be overwritten unnoticed
+      if (!etag) throw new CalDavError('SERVER', 'no ETag');
+      const { status } = await this.request('PUT', resolve(this.account.url, href), {
+        body, headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'If-Match': etag },
+      });
+      if (status >= 200 && status < 300) return;
+      if (status === 403) throw new CalDavError('FORBIDDEN', 'PUT: HTTP 403');
+      if (status !== 412) throw new CalDavError('SERVER', 'PUT: HTTP ' + status);
+    }
+    throw new CalDavError('CONFLICT', 'PUT: HTTP 412');
   }
 }
 

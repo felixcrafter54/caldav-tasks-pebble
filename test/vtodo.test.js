@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseTask, openTasks } = require('../src/plugin/vtodo');
+const { parseTask, openTasks, setDone } = require('../src/plugin/vtodo');
 
 const ical = (...lines) => ['BEGIN:VCALENDAR', 'BEGIN:VTODO', ...lines, 'END:VTODO', 'END:VCALENDAR', ''].join('\r\n');
 
@@ -52,4 +52,43 @@ test('sorts tasks, puts subtasks after their parent and drops completed root tas
   ]);
   assert.deepStrictEqual(result.map((x) => x.uid), ['a', 'b', 'b1', 'b11', 'b2', 'orphan', 'unsorted']);
   assert.strictEqual(result[5].parentUid, null);
+});
+
+const NOW = new Date('2026-07-05T14:30:09.500Z');
+// As from a server, with everything that must survive a change
+const ORIGINAL = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTIMEZONE', 'TZID:Europe/Berlin', 'LAST-MODIFIED:20200101T000000Z',
+  'END:VTIMEZONE', 'BEGIN:VTODO', 'UID:a', 'DTSTAMP:20260101T000000Z', 'SUMMARY:Folded ti', ' tle\\, with ä', 'STATUS:NEEDS-ACTION',
+  'SEQUENCE:4', 'X-APPLE-SORT-ORDER:3072.0', 'CATEGORIES:FAVORITE,MYDAY-2026-07-05', 'RELATED-TO;RELTYPE=PARENT:p',
+  'X-UNKNOWN;P="a:b":kept', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'STATUS:NEEDS-ACTION', 'END:VALARM', 'END:VTODO', 'END:VCALENDAR', ''];
+
+test('completing changes only the lines it has to', () => {
+  const lines = setDone(ORIGINAL.join('\r\n'), true, NOW).split('\r\n');
+  const expected = ORIGINAL.slice();
+  expected[8] = 'DTSTAMP:20260705T143009Z';
+  expected[11] = 'STATUS:COMPLETED';
+  expected[12] = 'SEQUENCE:5';
+  expected.splice(17, 0, 'PERCENT-COMPLETE:100', 'COMPLETED:20260705T143009Z', 'LAST-MODIFIED:20260705T143009Z');
+  assert.deepStrictEqual(lines, expected);
+});
+
+test('reopening removes what completing added', () => {
+  const done = setDone(ORIGINAL.join('\r\n'), true, NOW);
+  const open = setDone(done, false, NOW);
+  assert.ok(open.includes('STATUS:NEEDS-ACTION\r\nSEQUENCE:6'));
+  assert.doesNotMatch(open, /PERCENT-COMPLETE|COMPLETED/);
+  assert.strictEqual(parseTask(open).done, false);
+});
+
+test('a task that is already in the wanted state stays as it is', () => {
+  const text = ORIGINAL.join('\r\n');
+  assert.strictEqual(setDone(text, false, NOW), text);
+  const done = setDone(text, true, NOW);
+  assert.strictEqual(setDone(done, true, new Date()), done);
+});
+
+test('copes with missing properties and bare line feeds', () => {
+  const text = setDone('BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:a\nSUMMARY:x\n y\nEND:VTODO\nEND:VCALENDAR\n', true, NOW);
+  assert.ok(text.includes('SUMMARY:x\r\n y\r\nSTATUS:COMPLETED\r\n') && text.includes('\r\nSEQUENCE:1\r\n'));
+  assert.doesNotMatch(text, /[^\r]\n/);
+  assert.strictEqual(setDone('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n', true, NOW), null);
 });
