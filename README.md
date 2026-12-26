@@ -1,15 +1,15 @@
-<img src="store/icon_large_144.png" alt="" width="72" align="right">
+<img src="store/banner_gabbro.png" alt="CalDAV Tasks: your task lists on your wrist" width="720">
 
 # CalDAV Tasks for Pebble
 
-Your CalDAV task lists on your wrist, straight from your own server. A watchapp for the
-Pebble Round 2, Pebble Time 2 and Pebble 2 Duo, in English and German.
+Check off your tasks right from your wrist: CalDAV Tasks shows the task lists from your own server. A
+watchapp for the Pebble Round 2, Pebble Time 2 and Pebble 2 Duo, in English and German.
 
 <p>
-  <img src="store/screenshots/gabbro_1_tasks.png" alt="A list with open tasks" width="180">
-  <img src="store/screenshots/gabbro_2_details.png" alt="A task with its subtasks" width="180">
-  <img src="store/screenshots/emery_5_dark.png" alt="The same list in dark mode on the Pebble Time 2" height="180">
-  <img src="store/screenshots/flint_1_tasks.png" alt="The same list on the Pebble 2 Duo" height="180">
+  <img src="store/screenshots/gabbro_1_complete.gif" alt="Checking off two tasks on the Pebble Round 2" height="200">
+  <img src="store/screenshots/emery_2_subtasks.gif" alt="Checking off subtasks on the Pebble Time 2" height="200">
+  <img src="store/screenshots/emery_5_dark.png" alt="A list in dark mode" height="200">
+  <img src="store/screenshots/flint_1_complete.gif" alt="Checking off two tasks on the Pebble 2 Duo" height="200">
 </p>
 
 - See your lists, open tasks and subtasks
