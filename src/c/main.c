@@ -1,6 +1,7 @@
 #include <pebble.h>
 #include "cache.h"
 #include "lists_window.h"
+#include "new_task.h"
 #include "page.h"
 #include "phone.h"
 #include "strings.h"
@@ -47,6 +48,8 @@ int main(void) {
     .error = prv_error,
     .timed_out = prv_timed_out,
     .text = text_window_set_text,
+    .added = new_task_added,
+    .add_failed = new_task_failed,
     .theme_changed = prv_theme_changed,
     .change_failed = tasks_window_change_failed,
   });

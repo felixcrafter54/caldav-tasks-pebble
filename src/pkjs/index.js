@@ -155,9 +155,7 @@ function openList(key, target) {
   closeList();
   tasks[target].open();
   currentSince = Date.now();
-  var listId = JSON.parse(localStorage.getItem(LIST_IDS) || '[]').filter(function (id) {
-    return items.keyOf(id) === key;
-  })[0];
+  var listId = findList(key);
   if (!listId) {
     sender.send('items' + target, [{ ERROR: ERRORS.UNKNOWN, VIEW: target, LIST: key }]);
     return;
@@ -184,6 +182,61 @@ function errorOf(result) {
 
 // Saves a change from the watch and answers whether it worked.
 function setDone(listKey, taskKey, done) {
+  var known = findTask(listKey, taskKey);
+
+  function answer(error) {
+    var message = { TASK: taskKey, LIST: listKey, SET_DONE: done ? 1 : 0 };
+    if (error) message.ERROR = ERRORS[error];
+    sender.send('change' + taskKey, [message]);
+  }
+  if (!known) {
+    answer('GONE');
+    return;
+  }
+
+  var uid = known.uid;
+  tasks[TASKS].change(uid, done);
+  tasks[COMPLETED].change(uid, done);
+  save('set_done', { uid: uid, done: done, listId: known.listId }).then(function (result) {
+    tasks[TASKS].settle(uid, done, result.ok, Date.now());
+    tasks[COMPLETED].settle(uid, done, result.ok, Date.now());
+    answer(result.ok ? null : errorOf(result));
+    // Whatever went wrong, show what is really on the server
+    if (!result.ok && openListId === known.listId && taskSubscription) subscribeToTasks(known.listId);
+  });
+}
+
+// Adds a task the user dictated and answers whether it worked. The watch may send it again if an
+// answer got lost, so its UID follows from what the watch sends.
+function addTask(payload) {
+  var listKey = payload.LIST | 0;
+  var listId = findList(listKey);
+  var parent = payload.PARENT === undefined ? null : findTask(listKey, payload.PARENT | 0);
+  var uid = payload.TIME + '-' + (payload.REQUEST >>> 0).toString(16) + '@caldav-tasks';
+
+  function answer(error) {
+    var message = { REQUEST: payload.REQUEST, TASK: items.keyOf(uid) };
+    if (error) message.ERROR = ERRORS[error];
+    sender.send('added', [message]);
+  }
+  if (!listId || (payload.PARENT !== undefined && !parent)) {
+    answer('GONE');
+    return;
+  }
+  // The watch cuts off long texts, possibly in the middle of a character
+  var args = { title: payload.ADD_TASK.replace(/\ufffd+$/, ''), uid: uid, listId: listId };
+  if (parent) args.parentUid = parent.uid;
+  save('add_task', args).then(function (result) { answer(result.ok ? null : errorOf(result)); });
+}
+
+function findList(key) {
+  return JSON.parse(localStorage.getItem(LIST_IDS) || '[]').filter(function (id) {
+    return items.keyOf(id) === key;
+  })[0];
+}
+
+// A task the watch has, by its key: { listId, uid }, null if there is none.
+function findTask(listKey, taskKey) {
   var listId;
   var uid;
   [TASKS, COMPLETED].forEach(function (target) {
@@ -193,29 +246,17 @@ function setDone(listKey, taskKey, done) {
     uid = uid || known.ids.filter(function (id) { return items.keyOf(id) === taskKey; })[0];
   });
 
-  function answer(error) {
-    var message = { TASK: taskKey, LIST: listKey, SET_DONE: done ? 1 : 0 };
-    if (error) message.ERROR = ERRORS[error];
-    sender.send('change' + taskKey, [message]);
-  }
-  if (!uid) {
-    answer('GONE');
-    return;
-  }
+  return uid ? { listId: listId, uid: uid } : null;
+}
 
-  tasks[TASKS].change(uid, done);
-  tasks[COMPLETED].change(uid, done);
+// Invokes an action of the plugin after all earlier ones. Always resolves, to { ok, code, message }.
+function save(action, args) {
   saving = saving.then(function () {
-    return Pebble.invokeAction({ plugin: PLUGIN, action: 'set_done', args: { uid: uid, done: done, listId: listId } });
+    return Pebble.invokeAction({ plugin: PLUGIN, action: action, args: args });
   }).catch(function () {
     return { ok: false, code: 'UNKNOWN' };
-  }).then(function (result) {
-    tasks[TASKS].settle(uid, done, result.ok, Date.now());
-    tasks[COMPLETED].settle(uid, done, result.ok, Date.now());
-    answer(result.ok ? null : errorOf(result));
-    // Whatever went wrong, show what is really on the server
-    if (!result.ok && openListId === listId && taskSubscription) subscribeToTasks(listId);
   });
+  return saving;
 }
 
 function followTheme() {
@@ -239,7 +280,8 @@ Pebble.addEventListener('appmessage', function (event) {
   if (payload.GET_TEXT !== undefined) {
     wantedText = { listKey: payload.LIST | 0, taskKey: payload.GET_TEXT | 0 };
     sendWantedText();
-  } else if (payload.TASK !== undefined) setDone(payload.LIST | 0, payload.TASK | 0, !!payload.SET_DONE);
+  } else if (payload.ADD_TASK !== undefined) addTask(payload);
+  else if (payload.TASK !== undefined) setDone(payload.LIST | 0, payload.TASK | 0, !!payload.SET_DONE);
   else if (payload.OPEN_LIST !== undefined) openList(payload.OPEN_LIST | 0, payload.VIEW === COMPLETED ? COMPLETED : TASKS);
   else if (payload.RELOAD) loadLists();
 });

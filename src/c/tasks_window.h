@@ -15,5 +15,11 @@ void tasks_window_apply_theme(void);
 // tasks: the list detail_window_push() got
 uint32_t tasks_window_list_key(const ItemList *tasks);
 void tasks_window_toggle(const ItemList *tasks, uint32_t task_key);
+// Whether new tasks can be added here: not among the completed ones
+bool tasks_window_can_add(const ItemList *tasks);
+// new_task_is_saving() changed
+void tasks_window_saving_changed(void);
+// Moves the selection from "New task" to the new task, as soon as it is there
+void tasks_window_select_new(uint32_t list_key, uint32_t task_key);
 // It couldn't be saved: takes it back and says why. code is as for string_for_failed_change().
 void tasks_window_change_failed(uint32_t list_key, uint32_t task_key, bool done, int code);

@@ -3,7 +3,7 @@
 #include "theme.h"
 
 #define INBOX_BYTES 1200 // for MAX_DATA in src/pkjs/index.js, plus the other fields
-#define OUTBOX_BYTES 64
+#define OUTBOX_BYTES (NEW_TASK_BYTES + 80)
 #define TIMEOUT_MS 30000
 #define RETRY_MS 1000
 #define CHANGE_TIMEOUT_S 40
@@ -35,6 +35,11 @@ static bool s_text_wanted;
 static bool s_text_unsent;
 static uint32_t s_text_list_key;
 static uint32_t s_text_task_key;
+
+// The task being added
+static const NewTask *s_new_task;
+static bool s_new_task_unsent;
+static time_t s_new_task_since;
 
 static bool s_sending; // a message is on its way to the phone
 static AppTimer *s_retry;
@@ -94,16 +99,63 @@ static void prv_remove_change(int index) {
   memmove(&s_changes[index], &s_changes[index + 1], (s_change_count - index) * sizeof(Change));
 }
 
-// Sends the request, if there is one, or else the oldest change that wasn't sent yet, or else asks
-// for the text.
-static void prv_send_next(void) {
-  Change *change = NULL;
-  for (int i = 0; i < s_change_count && !change; i++) {
-    change = s_changes[i].sent ? NULL : &s_changes[i];
+static Change *prv_unsent_change(void) {
+  for (int i = 0; i < s_change_count; i++) {
+    if (!s_changes[i].sent) {
+      return &s_changes[i];
+    }
   }
-  const bool request = s_waiting && s_request_unsent;
-  const bool text = !request && !change && s_text_wanted && s_text_unsent;
-  if (s_sending || (!request && !change && !text)) {
+  return NULL;
+}
+
+// Puts what is most urgent into the message and returns where to note that it was sent. NULL if
+// there is nothing to send; then message isn't touched and may be NULL.
+static bool *prv_write_next(DictionaryIterator *message, bool *sent_value) {
+  Change *change = prv_unsent_change();
+  *sent_value = false; // for the "unsent" flags
+  if (s_waiting && s_request_unsent) {
+    if (message && s_view != ViewLists) {
+      dict_write_int32(message, MESSAGE_KEY_OPEN_LIST, (int32_t)s_list_key);
+      dict_write_uint8(message, MESSAGE_KEY_VIEW, s_view);
+    } else if (message) {
+      dict_write_uint8(message, MESSAGE_KEY_RELOAD, 1);
+    }
+    return &s_request_unsent;
+  }
+  if (change) {
+    if (message) {
+      dict_write_int32(message, MESSAGE_KEY_TASK, (int32_t)change->task_key);
+      dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)change->list_key);
+      dict_write_uint8(message, MESSAGE_KEY_SET_DONE, change->done);
+    }
+    *sent_value = true;
+    return &change->sent;
+  }
+  if (s_new_task && s_new_task_unsent) {
+    if (message) {
+      dict_write_cstring(message, MESSAGE_KEY_ADD_TASK, s_new_task->text);
+      dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)s_new_task->list_key);
+      if (s_new_task->parent_key != NO_PARENT) {
+        dict_write_int32(message, MESSAGE_KEY_PARENT, (int32_t)s_new_task->parent_key);
+      }
+      dict_write_int32(message, MESSAGE_KEY_REQUEST, (int32_t)s_new_task->id);
+      dict_write_int32(message, MESSAGE_KEY_TIME, (int32_t)s_new_task->time);
+    }
+    return &s_new_task_unsent;
+  }
+  if (s_text_wanted && s_text_unsent) {
+    if (message) {
+      dict_write_int32(message, MESSAGE_KEY_GET_TEXT, (int32_t)s_text_task_key);
+      dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)s_text_list_key);
+    }
+    return &s_text_unsent;
+  }
+  return NULL;
+}
+
+static void prv_send_next(void) {
+  bool sent_value;
+  if (s_sending || !prv_write_next(NULL, &sent_value)) {
     return;
   }
   DictionaryIterator *message;
@@ -111,31 +163,13 @@ static void prv_send_next(void) {
     prv_retry_later();
     return;
   }
-  if (text) {
-    dict_write_int32(message, MESSAGE_KEY_GET_TEXT, (int32_t)s_text_task_key);
-    dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)s_text_list_key);
-  } else if (!request) {
-    dict_write_int32(message, MESSAGE_KEY_TASK, (int32_t)change->task_key);
-    dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)change->list_key);
-    dict_write_uint8(message, MESSAGE_KEY_SET_DONE, change->done);
-  } else if (s_view != ViewLists) {
-    dict_write_int32(message, MESSAGE_KEY_OPEN_LIST, (int32_t)s_list_key);
-    dict_write_uint8(message, MESSAGE_KEY_VIEW, s_view);
-  } else {
-    dict_write_uint8(message, MESSAGE_KEY_RELOAD, 1);
-  }
+  bool *flag = prv_write_next(message, &sent_value);
   if (app_message_outbox_send() != APP_MSG_OK) {
     prv_retry_later();
     return;
   }
   s_sending = true;
-  if (text) {
-    s_text_unsent = false;
-  } else if (request) {
-    s_request_unsent = false;
-  } else {
-    change->sent = true;
-  }
+  *flag = sent_value;
 }
 
 static void prv_outbox_sent(DictionaryIterator *message, void *context) {
@@ -151,6 +185,8 @@ static void prv_outbox_failed(DictionaryIterator *message, AppMessageResult reas
     if (index >= 0) {
       s_changes[index].sent = false;
     }
+  } else if (dict_find(message, MESSAGE_KEY_ADD_TASK)) {
+    s_new_task_unsent = true;
   } else if (dict_find(message, MESSAGE_KEY_GET_TEXT)) {
     s_text_unsent = true;
   } else {
@@ -168,9 +204,27 @@ static void prv_check_changes(void *context) {
     prv_remove_change(0);
     s_handlers.change_failed(change.list_key, change.task_key, change.done, CHANGE_TIMED_OUT);
   }
-  if (s_change_count > 0) {
+  if (s_new_task && now - s_new_task_since >= CHANGE_TIMEOUT_S) {
+    s_new_task = NULL;
+    s_handlers.add_failed(CHANGE_TIMED_OUT);
+  }
+  if ((s_change_count > 0 || s_new_task) && !s_change_timer) {
     s_change_timer = app_timer_register(1000, prv_check_changes, NULL);
   }
+}
+
+static void prv_watch_changes(void) {
+  if (!s_change_timer) {
+    s_change_timer = app_timer_register(1000, prv_check_changes, NULL);
+  }
+}
+
+void phone_add_task(const NewTask *task) {
+  s_new_task = task;
+  s_new_task_unsent = true;
+  s_new_task_since = time(NULL);
+  prv_watch_changes();
+  prv_send_next();
 }
 
 void phone_request_text(uint32_t list_key, uint32_t task_key) {
@@ -195,9 +249,7 @@ bool phone_set_done(uint32_t list_key, uint32_t task_key, bool done) {
   s_changes[s_change_count++] = (Change) {
     .list_key = list_key, .task_key = task_key, .done = done, .since = time(NULL),
   };
-  if (!s_change_timer) {
-    s_change_timer = app_timer_register(1000, prv_check_changes, NULL);
-  }
+  prv_watch_changes();
   prv_send_next();
   return true;
 }
@@ -256,11 +308,25 @@ static void prv_inbox_received(DictionaryIterator *message, void *context) {
   if (dict_find(message, MESSAGE_KEY_READY)) {
     // Whatever was sent before the phone's side was running got lost
     s_text_unsent = true;
+    s_new_task_unsent = true;
     s_request_unsent = s_waiting && s_view != ViewLists;
     for (int i = 0; i < s_change_count; i++) {
       s_changes[i].sent = false;
     }
     prv_send_next();
+    return;
+  }
+
+  const Tuple *request = dict_find(message, MESSAGE_KEY_REQUEST);
+  if (request) {
+    if (s_new_task && s_new_task->id == request->value->uint32) {
+      s_new_task = NULL;
+      if (dict_find(message, MESSAGE_KEY_ERROR)) {
+        s_handlers.add_failed(prv_int(message, MESSAGE_KEY_ERROR));
+      } else {
+        s_handlers.added(prv_int(message, MESSAGE_KEY_TASK));
+      }
+    }
     return;
   }
 
