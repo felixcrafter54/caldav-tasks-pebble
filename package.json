@@ -35,7 +35,9 @@
       "DARK_END",
       "ACCENT",
       "TASK",
-      "SET_DONE"
+      "SET_DONE",
+      "GET_TEXT",
+      "TEXT"
     ],
     "resources": {
       "media": []

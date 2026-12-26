@@ -244,8 +244,16 @@ static void prv_set_done(TasksWindow *self, int16_t index, bool done) {
   detail_windows_reload();
 }
 
+static TasksWindow *prv_window_of(const ItemList *tasks) {
+  return tasks == &s_completed.tasks ? &s_completed : &s_open;
+}
+
+uint32_t tasks_window_list_key(const ItemList *tasks) {
+  return prv_window_of(tasks)->list_key;
+}
+
 void tasks_window_toggle(const ItemList *tasks, uint32_t task_key) {
-  TasksWindow *self = tasks == &s_completed.tasks ? &s_completed : &s_open;
+  TasksWindow *self = prv_window_of(tasks);
   const int16_t index = items_find(&self->tasks, task_key);
   if (index < 0) {
     return;

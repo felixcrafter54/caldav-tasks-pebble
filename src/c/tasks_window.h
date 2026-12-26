@@ -13,6 +13,7 @@ void tasks_window_timed_out(View view, uint32_t list_key);
 void tasks_window_apply_theme(void);
 // Completes an open task or reopens a completed one, at once on screen and then on the server.
 // tasks: the list detail_window_push() got
+uint32_t tasks_window_list_key(const ItemList *tasks);
 void tasks_window_toggle(const ItemList *tasks, uint32_t task_key);
 // It couldn't be saved: takes it back and says why. code is as for string_for_failed_change().
 void tasks_window_change_failed(uint32_t list_key, uint32_t task_key, bool done, int code);

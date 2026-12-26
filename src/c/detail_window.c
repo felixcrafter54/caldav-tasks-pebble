@@ -2,6 +2,7 @@
 #include "page.h"
 #include "strings.h"
 #include "task_row.h"
+#include "text_window.h"
 #include "tasks_window.h"
 #include "theme.h"
 
@@ -101,6 +102,8 @@ static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
     detail_window_push(detail->tasks, detail->tasks->items[subtask].key);
   } else if (index->row == RowAction) {
     tasks_window_toggle(detail->tasks, detail->key);
+  } else {
+    text_window_push(tasks_window_list_key(detail->tasks), &detail->tasks->items[detail->index]);
   }
 }
 

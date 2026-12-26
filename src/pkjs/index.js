@@ -1,6 +1,7 @@
 // Goes between this pbw's own plugin and the watch. Knows nothing about CalDAV.
 var Sender = require('./sender');
 var items = require('./items');
+var shorten = require('./text').shorten;
 var themeMessage = require('./theme');
 var Tasks = require('./tasks');
 
@@ -45,6 +46,7 @@ var openListId = null;
 var tasks = {}; // by view
 tasks[TASKS] = new Tasks(false);
 tasks[COMPLETED] = new Tasks(true);
+var wantedText = null; // { listKey, taskKey } whose full name the watch waits for
 var opening = 0; // counts the lists opened, to ignore answers for an earlier one
 var saving = Promise.resolve(); // changes are saved one after the other
 var currentSince = 0; // errors from before this time are out of date
@@ -80,10 +82,20 @@ function onTasks(listId, instances) {
   if (instances.length && instances[0].properties.listId.longText.text !== listId) return;
   currentSince = Date.now();
   var shown = tasks[view].update(items.fromTasks(instances), Date.now());
+  sendWantedText();
   if (!shown) return;
   shown = shown.slice(0, MAX_TASKS);
   localStorage.setItem(TASK_IDS + view, JSON.stringify({ listId: listId, ids: shown.map(function (t) { return t.id; }) }));
   sendItems(view, items.keyOf(listId), items.withIndexes(shown), isFull(instances));
+}
+
+// Sends the full name of the task the watch asked for, once its list is loaded.
+function sendWantedText() {
+  if (!wantedText || !openListId || items.keyOf(openListId) !== wantedText.listKey) return;
+  var task = (tasks[view].shown || []).filter(function (t) { return items.keyOf(t.id) === wantedText.taskKey; })[0];
+  if (!task) return;
+  sender.send('text', [{ TASK: wantedText.taskKey, TEXT: shorten(task.name, MAX_DATA) }]);
+  wantedText = null;
 }
 
 // The plugin reports errors through tasks/status: the other subscriptions stay silent on them.
@@ -224,7 +236,10 @@ Pebble.addEventListener('ready', function () {
 
 Pebble.addEventListener('appmessage', function (event) {
   var payload = event.payload;
-  if (payload.TASK !== undefined) setDone(payload.LIST | 0, payload.TASK | 0, !!payload.SET_DONE);
+  if (payload.GET_TEXT !== undefined) {
+    wantedText = { listKey: payload.LIST | 0, taskKey: payload.GET_TEXT | 0 };
+    sendWantedText();
+  } else if (payload.TASK !== undefined) setDone(payload.LIST | 0, payload.TASK | 0, !!payload.SET_DONE);
   else if (payload.OPEN_LIST !== undefined) openList(payload.OPEN_LIST | 0, payload.VIEW === COMPLETED ? COMPLETED : TASKS);
   else if (payload.RELOAD) loadLists();
 });

@@ -30,6 +30,12 @@ static Change s_changes[MAX_CHANGES];
 static int s_change_count;
 static AppTimer *s_change_timer;
 
+// The task whose full name is wanted
+static bool s_text_wanted;
+static bool s_text_unsent;
+static uint32_t s_text_list_key;
+static uint32_t s_text_task_key;
+
 static bool s_sending; // a message is on its way to the phone
 static AppTimer *s_retry;
 
@@ -88,14 +94,16 @@ static void prv_remove_change(int index) {
   memmove(&s_changes[index], &s_changes[index + 1], (s_change_count - index) * sizeof(Change));
 }
 
-// Sends the request, if there is one, or else the oldest change that wasn't sent yet.
+// Sends the request, if there is one, or else the oldest change that wasn't sent yet, or else asks
+// for the text.
 static void prv_send_next(void) {
   Change *change = NULL;
   for (int i = 0; i < s_change_count && !change; i++) {
     change = s_changes[i].sent ? NULL : &s_changes[i];
   }
   const bool request = s_waiting && s_request_unsent;
-  if (s_sending || (!request && !change)) {
+  const bool text = !request && !change && s_text_wanted && s_text_unsent;
+  if (s_sending || (!request && !change && !text)) {
     return;
   }
   DictionaryIterator *message;
@@ -103,7 +111,10 @@ static void prv_send_next(void) {
     prv_retry_later();
     return;
   }
-  if (!request) {
+  if (text) {
+    dict_write_int32(message, MESSAGE_KEY_GET_TEXT, (int32_t)s_text_task_key);
+    dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)s_text_list_key);
+  } else if (!request) {
     dict_write_int32(message, MESSAGE_KEY_TASK, (int32_t)change->task_key);
     dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)change->list_key);
     dict_write_uint8(message, MESSAGE_KEY_SET_DONE, change->done);
@@ -118,7 +129,9 @@ static void prv_send_next(void) {
     return;
   }
   s_sending = true;
-  if (request) {
+  if (text) {
+    s_text_unsent = false;
+  } else if (request) {
     s_request_unsent = false;
   } else {
     change->sent = true;
@@ -138,6 +151,8 @@ static void prv_outbox_failed(DictionaryIterator *message, AppMessageResult reas
     if (index >= 0) {
       s_changes[index].sent = false;
     }
+  } else if (dict_find(message, MESSAGE_KEY_GET_TEXT)) {
+    s_text_unsent = true;
   } else {
     s_request_unsent = true;
   }
@@ -156,6 +171,18 @@ static void prv_check_changes(void *context) {
   if (s_change_count > 0) {
     s_change_timer = app_timer_register(1000, prv_check_changes, NULL);
   }
+}
+
+void phone_request_text(uint32_t list_key, uint32_t task_key) {
+  s_text_wanted = true;
+  s_text_unsent = true;
+  s_text_list_key = list_key;
+  s_text_task_key = task_key;
+  prv_send_next();
+}
+
+void phone_cancel_text(void) {
+  s_text_wanted = false;
 }
 
 bool phone_set_done(uint32_t list_key, uint32_t task_key, bool done) {
@@ -228,11 +255,22 @@ static void prv_answered(View view, uint32_t list_key) {
 static void prv_inbox_received(DictionaryIterator *message, void *context) {
   if (dict_find(message, MESSAGE_KEY_READY)) {
     // Whatever was sent before the phone's side was running got lost
+    s_text_unsent = true;
     s_request_unsent = s_waiting && s_view != ViewLists;
     for (int i = 0; i < s_change_count; i++) {
       s_changes[i].sent = false;
     }
     prv_send_next();
+    return;
+  }
+
+  const Tuple *text = dict_find(message, MESSAGE_KEY_TEXT);
+  if (text) {
+    const uint32_t task_key = prv_int(message, MESSAGE_KEY_TASK);
+    if (s_text_wanted && task_key == s_text_task_key) {
+      s_text_wanted = false;
+      s_handlers.text(task_key, text->value->cstring);
+    }
     return;
   }
 

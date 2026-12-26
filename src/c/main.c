@@ -5,6 +5,7 @@
 #include "phone.h"
 #include "strings.h"
 #include "tasks_window.h"
+#include "text_window.h"
 #include "theme.h"
 
 static void prv_items(View view, uint32_t list_key, ItemList list) {
@@ -36,6 +37,7 @@ static void prv_timed_out(View view, uint32_t list_key) {
 static void prv_theme_changed(void) {
   lists_window_apply_theme();
   tasks_window_apply_theme();
+  text_window_apply_theme();
 }
 
 int main(void) {
@@ -44,6 +46,7 @@ int main(void) {
     .items = prv_items,
     .error = prv_error,
     .timed_out = prv_timed_out,
+    .text = text_window_set_text,
     .theme_changed = prv_theme_changed,
     .change_failed = tasks_window_change_failed,
   });

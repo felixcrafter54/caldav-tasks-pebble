@@ -91,6 +91,8 @@ Permissions:
    The last row, "Show completed", opens a page with the completed root tasks. They can be marked as
    open there. This page always loads from the server; the watch only caches open tasks.
 3. Select on a task: details with title, "Complete" or "Mark as open", and subtasks.
+   Select on the title shows the whole text on a page that scrolls with Up and Down or by touch. Lists
+   carry at most 100 bytes of each title; the phone sends the rest (up to 1000) for this page.
 4. Long press on Select, or a tap on the circle of the selected row: complete or reopen a task
    directly. The watch shows it at once and vibrates briefly. If saving fails, it takes the change
    back and says why. A completed task stays in its place until the list is left.

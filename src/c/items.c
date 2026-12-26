@@ -2,6 +2,7 @@
 
 #define HEADER_BYTES 8
 #define FLAG_DONE 1
+#define FLAG_SHORTENED 2
 
 bool items_init(ItemList *list, uint16_t capacity) {
   *list = (ItemList) { .capacity = capacity };
@@ -26,6 +27,7 @@ bool items_equal(const ItemList *a, const ItemList *b) {
     const Item *x = &a->items[i];
     const Item *y = &b->items[i];
     if (x->key != y->key || x->parent != y->parent || x->done != y->done ||
+        x->shortened != y->shortened ||
         strcmp(x->name, y->name) != 0) {
       return false;
     }
@@ -87,6 +89,7 @@ bool items_unpack(ItemList *list, const uint8_t *data, size_t length) {
     item->key = data[0] | (data[1] << 8) | (data[2] << 16) | ((uint32_t)data[3] << 24);
     item->parent = parent;
     item->done = data[6] & FLAG_DONE;
+    item->shortened = data[6] & FLAG_SHORTENED;
     memcpy(item->name, data + HEADER_BYTES, name_length);
     item->name[name_length] = '\0';
     data += HEADER_BYTES + name_length;
@@ -102,7 +105,7 @@ size_t item_pack(const Item *item, uint8_t *buffer) {
   }
   buffer[4] = item->parent & 0xff;
   buffer[5] = (item->parent >> 8) & 0xff;
-  buffer[6] = item->done ? FLAG_DONE : 0;
+  buffer[6] = (item->done ? FLAG_DONE : 0) | (item->shortened ? FLAG_SHORTENED : 0);
   buffer[7] = name_length;
   memcpy(buffer + HEADER_BYTES, item->name, name_length);
   return HEADER_BYTES + name_length;

@@ -1,10 +1,12 @@
 // Packs lists and tasks for the watch. The format is read by items_unpack() in src/c/items.c:
-// key (4 bytes), index of the parent or -1 (2), flags (1), length of the name (1), name (UTF-8).
+// key (4 bytes), index of the parent or -1 (2), flags (1: done, 2: the name is
+// shortened) (1), length of the name (1), name (UTF-8).
 // Numbers are little endian.
 var truncate = require('./text').truncate;
 
 var MAX_NAME = 100; // bytes, matches ITEM_NAME_BYTES in src/c/items.h
 var FLAG_DONE = 1;
+var FLAG_SHORTENED = 2;
 
 // A short key for an id, stable across restarts (FNV-1a), as a signed 32-bit number.
 function keyOf(id) {
@@ -24,9 +26,11 @@ function utf8(text) {
 // item: { id, name, parent, done }
 function pack(item) {
   var key = keyOf(item.id);
-  var name = utf8(truncate(item.name, MAX_NAME) || '-');
+  var short = truncate(item.name, MAX_NAME);
+  var name = utf8(short || '-');
+  var flags = (item.done ? FLAG_DONE : 0) | (short !== item.name.trim() ? FLAG_SHORTENED : 0);
   return [key & 255, (key >> 8) & 255, (key >> 16) & 255, (key >> 24) & 255,
-    item.parent & 255, (item.parent >> 8) & 255, item.done ? FLAG_DONE : 0, name.length].concat(name);
+    item.parent & 255, (item.parent >> 8) & 255, flags, name.length].concat(name);
 }
 
 // Items -> [{ index, data }], each with at most maxBytes of data and whole items only.

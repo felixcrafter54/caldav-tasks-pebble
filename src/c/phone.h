@@ -15,6 +15,8 @@ typedef struct {
   void (*theme_changed)(void);
   // The task couldn't be completed (done) or reopened. code is as for string_for_failed_change().
   void (*change_failed)(uint32_t list_key, uint32_t task_key, bool done, int code);
+  // The full name of a task phone_request_text() asked for
+  void (*text)(uint32_t task_key, const char *text);
 } PhoneHandlers;
 
 void phone_init(PhoneHandlers handlers);
@@ -25,6 +27,10 @@ void phone_expect_lists(void);
 void phone_request_lists(void);
 // view: ViewTasks for the open tasks of the list, or ViewCompleted
 void phone_request_tasks(View view, uint32_t list_key);
+
+// Asks for the full name of a task on the list that is open. No answer comes if there is none.
+void phone_request_text(uint32_t list_key, uint32_t task_key);
+void phone_cancel_text(void);
 
 // Completes or reopens a task. False if too many changes are waiting already.
 bool phone_set_done(uint32_t list_key, uint32_t task_key, bool done);
