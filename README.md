@@ -3,19 +3,20 @@
 # CalDAV Tasks for Pebble
 
 Your CalDAV task lists on your wrist, straight from your own server. A watchapp for the
-Pebble Round 2 (`gabbro`), in English and German.
+Pebble Round 2, Pebble Time 2 and Pebble 2 Duo, in English and German.
 
 <p>
   <img src="store/screenshots/gabbro_1_tasks.png" alt="A list with open tasks" width="180">
   <img src="store/screenshots/gabbro_2_details.png" alt="A task with its subtasks" width="180">
-  <img src="store/screenshots/gabbro_5_dark.png" alt="The same list in dark mode" width="180">
+  <img src="store/screenshots/emery_5_dark.png" alt="The same list in dark mode on the Pebble Time 2" height="180">
+  <img src="store/screenshots/flint_1_tasks.png" alt="The same list on the Pebble 2 Duo" height="180">
 </p>
 
 - See your lists, open tasks and subtasks
 - Complete tasks, or mark them as open again
 - Add tasks and subtasks by voice
 - Look up what you completed last
-- Use the buttons or touch
+- Use the buttons, or touch where the watch has it
 - Follows the watch's dark mode and accent color
 - Comes with a [plugin](#use-your-tasks-in-another-app) that other Pebble apps can use
 
@@ -140,7 +141,7 @@ Needs SDK 4.44 or later and `pebble-tool` 5.1.0 or later. The tests need Node.js
 ```bash
 node --test
 pebble build
-pebble install --emulator gabbro
+pebble install --emulator gabbro   # or emery, flint
 ```
 
 The build combines `src/plugin/*.js` into `plugin.js`, because the SDK doesn't resolve `require()` in

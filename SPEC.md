@@ -1,7 +1,7 @@
 # CalDAV Tasks for Pebble: Specification
 
 ## Goal
-A watchapp for the Pebble Round 2 (`gabbro`) that shows and edits CalDAV task lists (VTODO) with
+A watchapp for the Pebble Round 2 (`gabbro`), Pebble Time 2 (`emery`) and Pebble 2 Duo (`flint`) that shows and edits CalDAV task lists (VTODO) with
 subtasks. Server: Radicale, reachable over HTTPS with a valid certificate.
 Phone: Android (Pebble app). To be published in the Pebble appstore.
 
@@ -106,6 +106,12 @@ Permissions:
    works with the buttons too.
 7. "New task", the first row of a list, and "New subtask", the last row in the details of an open root
    task, start dictation. If saving fails, Select sends the same text again.
+
+## Differences between the watches
+Sizes, margins and fonts are in `src/c/layout.h`.
+- `flint` is black and white: the selected row is inverted, there is no accent color. It has no touch.
+- `flint` has 64 KB for the app instead of 128: the phone sends at most 80 tasks of a list instead of 200,
+  because the open tasks, the completed ones and a list being received have to fit at once.
 
 ## Robustness
 - Send data in pieces and wait for the acknowledgement before the next piece.
