@@ -1,10 +1,13 @@
 // Plugin entry point: connects the Pebble plugin API to the CalDAV code.
 // It is started fresh for every request, so all state lives in the phone's storage.
 const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
+const { parseTask, openTasks } = require('./vtodo');
 
 const ACCOUNT = 'account'; // secureStorage: { url, user, password, home }
 const STATUS = 'status'; // localStorage: { code, time }, the last error code or OK, no credentials
+const SELECTED = 'selectedList'; // localStorage: instanceId of the list tasks/task serves
 const MAX_LISTS = 50;
+const MAX_TASKS = 200; // the most instances the Pebble app passes on
 
 async function loadAccount() {
   const raw = await Pebble.secureStorage.getItem(ACCOUNT);
@@ -31,7 +34,8 @@ function readStatus() {
 function setStatus(code) {
   const old = readStatus();
   localStorage.setItem(STATUS, JSON.stringify({ code, time: Date.now() }));
-  if (!old || old.code !== code) Pebble.refreshSources(['tasks/status']);
+  // Every error is announced, even the same one again: someone may have just retried
+  if (code !== 'OK' || !old || old.code !== code) Pebble.refreshSources(['tasks/status']);
 }
 
 function asError(e) {
@@ -51,35 +55,57 @@ function sameAccount(a, b) {
   return a === b || (!!a && !!b && a.url === b.url && a.user === b.user && a.password === b.password);
 }
 
-// Loads the lists of the current account. If the user changes it on the settings page meanwhile,
+// Runs load(account) for the current account. If the user changes it on the settings page meanwhile,
 // starts over: the refresh the page asks for can get lost while this request is running.
-async function loadCurrentLists() {
+async function withAccount(load) {
   for (let attempt = 1; ; attempt++) {
     const account = await loadAccount();
-    let lists;
+    let result;
     let error;
     try {
       if (!account) throw new CalDavError('NOT_CONFIGURED');
-      lists = await loadLists(account);
+      result = await load(account);
     } catch (e) {
       error = e;
     }
     if (attempt < 3 && !sameAccount(account, await loadAccount())) continue;
     if (error) throw error;
-    return lists;
+    return result;
   }
 }
 
-async function serveLists(request, respond) {
+const asText = (text) => ({ shortText: { text }, longText: { text } });
+
+async function listInstances(limit) {
+  const lists = await withAccount(loadLists);
+  return lists.slice(0, limit || MAX_LISTS).map(({ id, name }) => ({
+    instanceId: id,
+    properties: { name: asText(name) },
+  }));
+}
+
+async function taskInstances(limit) {
+  const listId = localStorage.getItem(SELECTED);
+  if (!listId) return [];
+  const raw = await withAccount((account) => clientFor(account).loadRawTasks(listId));
+  const tasks = openTasks(raw.map((task) => parseTask(task.ical)).filter(Boolean));
+  return tasks.slice(0, limit || MAX_TASKS).map((task) => {
+    const properties = {
+      name: asText(task.title),
+      done: { boolean: { value: task.done } },
+      parentId: { longText: { text: task.parentUid || '' } },
+      listId: { longText: { text: listId } },
+    };
+    if (task.order !== null) properties.order = { numericValue: { value: task.order } };
+    return { instanceId: task.uid, properties };
+  });
+}
+
+async function serve(loadInstances, request, respond) {
   try {
-    const lists = await loadCurrentLists();
+    const instances = await loadInstances(request.limit);
     setStatus('OK');
-    respond.data({
-      instances: lists.slice(0, request.limit || MAX_LISTS).map(({ id, name }) => ({
-        instanceId: id,
-        properties: { name: { shortText: { text: name }, longText: { text: name } } },
-      })),
-    });
+    respond.data({ instances });
   } catch (e) {
     const error = asError(e);
     // A source error doesn't reliably reach the subscriber, so tasks/status carries the reason.
@@ -99,9 +125,18 @@ function serveStatus(respond) {
 }
 
 Pebble.registerSourceHandler((request, respond) => {
-  if (request.category === 'tasks' && request.item === 'list') return serveLists(request, respond);
+  if (request.category === 'tasks' && request.item === 'list') return serve(listInstances, request, respond);
+  if (request.category === 'tasks' && request.item === 'task') return serve(taskInstances, request, respond);
   if (request.category === 'tasks' && request.item === 'status') return serveStatus(respond);
   return respond.error('PLUGIN_UNAVAILABLE');
+});
+
+Pebble.registerActionHandler((request, respond) => {
+  if (request.action !== 'select_list') return respond.error('INVALID_REQUEST');
+  const listId = request.args && request.args.listId;
+  if (typeof listId !== 'string' || !listId.startsWith('/')) return respond.error('INVALID_ARGS', 'listId');
+  localStorage.setItem(SELECTED, listId);
+  return respond.ok({ refreshed: ['tasks/task'] });
 });
 
 // Checks step by step what the phone allows. Only reads, changes nothing on the server.
@@ -179,12 +214,13 @@ async function handleSettings(message) {
     case 'save': {
       await saveSettings(message);
       const result = await testConnection(await loadAccount());
-      Pebble.refreshSources(['tasks/list']);
+      Pebble.refreshSources(['tasks/list', 'tasks/task']);
       return Object.assign(viewOf(await loadAccount()), result);
     }
     case 'signOut':
       await Pebble.secureStorage.removeItem(ACCOUNT);
-      Pebble.refreshSources(['tasks/list']);
+      localStorage.removeItem(SELECTED);
+      Pebble.refreshSources(['tasks/list', 'tasks/task']);
       return viewOf(null);
     default:
       throw new CalDavError('UNKNOWN', 'unknown message');
