@@ -152,6 +152,16 @@ static void prv_window_load(Window *window) {
   page_show_menu(&detail->page);
 }
 
+static void prv_window_appear(Window *window) {
+  Detail *detail = window_get_user_data(window);
+  page_appear(&detail->page);
+}
+
+static void prv_window_disappear(Window *window) {
+  Detail *detail = window_get_user_data(window);
+  page_disappear(&detail->page);
+}
+
 static void prv_window_unload(Window *window) {
   Detail *detail = window_get_user_data(window);
   for (Detail **link = &s_top; *link; link = &(*link)->below) {
@@ -181,6 +191,8 @@ void detail_window_push(const ItemList *tasks, uint32_t task_key) {
   window_set_user_data(window, detail);
   window_set_window_handlers(window, (WindowHandlers) {
     .load = prv_window_load,
+    .appear = prv_window_appear,
+    .disappear = prv_window_disappear,
     .unload = prv_window_unload,
   });
   window_stack_push(window, true);
@@ -193,7 +205,7 @@ void detail_windows_reload(void) {
     if (detail->index < 0) {
       window_stack_remove(detail->page.window, false);
     } else {
-      menu_layer_reload_data(detail->page.menu);
+      page_show_menu(&detail->page);
     }
     detail = below;
   }

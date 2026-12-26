@@ -189,6 +189,16 @@ static void prv_window_load(Window *window) {
   phone_request_tasks(self->view, self->list_key);
 }
 
+static void prv_window_appear(Window *window) {
+  TasksWindow *self = window_get_user_data(window);
+  page_appear(&self->page);
+}
+
+static void prv_window_disappear(Window *window) {
+  TasksWindow *self = window_get_user_data(window);
+  page_disappear(&self->page);
+}
+
 static void prv_window_unload(Window *window) {
   TasksWindow *self = window_get_user_data(window);
   detail_windows_close(&self->tasks);
@@ -214,6 +224,8 @@ void tasks_window_push(View view, uint32_t list_key) {
   window_set_user_data(self->window, self);
   window_set_window_handlers(self->window, (WindowHandlers) {
     .load = prv_window_load,
+    .appear = prv_window_appear,
+    .disappear = prv_window_disappear,
     .unload = prv_window_unload,
   });
   window_stack_push(self->window, true);
@@ -284,14 +296,20 @@ void tasks_window_set_items(View view, uint32_t list_key, ItemList tasks) {
 
   // Keep the selection on the same task, even if it moved
   int16_t task;
-  const bool selected = visible && self->tasks.count > 0 &&
-      prv_row(self, menu_layer_get_selected_index(self->page.menu).row, &task) == RowTask;
+  const uint16_t row = menu_layer_get_selected_index(self->page.menu).row;
+  const bool selected = visible && self->tasks.count > 0 && prv_row(self, row, &task) == RowTask;
   const uint32_t selected_key = selected ? self->tasks.items[task].key : 0;
+  int16_t scroll = page_get_scroll(&self->page);
+  const int16_t y = page_get_row_y(&self->page, row);
   items_free(&self->tasks);
   self->tasks = tasks;
   prv_show(self);
-  if (selected) {
-    prv_select_task(self, selected_key);
+  if (selected && prv_select_task(self, selected_key)) {
+    // What was added or removed above moves the tasks on the screen by as much as the selected one
+    scroll -= page_get_row_y(&self->page, menu_layer_get_selected_index(self->page.menu).row) - y;
+  }
+  if (visible && page_menu_visible(&self->page)) {
+    page_restore_scroll(&self->page, scroll);
   }
   prv_select_new(self);
   detail_windows_reload();

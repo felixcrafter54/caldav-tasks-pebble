@@ -57,6 +57,14 @@ static void prv_window_load(Window *window) {
   phone_expect_lists();
 }
 
+static void prv_window_appear(Window *window) {
+  page_appear(&s_page);
+}
+
+static void prv_window_disappear(Window *window) {
+  page_disappear(&s_page);
+}
+
 static void prv_window_unload(Window *window) {
   page_deinit(&s_page);
   items_free(&s_lists);
@@ -67,6 +75,8 @@ void lists_window_push(void) {
   Window *window = window_create();
   window_set_window_handlers(window, (WindowHandlers) {
     .load = prv_window_load,
+    .appear = prv_window_appear,
+    .disappear = prv_window_disappear,
     .unload = prv_window_unload,
   });
   window_stack_push(window, true);

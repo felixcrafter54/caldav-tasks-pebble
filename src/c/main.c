@@ -55,10 +55,11 @@ int main(void) {
   });
   // Swipes scroll the menus and taps select a row; apps are left out of this by default
   app_touch_navigation_enable(true);
-  page_touch_init();
   lists_window_push();
 
   app_event_loop();
 
+  // Older firmware doesn't clean this up after an app
+  app_touch_navigation_enable(false);
   phone_deinit();
 }

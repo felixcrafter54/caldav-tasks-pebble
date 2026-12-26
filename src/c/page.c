@@ -9,22 +9,95 @@
 // Where the last touch began: the menu only says which row was tapped
 static int16_t s_touch_x;
 
+// The page on the screen, NULL if another window is there
+static Page *s_shown;
+
 #if defined(PBL_TOUCH)
+static bool s_subscribed;
+
 static void prv_touched(const TouchEvent *event, void *context) {
   if (event->type == TouchEvent_Touchdown) {
     s_touch_x = event->x;
+    if (s_shown) {
+      s_shown->touched = true;
+    }
   }
 }
 #endif
 
-void page_touch_init(void) {
+// While an app is subscribed, the system doesn't turn taps and swipes outside of menus into button
+// presses. So this is only for menus: messages and other windows need those presses.
+static void prv_update_touch(void) {
 #if defined(PBL_TOUCH)
-  touch_service_subscribe(prv_touched, NULL);
+  const bool wanted = s_shown && s_shown->menu_visible;
+  if (wanted && !s_subscribed) {
+    touch_service_subscribe(prv_touched, NULL);
+  } else if (!wanted && s_subscribed) {
+    touch_service_unsubscribe();
+  }
+  s_subscribed = wanted;
 #endif
+}
+
+void page_appear(Page *page) {
+  s_shown = page;
+  prv_update_touch();
+}
+
+void page_disappear(Page *page) {
+  if (s_shown == page) {
+    s_shown = NULL;
+    prv_update_touch();
+  }
+}
+
+static int16_t prv_row_height(const Page *page, uint16_t row) {
+  if (page->callbacks.get_cell_height) {
+    return page->callbacks.get_cell_height(page->menu, &MenuIndex(0, row), page->context);
+  }
+  // All rows are the same then
+  const int16_t height = scroll_layer_get_content_size(menu_layer_get_scroll_layer(page->menu)).h;
+  return height / page->callbacks.get_num_rows(page->menu, 0, page->context);
+}
+
+int16_t page_get_row_y(const Page *page, uint16_t row) {
+  int16_t y = 0;
+  for (uint16_t i = 0; i < row; i++) {
+    y += prv_row_height(page, i);
+  }
+  return y;
+}
+
+// The buttons go on from the selected row. If touch has scrolled it off the screen, this selects the
+// row in the middle instead, as the system's own button handlers do. True if it did.
+static bool prv_select_visible_row(Page *page) {
+  if (!page->touched || !page->menu_visible) {
+    return false;
+  }
+  const uint16_t selected = menu_layer_get_selected_index(page->menu).row;
+  const int16_t height = layer_get_bounds(menu_layer_get_layer(page->menu)).size.h;
+  const int16_t top = -page_get_scroll(page);
+  int16_t y = page_get_row_y(page, selected);
+  if (y + prv_row_height(page, selected) > top && y < top + height) {
+    return false;
+  }
+  const uint16_t rows = page->callbacks.get_num_rows(page->menu, 0, page->context);
+  y = 0;
+  for (uint16_t row = 0; row < rows; row++) {
+    y += prv_row_height(page, row);
+    if (y > top + height / 2) {
+      menu_layer_set_selected_index(page->menu, MenuIndex(0, row), MenuRowAlignNone, false);
+      return true;
+    }
+  }
+  return false;
 }
 
 static void prv_select(ClickRecognizerRef recognizer, void *context) {
   Page *page = context;
+  if (prv_select_visible_row(page)) {
+    return; // it only shows now what Select is about to open
+  }
   if (page_menu_visible(page)) {
     MenuIndex index = menu_layer_get_selected_index(page->menu);
     page->select(page->menu, &index, page->context);
@@ -35,18 +108,24 @@ static void prv_select(ClickRecognizerRef recognizer, void *context) {
 
 static void prv_long_select(ClickRecognizerRef recognizer, void *context) {
   Page *page = context;
-  if (page->toggle && page_menu_visible(page)) {
+  if (page->toggle && page_menu_visible(page) && !prv_select_visible_row(page)) {
     MenuIndex index = menu_layer_get_selected_index(page->menu);
     page->toggle(page->menu, &index, page->context);
   }
 }
 
+static void prv_step(Page *page, bool up) {
+  prv_select_visible_row(page);
+  page->touched = false;
+  menu_layer_set_selected_next(page->menu, up, MenuRowAlignCenter, true);
+}
+
 static void prv_up(ClickRecognizerRef recognizer, void *context) {
-  menu_layer_set_selected_next(((Page *)context)->menu, true, MenuRowAlignCenter, true);
+  prv_step(context, true);
 }
 
 static void prv_down(ClickRecognizerRef recognizer, void *context) {
-  menu_layer_set_selected_next(((Page *)context)->menu, false, MenuRowAlignCenter, true);
+  prv_step(context, false);
 }
 
 static void prv_click_config(void *context) {
@@ -59,6 +138,7 @@ static void prv_click_config(void *context) {
 void page_init(Page *page, Window *window, MenuLayerCallbacks callbacks) {
   Layer *root = window_get_root_layer(window);
   page->window = window;
+  page->callbacks = callbacks;
 
   page->menu = menu_layer_create(layer_get_bounds(root));
   menu_layer_set_callbacks(page->menu, page->context, callbacks);
@@ -75,6 +155,7 @@ void page_init(Page *page, Window *window, MenuLayerCallbacks callbacks) {
 }
 
 void page_deinit(Page *page) {
+  page_disappear(page);
   text_layer_destroy(page->text);
   menu_layer_destroy(page->menu);
 }
@@ -96,6 +177,7 @@ void page_show_message(Page *page, const char *text) {
   // Taken out rather than hidden: a hidden menu still catches the taps meant for the message
   layer_remove_from_parent(menu_layer_get_layer(page->menu));
   page->menu_visible = false;
+  prv_update_touch();
 }
 
 void page_show_menu(Page *page) {
@@ -103,8 +185,24 @@ void page_show_menu(Page *page) {
   if (!page->menu_visible) {
     layer_add_child(window_get_root_layer(page->window), menu_layer_get_layer(page->menu));
     page->menu_visible = true;
+    page->touched = false;
+    prv_update_touch();
   }
+  const int16_t scroll = page_get_scroll(page);
   menu_layer_reload_data(page->menu);
+  page_restore_scroll(page, scroll);
+}
+
+int16_t page_get_scroll(const Page *page) {
+  return scroll_layer_get_content_offset(menu_layer_get_scroll_layer(page->menu)).y;
+}
+
+void page_restore_scroll(Page *page, int16_t scroll) {
+#if defined(PBL_RECT)
+  if (page->touched) {
+    scroll_layer_set_content_offset(menu_layer_get_scroll_layer(page->menu), GPoint(0, scroll), false);
+  }
+#endif
 }
 
 bool page_menu_visible(const Page *page) {
