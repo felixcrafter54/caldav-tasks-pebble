@@ -21,4 +21,8 @@
 ### Git
 - Don't commit to `main` directly; use one `feature/<name>` branch per task.
 - Small commits with English messages. Merge only after my review.
-- Push only to `origin` (Forgejo). Don't publish (`pebble publish`) without my consent.
+- Remotes: `github` (https://github.com/felixcrafter54/caldav-tasks-pebble, public) and `origin`
+  (Forgejo, not set up yet). Push only to these two, and only `main` after my review.
+- Everything pushed to `github` is public at once: check for credentials, private addresses and real
+  task contents first.
+- Don't publish (`pebble publish`) without my consent.
