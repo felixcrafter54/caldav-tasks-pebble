@@ -123,7 +123,7 @@ watch keeps the last ones for the next start.
 | Vibration | on, only for errors, off | Watch. Dictation is the system's and not affected. |
 | Appearance | same as the watch, light, dark | PebbleKit JS, in place of the watch's dark mode. The accent color stays. |
 | New tasks | at the top, at the bottom | Plugin, so also for other apps. At the bottom: without an order, like subtasks. |
-| Open at start | all lists, or one list | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
+| Open at start | all lists, or one that isn't hidden | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
 | Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |
 
 Signing out resets the last two, since they belong to the account.

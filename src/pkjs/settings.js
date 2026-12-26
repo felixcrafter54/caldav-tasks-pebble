@@ -15,10 +15,11 @@ function read() {
 }
 
 function message(settings) {
+  var hidden = (settings.hiddenLists || []).indexOf(settings.startList) >= 0;
   return {
     TOUCH: settings.touch === false ? 0 : 1,
     VIBRATION: VIBRATIONS[settings.vibration] || VIBRATIONS.all,
-    START_LIST: settings.startList ? keyOf(settings.startList) : NO_LIST,
+    START_LIST: settings.startList && !hidden ? keyOf(settings.startList) : NO_LIST,
   };
 }
 

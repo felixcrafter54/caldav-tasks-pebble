@@ -97,6 +97,7 @@ test('tells the watch the settings, and the defaults if there are none', () => {
   assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, START_LIST: 0 });
   assert.deepStrictEqual(settings.message({ touch: false, vibration: 'errors', startList: '/u/a/' }),
     { TOUCH: 0, VIBRATION: 1, START_LIST: items.keyOf('/u/a/') });
+  assert.strictEqual(settings.message({ startList: '/u/a/', hiddenLists: ['/u/a/'] }).START_LIST, 0);
 });
 
 test('leaves out hidden lists, but never all of them', () => {

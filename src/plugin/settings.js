@@ -18,6 +18,7 @@ function complete(settings) {
     startList: isListId(given.startList) ? given.startList : '', // '' for the page with all lists
     hiddenLists: Array.isArray(given.hiddenLists) ? given.hiddenLists.filter(isListId) : [],
   };
+  if (result.hiddenLists.includes(result.startList)) result.startList = '';
   for (const key of Object.keys(CHOICES)) {
     result[key] = CHOICES[key].includes(given[key]) ? given[key] : CHOICES[key][0];
   }

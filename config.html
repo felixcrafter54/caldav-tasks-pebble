@@ -304,10 +304,8 @@
       listRequest++;
       $('listSettings').hidden = !lists || !lists.length;
       if (!lists) return;
-      $('startList').replaceChildren(option('', texts.allLists));
       $('shownLists').replaceChildren();
       lists.forEach(function (list) {
-        $('startList').append(option(list.id, list.name));
         var row = document.createElement('label');
         var box = document.createElement('input');
         var name = document.createElement('span');
@@ -319,8 +317,17 @@
         row.append(box, name);
         $('shownLists').append(row);
       });
-      $('startList').value = settings.startList;
-      if ($('startList').selectedIndex < 0) $('startList').value = ''; // it no longer exists
+      showStartLists(settings.startList);
+    }
+
+    // Offers only the lists that are shown on the watch
+    function showStartLists(selected) {
+      $('startList').replaceChildren(option('', texts.allLists));
+      $('shownLists').querySelectorAll('input').forEach(function (box) {
+        if (box.checked) $('startList').append(option(box.value, box.parentNode.textContent));
+      });
+      $('startList').value = selected;
+      if ($('startList').selectedIndex < 0) $('startList').value = ''; // hidden, or it no longer exists
     }
 
     async function loadLists() {
@@ -361,7 +368,11 @@
         showSetting(texts.oneList);
         return;
       }
-      change({ hiddenLists: boxes.filter(function (box) { return !box.checked; }).map(function (box) { return box.value; }) });
+      showStartLists($('startList').value);
+      change({
+        startList: $('startList').value,
+        hiddenLists: boxes.filter(function (box) { return !box.checked; }).map(function (box) { return box.value; }),
+      });
     });
 
     document.documentElement.lang = language;

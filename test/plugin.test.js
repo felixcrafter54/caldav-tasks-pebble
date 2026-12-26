@@ -169,6 +169,10 @@ test('keeps the settings, with defaults for what is missing or unknown', async (
   const { settings } = await phone.settings({ type: 'settings', settings: { vibration: 'errors', hiddenLists: ['/u/b/', 5] } });
   assert.deepStrictEqual(settings, { ...defaults, touch: false, startList: '/u/a/', vibration: 'errors', hiddenLists: ['/u/b/'] });
   assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, settings);
+  // A hidden list can't be the start list
+  const hiding = await phone.settings({ type: 'settings', settings: { hiddenLists: ['/u/a/', '/u/b/'] } });
+  assert.strictEqual(hiding.settings.startList, '');
+  await phone.settings({ type: 'settings', settings });
   // Signing out forgets what belongs to the account, not the rest
   assert.deepStrictEqual((await phone.settings({ type: 'signOut' })).settings, { ...settings, startList: '', hiddenLists: [] });
   localStorage.setItem('settings', '{');
