@@ -121,6 +121,11 @@ function listsFrom(entries) {
     .map(({ id, name }) => ({ id, name }));
 }
 
+function checkSaved(status) {
+  if (status >= 200 && status < 300) return;
+  throw new CalDavError(status === 403 ? 'FORBIDDEN' : 'SERVER', 'PUT: HTTP ' + status);
+}
+
 class CalDavClient {
   // account: { url, user, password, home? }
   constructor(account, fetchFunction) {
@@ -263,11 +268,19 @@ class CalDavClient {
       const { status } = await this.request('PUT', resolve(this.account.url, href), {
         body, headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'If-Match': etag },
       });
-      if (status >= 200 && status < 300) return;
-      if (status === 403) throw new CalDavError('FORBIDDEN', 'PUT: HTTP 403');
-      if (status !== 412) throw new CalDavError('SERVER', 'PUT: HTTP ' + status);
+      if (status !== 412) return checkSaved(status);
     }
     throw new CalDavError('CONFLICT', 'PUT: HTTP 412');
+  }
+
+  // Creates a task. If there is already one with this UID, it is from an earlier attempt whose
+  // answer got lost, and stays as it is.
+  async createTask(listId, uid, ical) {
+    const folder = resolve(this.account.url, listId).replace(/\/*$/, '/');
+    const { status } = await this.request('PUT', folder + encodeURIComponent(uid) + '.ics', {
+      body: ical, headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'If-None-Match': '*' },
+    });
+    if (status !== 412) checkSaved(status);
   }
 }
 

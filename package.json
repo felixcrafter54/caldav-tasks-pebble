@@ -37,7 +37,11 @@
       "TASK",
       "SET_DONE",
       "GET_TEXT",
-      "TEXT"
+      "TEXT",
+      "ADD_TASK",
+      "PARENT",
+      "REQUEST",
+      "TIME"
     ],
     "resources": {
       "media": []
@@ -58,7 +62,7 @@
       {
         "name": "WriteTasks",
         "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
-        "reason": "To complete and reopen tasks from the watch",
+        "reason": "To add, complete and reopen tasks from the watch",
         "required": true
       },
       {
@@ -84,7 +88,7 @@
         },
         {
           "name": "WriteTasks",
-          "label": "Complete and reopen your tasks",
+          "label": "Add, complete and reopen your tasks",
           "kind": "write"
         }
       ],
@@ -234,6 +238,40 @@
           "targets": [
             "tasks/task/done",
             "tasks/completed/done"
+          ],
+          "callerPermissions": [
+            "WriteTasks"
+          ]
+        },
+        {
+          "name": "add_task",
+          "description": "Add a task to a list, or a subtask to a task.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "listId": {
+                "type": "string",
+                "description": "The list, an instanceId from tasks/list. The selected list if left out."
+              },
+              "parentUid": {
+                "type": "string",
+                "description": "For a subtask: instanceId of the task it belongs to."
+              },
+              "uid": {
+                "type": "string",
+                "description": "UID for the new task (letters, digits and _ . @ -), so that a repeated call doesn't add it twice. Generated if left out."
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "targets": [
+            "tasks/task"
           ],
           "callerPermissions": [
             "WriteTasks"

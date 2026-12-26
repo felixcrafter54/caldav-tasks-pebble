@@ -1,4 +1,4 @@
-// Reads and changes VTODOs in iCalendar text. Uses no Pebble APIs, so it can be tested with Node.
+// Reads, changes and creates VTODOs in iCalendar text. Uses no Pebble APIs, so it can be tested with Node.
 
 // Joins folded lines (RFC 5545, 3.1).
 function unfold(ical) {
@@ -172,4 +172,48 @@ function setDone(ical, done, now) {
   });
 }
 
-module.exports = { parseTask, openTasks, completedTasks, setDone };
+function escapeText(text) {
+  return text.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
+}
+
+function utf8Length(character) {
+  const point = character.codePointAt(0);
+  return point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
+}
+
+// Folds a line to at most 75 bytes per physical line, without cutting a character in half.
+function fold(line) {
+  let result = '';
+  let length = 0;
+  for (const character of line) {
+    const bytes = utf8Length(character);
+    if (length + bytes > 75) {
+      result += '\r\n ';
+      length = 1;
+    }
+    result += character;
+    length += bytes;
+  }
+  return result;
+}
+
+const ORDER_STEP = 1024; // as TickDone does it, so that others fit in between
+
+// A new task. order and parentUid may be null.
+function newTask({ uid, title, parentUid, order }, now) {
+  const stamp = utcStamp(now);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CalDAV Tasks for Pebble//EN', 'BEGIN:VTODO',
+    'UID:' + escapeText(uid), 'DTSTAMP:' + stamp, 'CREATED:' + stamp, 'LAST-MODIFIED:' + stamp,
+    'SUMMARY:' + escapeText(title), 'STATUS:NEEDS-ACTION', 'SEQUENCE:0',
+    order === null ? null : 'X-APPLE-SORT-ORDER:' + order,
+    parentUid === null ? null : 'RELATED-TO;RELTYPE=PARENT:' + escapeText(parentUid),
+    'END:VTODO', 'END:VCALENDAR', ''].filter((line) => line !== null).map(fold).join('\r\n');
+}
+
+// The order that puts a new root task above all others.
+function orderOnTop(tasks) {
+  const orders = tasks.filter((task) => !task.parentUid && task.order !== null).map((task) => task.order);
+  return (orders.length ? Math.round(Math.min(...orders)) : ORDER_STEP) - ORDER_STEP;
+}
+
+module.exports = { parseTask, openTasks, completedTasks, setDone, newTask, orderOnTop };

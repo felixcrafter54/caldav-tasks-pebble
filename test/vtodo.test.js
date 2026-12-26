@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseTask, openTasks, completedTasks, setDone } = require('../src/plugin/vtodo');
+const { parseTask, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('../src/plugin/vtodo');
 
 const ical = (...lines) => ['BEGIN:VCALENDAR', 'BEGIN:VTODO', ...lines, 'END:VTODO', 'END:VCALENDAR', ''].join('\r\n');
 
@@ -102,4 +102,22 @@ test('finds the root tasks completed last, with their subtasks', () => {
   assert.deepStrictEqual(uids(50), ['new', 'new1', 'middle', 'old', 'unknown']);
   assert.deepStrictEqual(uids(2), ['new', 'new1', 'middle']);
   assert.strictEqual(parseTask(ical('UID:a', 'LAST-MODIFIED:20260101T000000Z')).completed, '20260101T000000Z');
+});
+
+test('writes new tasks that read back the same', () => {
+  const title = 'Käse, Brot; \\ und 🛒 '.repeat(12).trim() + '\nzweite Zeile';
+  const text = newTask({ uid: '1-a@caldav-tasks', title, parentUid: 'p,1', order: null }, NOW);
+  for (const line of text.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75, line);
+  assert.doesNotMatch(text, /\ufffd|X-APPLE-SORT-ORDER/);
+  assert.ok(text.endsWith('END:VCALENDAR\r\n') && text.includes('DTSTAMP:20260705T143009Z'));
+  const task = parseTask(text);
+  assert.deepStrictEqual([task.uid, task.title, task.done, task.parentUid], ['1-a@caldav-tasks', title, false, 'p,1']);
+  assert.strictEqual(parseTask(newTask({ uid: 'a', title: 'x', parentUid: null, order: -5 }, NOW)).order, -5);
+});
+
+test('puts new root tasks above the others', () => {
+  const t = (order, parentUid = null) => ({ order, parentUid });
+  assert.strictEqual(orderOnTop([t(3072), t(1024.4), t(null), t(-9999, 'p')]), 0);
+  assert.strictEqual(orderOnTop([t(null)]), 0);
+  assert.strictEqual(orderOnTop([t(-1024)]), -2048);
 });
