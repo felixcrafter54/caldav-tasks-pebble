@@ -1,6 +1,11 @@
-// Shortens a text to at most maxBytes of UTF-8 without cutting a character in half.
+// Shortens a text to at most maxBytes of UTF-8 without cutting a character in half, on one line.
 function truncate(text, maxBytes) {
-  var clean = String(text).replace(/\s+/g, ' ').trim();
+  return shorten(String(text).replace(/\s+/g, ' '), maxBytes);
+}
+
+// The same, but keeps line breaks.
+function shorten(text, maxBytes) {
+  var clean = String(text).trim();
   if (byteLength(clean) <= maxBytes) return clean;
   var result = '';
   var length = 3; // for the ellipsis
@@ -21,4 +26,4 @@ function byteLength(text) {
   return sum;
 }
 
-module.exports = { truncate: truncate, byteLength: byteLength };
+module.exports = { truncate: truncate, shorten: shorten, byteLength: byteLength };

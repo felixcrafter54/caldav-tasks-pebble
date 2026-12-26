@@ -1,6 +1,7 @@
 #include "tasks_window.h"
 #include "cache.h"
 #include "detail_window.h"
+#include "new_task.h"
 #include "notice.h"
 #include "page.h"
 #include "strings.h"
@@ -15,6 +16,7 @@ typedef struct {
   Page page;
   uint32_t list_key;
   ItemList tasks;
+  uint32_t new_key; // a new task to select once it arrives, 0 if there is none
   bool unsaved; // the cache doesn't have what was changed on the watch
 } TasksWindow;
 
@@ -26,11 +28,24 @@ static TasksWindow *prv_window(View view) {
   return view == ViewCompleted ? &s_completed : &s_open;
 }
 
-// What a row shows: the root tasks come first, then these
-typedef enum { RowTask, RowNoTasks, RowMore, RowShowCompleted } RowKind;
+static TasksWindow *prv_window_of(const ItemList *tasks) {
+  return tasks == &s_completed.tasks ? &s_completed : &s_open;
+}
+
+// What a row shows, from top to bottom
+typedef enum { RowNew, RowTask, RowNoTasks, RowMore, RowShowCompleted } RowKind;
+
+// The row of the first root task
+static uint16_t prv_first_row(const TasksWindow *self) {
+  return self->view == ViewTasks ? 1 : 0;
+}
 
 // task: index of the task, for RowTask
 static RowKind prv_row(const TasksWindow *self, uint16_t row, int16_t *task) {
+  if (row < prv_first_row(self)) {
+    return RowNew;
+  }
+  row -= prv_first_row(self);
   uint16_t roots = 0;
   for (uint16_t i = 0; i < self->tasks.count; i++) {
     if (self->tasks.items[i].parent < 0 && roots++ == row) {
@@ -59,7 +74,7 @@ static uint16_t prv_root_count(const TasksWindow *self) {
 static uint16_t prv_get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
   const TasksWindow *self = context;
   const uint16_t roots = prv_root_count(self);
-  return (roots ? roots : 1) + (self->tasks.more ? 1 : 0) + (self->view == ViewTasks ? 1 : 0);
+  return prv_first_row(self) + (roots ? roots : 1) + (self->tasks.more ? 1 : 0) + (self->view == ViewTasks ? 1 : 0);
 }
 
 static int16_t prv_get_cell_height(MenuLayer *menu, MenuIndex *index, void *context) {
@@ -84,6 +99,9 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
   const TasksWindow *self = context;
   int16_t task;
   switch (prv_row(self, index->row, &task)) {
+    case RowNew:
+      menu_cell_basic_draw(ctx, cell, string_get(new_task_is_saving() ? StringSaving : StringNewTask), NULL, NULL);
+      break;
     case RowTask:
       task_row_draw(ctx, cell, &self->tasks, task);
       break;
@@ -105,6 +123,8 @@ static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
   const RowKind kind = prv_row(self, index->row, &task);
   if (kind == RowTask) {
     detail_window_push(&self->tasks, self->tasks.items[task].key);
+  } else if (kind == RowNew) {
+    new_task_dictate(self->list_key, NO_PARENT);
   } else if (kind == RowShowCompleted) {
     tasks_window_push(ViewCompleted, self->list_key);
   }
@@ -137,6 +157,11 @@ static void prv_retry(void *context) {
 static void prv_show(TasksWindow *self) {
   if (self->view == ViewCompleted && self->tasks.count == 0) {
     page_show_message(&self->page, string_get(StringNoCompleted));
+  } else if (!page_menu_visible(&self->page)) {
+    page_show_menu(&self->page);
+    // Start on the first task, with "New task" above it, or on that if there is no task
+    const uint16_t row = self->tasks.count > 0 ? prv_first_row(self) : 0;
+    menu_layer_set_selected_index(self->page.menu, MenuIndex(0, row), MenuRowAlignCenter, false);
   } else {
     page_show_menu(&self->page);
   }
@@ -184,6 +209,7 @@ static void prv_window_unload(Window *window) {
 void tasks_window_push(View view, uint32_t list_key) {
   TasksWindow *self = prv_window(view);
   self->list_key = list_key;
+  self->new_key = 0;
   self->window = window_create();
   window_set_user_data(self->window, self);
   window_set_window_handlers(self->window, (WindowHandlers) {
@@ -195,6 +221,46 @@ void tasks_window_push(View view, uint32_t list_key) {
 
 static bool prv_is_shown(const TasksWindow *self, uint32_t list_key) {
   return self->window && self->list_key == list_key;
+}
+
+static bool prv_select_task(TasksWindow *self, uint32_t task_key) {
+  int16_t task;
+  for (uint16_t row = prv_first_row(self); prv_row(self, row, &task) == RowTask; row++) {
+    if (self->tasks.items[task].key == task_key) {
+      menu_layer_set_selected_index(self->page.menu, MenuIndex(0, row), MenuRowAlignCenter, false);
+      return true;
+    }
+  }
+  return false;
+}
+
+static void prv_select_new(TasksWindow *self) {
+  if (!self->new_key || !page_menu_visible(&self->page)) {
+    return;
+  }
+  // Not if the user has moved on meanwhile
+  if (menu_layer_get_selected_index(self->page.menu).row >= prv_first_row(self) ||
+      prv_select_task(self, self->new_key)) {
+    self->new_key = 0;
+  }
+}
+
+void tasks_window_select_new(uint32_t list_key, uint32_t task_key) {
+  if (prv_is_shown(&s_open, list_key)) {
+    s_open.new_key = task_key;
+    prv_select_new(&s_open);
+  }
+}
+
+bool tasks_window_can_add(const ItemList *tasks) {
+  return prv_window_of(tasks)->view == ViewTasks;
+}
+
+void tasks_window_saving_changed(void) {
+  if (s_open.window) {
+    layer_mark_dirty(menu_layer_get_layer(s_open.page.menu));
+  }
+  detail_windows_reload();
 }
 
 void tasks_window_set_items(View view, uint32_t list_key, ItemList tasks) {
@@ -224,12 +290,10 @@ void tasks_window_set_items(View view, uint32_t list_key, ItemList tasks) {
   items_free(&self->tasks);
   self->tasks = tasks;
   prv_show(self);
-  for (uint16_t row = 0; selected && prv_row(self, row, &task) == RowTask; row++) {
-    if (self->tasks.items[task].key == selected_key) {
-      menu_layer_set_selected_index(self->page.menu, MenuIndex(0, row), MenuRowAlignCenter, false);
-      break;
-    }
+  if (selected) {
+    prv_select_task(self, selected_key);
   }
+  prv_select_new(self);
   detail_windows_reload();
   if (view == ViewTasks) {
     cache_save(CacheTasks, list_key, &self->tasks);
@@ -244,8 +308,12 @@ static void prv_set_done(TasksWindow *self, int16_t index, bool done) {
   detail_windows_reload();
 }
 
+uint32_t tasks_window_list_key(const ItemList *tasks) {
+  return prv_window_of(tasks)->list_key;
+}
+
 void tasks_window_toggle(const ItemList *tasks, uint32_t task_key) {
-  TasksWindow *self = tasks == &s_completed.tasks ? &s_completed : &s_open;
+  TasksWindow *self = prv_window_of(tasks);
   const int16_t index = items_find(&self->tasks, task_key);
   if (index < 0) {
     return;

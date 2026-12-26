@@ -1,7 +1,7 @@
 // Plugin entry point: connects the Pebble plugin API to the CalDAV code.
 // It is started fresh for every request, so all state lives in the phone's storage.
 const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
-const { parseTask, openTasks, completedTasks, setDone } = require('./vtodo');
+const { parseTask, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('./vtodo');
 
 const ACCOUNT = 'account'; // secureStorage: { url, user, password, home }
 const STATUS = 'status'; // localStorage: { code, time }, the last error code or OK, no credentials
@@ -150,10 +150,29 @@ async function setTaskDone({ uid, done, listId = localStorage.getItem(SELECTED) 
   if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
   if (typeof uid !== 'string' || !uid) return respond.error('INVALID_ARGS', 'uid');
   if (typeof done !== 'boolean') return respond.error('INVALID_ARGS', 'done');
+  return save(respond, (client) => client.changeTask(listId, uid, (ical) => setDone(ical, done, new Date())));
+}
+
+// Invoking it again with the same uid doesn't add the task twice.
+async function addTask({ title, uid, parentUid = null, listId = localStorage.getItem(SELECTED) }, respond) {
+  if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
+  if (typeof title !== 'string' || !title.trim()) return respond.error('INVALID_ARGS', 'title');
+  if (parentUid !== null && (typeof parentUid !== 'string' || !parentUid)) return respond.error('INVALID_ARGS', 'parentUid');
+  if (uid === undefined) uid = Date.now() + '-' + Math.random().toString(16).slice(2, 10) + '@caldav-tasks';
+  if (typeof uid !== 'string' || !/^[\w.@-]{1,100}$/.test(uid)) return respond.error('INVALID_ARGS', 'uid');
+  return save(respond, async (client) => {
+    // New root tasks go to the top, subtasks to the end
+    const order = parentUid ? null
+      : orderOnTop((await client.loadRawTasks(listId)).map((task) => parseTask(task.ical)).filter(Boolean));
+    await client.createTask(listId, uid, newTask({ uid, title: title.trim(), parentUid, order }, new Date()));
+  });
+}
+
+async function save(respond, work) {
   try {
     const account = await loadAccount();
     if (!account) throw new CalDavError('NOT_CONFIGURED');
-    await clientFor(account).changeTask(listId, uid, (ical) => setDone(ical, done, new Date()));
+    await work(clientFor(account));
     return respond.ok({ refreshed: TASK_SOURCES });
   } catch (e) {
     // The message is the code alone, for the caller to act on
@@ -166,6 +185,7 @@ Pebble.registerActionHandler((request, respond) => {
   const args = request.args || {};
   if (request.action === 'select_list') return selectList(args, respond);
   if (request.action === 'set_done') return setTaskDone(args, respond);
+  if (request.action === 'add_task') return addTask(args, respond);
   return respond.error('INVALID_REQUEST');
 });
 

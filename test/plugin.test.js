@@ -132,6 +132,24 @@ test('completes a task and passes on why it failed', async () => {
   }
 });
 
+test('adds root tasks on top and subtasks at the end', async () => {
+  const requests = [];
+  const phone = start(async (url, options) => {
+    requests.push(options);
+    if (options.method === 'PUT') return response(201);
+    return response(207, '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><response><href>/u/a/t.ics</href>' +
+      '<propstat><prop><C:calendar-data>BEGIN:VTODO\nUID:t\nX-APPLE-SORT-ORDER:1024\nEND:VTODO</C:calendar-data>' +
+      '</prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>');
+  }, ACCOUNT);
+  assert.strictEqual((await phone.invoke('add_task', { title: ' Milk ', uid: 'n1', listId: '/u/a/' })).ok, true);
+  assert.match(requests[1].body, /UID:n1\r\n[\s\S]*SUMMARY:Milk\r\n[\s\S]*X-APPLE-SORT-ORDER:0\r\n/);
+  assert.strictEqual((await phone.invoke('add_task', { title: 'Oat', parentUid: 't', listId: '/u/a/' })).ok, true);
+  assert.match(requests[2].body, /RELATED-TO;RELTYPE=PARENT:t\r\n/);
+  for (const args of [{ title: ' ', listId: '/u/a/' }, { title: 'x', uid: '../x', listId: '/u/a/' }, { title: 'x' }]) {
+    assert.strictEqual((await phone.invoke('add_task', args)).code, 'INVALID_ARGS');
+  }
+});
+
 test('copes with a status written by another version', async () => {
   const phone = start(accepting('right'), ACCOUNT);
   localStorage.setItem('status', 'AUTH');

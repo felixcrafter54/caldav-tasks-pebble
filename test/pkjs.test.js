@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { truncate, byteLength } = require('../src/pkjs/text');
+const { truncate, shorten, byteLength } = require('../src/pkjs/text');
 const Sender = require('../src/pkjs/sender');
 const items = require('../src/pkjs/items');
 const themeMessage = require('../src/pkjs/theme');
@@ -60,6 +60,15 @@ test('packs items for the watch, whole ones only', () => {
     }
   }
   assert.strictEqual(count, 200);
+});
+
+test('marks names that are shortened, and keeps line breaks in the full ones', () => {
+  const flags = (name) => items.packAll([{ id: 'x', name, parent: -1, done: true }], 1000)[0].data[6];
+  assert.strictEqual(flags('short '), 1);
+  assert.strictEqual(flags('x'.repeat(101)), 3);
+  assert.strictEqual(flags('two\nlines'), 3);
+  assert.strictEqual(shorten(' two\nlines ', 100), 'two\nlines');
+  assert.ok(byteLength(shorten('ä\n'.repeat(500), 1000)) <= 1000);
 });
 
 test('turns parent ids into indexes', () => {

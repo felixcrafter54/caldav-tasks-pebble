@@ -55,7 +55,8 @@ Actions:
 - `select_list { listId }`
 - `set_done { uid, done, listId? }` (the selected list if there is no `listId`). If it fails, the message is
   the error code alone.
-- `add_task { title, listId?, parentUid? }` (the selected list if there is no `listId`)
+- `add_task { title, listId?, parentUid?, uid? }` (the selected list if there is no `listId`). With a
+  `uid`, a repeated call doesn't add the task twice.
 
 Every action reports the sources it changed in `refreshed`.
 
@@ -81,7 +82,8 @@ Permissions:
   On a 412 reload, apply the change again, retry once. Without an ETag don't save.
 - Completing sets STATUS, PERCENT-COMPLETE and COMPLETED; reopening removes the last two. A repeating
   task is completed as a whole, as in TickDone.
-- New task: PUT with `If-None-Match: *`.
+- New task: PUT with `If-None-Match: *`. Root tasks go to the top (1024 below the lowest order),
+  subtasks to the end (no order), as in TickDone.
 - Leave unknown properties and components (e.g. VALARM, CATEGORIES) unchanged.
 - Line folding and text escaping as in RFC 5545.
 
@@ -91,6 +93,8 @@ Permissions:
    The last row, "Show completed", opens a page with the completed root tasks. They can be marked as
    open there. This page always loads from the server; the watch only caches open tasks.
 3. Select on a task: details with title, "Complete" or "Mark as open", and subtasks.
+   Select on the title shows the whole text on a page that scrolls with Up and Down or by touch. Lists
+   carry at most 100 bytes of each title; the phone sends the rest (up to 1000) for this page.
 4. Long press on Select, or a tap on the circle of the selected row: complete or reopen a task
    directly. The watch shows it at once and vibrates briefly. If saving fails, it takes the change
    back and says why. A completed task stays in its place until the list is left.
@@ -100,7 +104,8 @@ Permissions:
 6. Touch, through the system's touch navigation: swipe up or down to scroll, tap a row to select it,
    tap the selected row to open it, swipe right to go back, tap a message to try again. Everything
    works with the buttons too.
-7. From milestone 4: a "New" entry with dictation (task or subtask).
+7. "New task", the first row of a list, and "New subtask", the last row in the details of an open root
+   task, start dictation. If saving fails, Select sends the same text again.
 
 ## Robustness
 - Send data in pieces and wait for the acknowledgement before the next piece.

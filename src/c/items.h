@@ -10,6 +10,7 @@ typedef struct {
   uint32_t key;    // stands for the id the phone knows it by
   int16_t parent;  // index of the parent task, which always comes first; -1 for none
   bool done;
+  bool shortened;  // the phone has a longer name
   char name[ITEM_NAME_BYTES];
 } Item;
 

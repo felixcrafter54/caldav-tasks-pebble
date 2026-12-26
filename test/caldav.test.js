@@ -181,3 +181,13 @@ test('reports a list that is read-only', async () => {
   const s = sequence(['REPORT', 207, task('1')], ['PUT', 403]);
   await assert.rejects(s.client.changeTask('/l/', 'a&b', change), code('FORBIDDEN'));
 });
+
+test('creates a task without overwriting one, and once if repeated', async () => {
+  const s = sequence(['PUT', 201]);
+  await s.client.createTask('/l', '1-a@x', 'ICAL');
+  assert.strictEqual(s.calls[0].url, 'https://cal.example.com/l/1-a%40x.ics');
+  assert.strictEqual(s.calls[0].headers['If-None-Match'], '*');
+  assert.strictEqual(s.calls[0].body, 'ICAL');
+  await sequence(['PUT', 412]).client.createTask('/l/', '1-a@x', 'ICAL');
+  await assert.rejects(sequence(['PUT', 403]).client.createTask('/l/', '1-a@x', 'ICAL'), code('FORBIDDEN'));
+});

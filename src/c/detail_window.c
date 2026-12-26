@@ -1,7 +1,10 @@
 #include "detail_window.h"
+#include "new_task.h"
 #include "page.h"
+#include "phone.h"
 #include "strings.h"
 #include "task_row.h"
+#include "text_window.h"
 #include "tasks_window.h"
 #include "theme.h"
 
@@ -20,7 +23,7 @@ typedef struct Detail {
 
 static Detail *s_top;
 
-// The rows below are the subtasks
+// The rows below are the subtasks, then one to add another
 enum { RowTitle, RowAction, RowSubtasks };
 
 // Index of the subtask in this row, -1 for the title and the action
@@ -37,11 +40,20 @@ static int16_t prv_subtask(const Detail *detail, uint16_t row) {
   return -1;
 }
 
+// Subtasks have no subtasks of their own in most apps, so only root tasks offer to add one.
+static bool prv_can_add(const Detail *detail) {
+  return detail->tasks->items[detail->index].parent < 0 && tasks_window_can_add(detail->tasks);
+}
+
+static bool prv_is_add_row(const Detail *detail, uint16_t row) {
+  return row >= RowSubtasks && prv_can_add(detail) && prv_subtask(detail, row) < 0;
+}
+
 static uint16_t prv_get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
   const Detail *detail = context;
   uint16_t done, total;
   items_progress(detail->tasks, detail->index, &done, &total);
-  return total + RowSubtasks;
+  return total + RowSubtasks + (prv_can_add(detail) ? 1 : 0);
 }
 
 static GRect prv_title_area(const Detail *detail) {
@@ -63,7 +75,7 @@ static int16_t prv_get_cell_height(MenuLayer *menu, MenuIndex *index, void *cont
   if (index->row >= RowSubtasks) {
     const Detail *detail = context;
     const int16_t subtask = prv_subtask(detail, index->row);
-    return subtask >= 0 ? task_row_height(detail->tasks, subtask) : 0;
+    return subtask >= 0 ? task_row_height(detail->tasks, subtask) : ACTION_HEIGHT;
   }
   const int16_t height = prv_title_height(context) + 20;
   return height < TITLE_MIN_HEIGHT ? TITLE_MIN_HEIGHT : height;
@@ -80,6 +92,8 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
     const int16_t subtask = prv_subtask(detail, index->row);
     if (subtask >= 0) {
       task_row_draw(ctx, cell, detail->tasks, subtask);
+    } else {
+      menu_cell_basic_draw(ctx, cell, string_get(new_task_is_saving() ? StringSaving : StringNewSubtask), NULL, NULL);
     }
     return;
   }
@@ -101,18 +115,25 @@ static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
     detail_window_push(detail->tasks, detail->tasks->items[subtask].key);
   } else if (index->row == RowAction) {
     tasks_window_toggle(detail->tasks, detail->key);
+  } else if (prv_is_add_row(detail, index->row)) {
+    new_task_dictate(tasks_window_list_key(detail->tasks), detail->key);
+  } else {
+    text_window_push(tasks_window_list_key(detail->tasks), &detail->tasks->items[detail->index]);
   }
 }
 
 static void prv_toggle(MenuLayer *menu, MenuIndex *index, void *context) {
   const Detail *detail = context;
+  if (prv_is_add_row(detail, index->row)) {
+    return;
+  }
   const int16_t subtask = prv_subtask(detail, index->row);
   tasks_window_toggle(detail->tasks, subtask >= 0 ? detail->tasks->items[subtask].key : detail->key);
 }
 
 static void prv_tapped(MenuLayer *menu, MenuIndex *index, void *context) {
   Detail *detail = context;
-  if (index->row < RowSubtasks) {
+  if (index->row < RowSubtasks || prv_is_add_row(detail, index->row)) {
     prv_select(menu, index, context); // no checkbox in these rows
   } else {
     page_tapped(&detail->page, index);

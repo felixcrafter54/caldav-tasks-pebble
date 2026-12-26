@@ -8,7 +8,8 @@
 static Window *s_window;
 static TextLayer *s_text_layer;
 static AppTimer *s_timer;
-static char s_text[160];
+static char s_text[224];
+static void (*s_retry)(void);
 
 static void prv_layout(void) {
   Layer *layer = text_layer_get_layer(s_text_layer);
@@ -32,9 +33,17 @@ static void prv_close(ClickRecognizerRef recognizer, void *context) {
   window_stack_remove(s_window, true);
 }
 
+static void prv_select(ClickRecognizerRef recognizer, void *context) {
+  void (*retry)(void) = s_retry;
+  window_stack_remove(s_window, true);
+  if (retry) {
+    retry();
+  }
+}
+
 static void prv_click_config(void *context) {
   window_single_click_subscribe(BUTTON_ID_UP, prv_close);
-  window_single_click_subscribe(BUTTON_ID_SELECT, prv_close);
+  window_single_click_subscribe(BUTTON_ID_SELECT, prv_select);
   window_single_click_subscribe(BUTTON_ID_DOWN, prv_close);
 }
 
@@ -58,7 +67,8 @@ static void prv_window_unload(Window *window) {
   s_window = NULL;
 }
 
-void notice_show(const char *text) {
+static void prv_show(const char *text, void (*retry)(void)) {
+  s_retry = retry;
   strncpy(s_text, text, sizeof(s_text) - 1);
   if (!s_window) {
     s_window = window_create();
@@ -72,7 +82,18 @@ void notice_show(const char *text) {
   prv_layout();
   if (s_timer) {
     app_timer_cancel(s_timer);
+    s_timer = NULL;
   }
-  s_timer = app_timer_register(SHOW_MS, prv_timed_out, NULL);
+  if (!retry) {
+    s_timer = app_timer_register(SHOW_MS, prv_timed_out, NULL);
+  }
   vibes_double_pulse();
+}
+
+void notice_show(const char *text) {
+  prv_show(text, NULL);
+}
+
+void notice_show_retry(const char *text, void (*retry)(void)) {
+  prv_show(text, retry);
 }
