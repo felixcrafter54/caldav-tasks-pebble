@@ -107,8 +107,9 @@ static void prv_send_next(void) {
     dict_write_int32(message, MESSAGE_KEY_TASK, (int32_t)change->task_key);
     dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)change->list_key);
     dict_write_uint8(message, MESSAGE_KEY_SET_DONE, change->done);
-  } else if (s_view == ViewTasks) {
+  } else if (s_view != ViewLists) {
     dict_write_int32(message, MESSAGE_KEY_OPEN_LIST, (int32_t)s_list_key);
+    dict_write_uint8(message, MESSAGE_KEY_VIEW, s_view);
   } else {
     dict_write_uint8(message, MESSAGE_KEY_RELOAD, 1);
   }
@@ -202,8 +203,8 @@ void phone_request_lists(void) {
   prv_send_next();
 }
 
-void phone_request_tasks(uint32_t list_key) {
-  prv_start_waiting(ViewTasks, list_key);
+void phone_request_tasks(View view, uint32_t list_key) {
+  prv_start_waiting(view, list_key);
   s_request_unsent = true;
   prv_send_next();
 }
@@ -227,7 +228,7 @@ static void prv_answered(View view, uint32_t list_key) {
 static void prv_inbox_received(DictionaryIterator *message, void *context) {
   if (dict_find(message, MESSAGE_KEY_READY)) {
     // Whatever was sent before the phone's side was running got lost
-    s_request_unsent = s_waiting && s_view == ViewTasks;
+    s_request_unsent = s_waiting && s_view != ViewLists;
     for (int i = 0; i < s_change_count; i++) {
       s_changes[i].sent = false;
     }

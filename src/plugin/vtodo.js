@@ -42,7 +42,7 @@ function propertiesOf(ical) {
   return null; // no VTODO, or an incomplete one
 }
 
-// iCalendar text -> { uid, title, done, parentUid, order, created }; null if there is no VTODO in it.
+// iCalendar text -> { uid, title, done, parentUid, order, created, completed }; null if there is no VTODO in it.
 function parseTask(ical) {
   const properties = propertiesOf(ical);
   if (!properties) return null;
@@ -63,6 +63,7 @@ function parseTask(ical) {
     parentUid: parent ? unescapeText(parent.value.trim()) : null,
     order: Number.isFinite(order) ? order : null,
     created: value('CREATED'),
+    completed: value('COMPLETED') || value('LAST-MODIFIED'), // not every app writes COMPLETED
   };
 }
 
@@ -73,9 +74,14 @@ function compareTasks(a, b) {
   return a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0;
 }
 
-// Open root tasks in their order, each followed by all of its subtasks, completed ones included.
-// Completed root tasks are left out, with their subtasks.
-function openTasks(tasks) {
+// The latest one first
+function compareCompletion(a, b) {
+  if (a.completed !== b.completed) return a.completed > b.completed ? -1 : 1;
+  return compareTasks(a, b);
+}
+
+// The root tasks that select(roots) returns, each followed by all of its subtasks, completed or not.
+function trees(tasks, select) {
   const byUid = new Map();
   for (const task of tasks) if (!byUid.has(task.uid)) byUid.set(task.uid, task);
   const childrenOf = new Map();
@@ -94,8 +100,18 @@ function openTasks(tasks) {
     result.push(task);
     (childrenOf.get(task.uid) || []).sort(compareTasks).forEach(add);
   };
-  roots.filter((task) => !task.done).sort(compareTasks).forEach(add);
+  select(roots).forEach(add);
   return result;
+}
+
+// Open root tasks in their order, with their subtasks.
+function openTasks(tasks) {
+  return trees(tasks, (roots) => roots.filter((task) => !task.done).sort(compareTasks));
+}
+
+// The root tasks completed last, at most limit of them, with their subtasks.
+function completedTasks(tasks, limit) {
+  return trees(tasks, (roots) => roots.filter((task) => task.done).sort(compareCompletion).slice(0, limit));
 }
 
 // 20260705T143000Z
@@ -156,4 +172,4 @@ function setDone(ical, done, now) {
   });
 }
 
-module.exports = { parseTask, openTasks, setDone };
+module.exports = { parseTask, openTasks, completedTasks, setDone };

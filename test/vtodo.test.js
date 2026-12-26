@@ -1,13 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseTask, openTasks, setDone } = require('../src/plugin/vtodo');
+const { parseTask, openTasks, completedTasks, setDone } = require('../src/plugin/vtodo');
 
 const ical = (...lines) => ['BEGIN:VCALENDAR', 'BEGIN:VTODO', ...lines, 'END:VTODO', 'END:VCALENDAR', ''].join('\r\n');
 
 test('reads the fields of a task', () => {
   assert.deepStrictEqual(parseTask(ical('UID:a', 'SUMMARY;LANGUAGE=en:Milk\\, eggs\\; \\\\ and\\nmore', 'STATUS:COMPLETED',
     'RELATED-TO;RELTYPE=PARENT:p', 'X-APPLE-SORT-ORDER:3072.0', 'CREATED:20260101T000000Z')), {
-    uid: 'a', title: 'Milk, eggs; \\ and\nmore', done: true, parentUid: 'p', order: 3072, created: '20260101T000000Z',
+    uid: 'a', title: 'Milk, eggs; \\ and\nmore', done: true, parentUid: 'p', order: 3072, created: '20260101T000000Z', completed: '',
   });
 });
 
@@ -91,4 +91,15 @@ test('copes with missing properties and bare line feeds', () => {
   assert.ok(text.includes('SUMMARY:x\r\n y\r\nSTATUS:COMPLETED\r\n') && text.includes('\r\nSEQUENCE:1\r\n'));
   assert.doesNotMatch(text, /[^\r]\n/);
   assert.strictEqual(setDone('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n', true, NOW), null);
+});
+
+test('finds the root tasks completed last, with their subtasks', () => {
+  const t = (uid, completed, parentUid = null, done = true) =>
+    ({ uid, title: uid, done, parentUid, order: null, created: '', completed });
+  const tasks = [t('old', '20250101T000000Z'), t('new', '20260101T000000Z'), t('new1', '', 'new', false),
+    t('middle', '20250601T000000Z'), t('open', '', null, false), t('step', '20260301T000000Z', 'open'), t('unknown', '')];
+  const uids = (limit) => completedTasks(tasks, limit).map((x) => x.uid);
+  assert.deepStrictEqual(uids(50), ['new', 'new1', 'middle', 'old', 'unknown']);
+  assert.deepStrictEqual(uids(2), ['new', 'new1', 'middle']);
+  assert.strictEqual(parseTask(ical('UID:a', 'LAST-MODIFIED:20260101T000000Z')).completed, '20260101T000000Z');
 });

@@ -6,14 +6,17 @@ var Tasks = require('./tasks');
 
 var PLUGIN = '8941bea8-f086-4eae-b077-5329813e4ef1'; // this pbw's UUID
 var LIST_IDS = 'listIds'; // localStorage: ids of the lists the watch has
-var TASK_IDS = 'taskIds'; // localStorage: { listId, ids } of the tasks the watch has
+var TASK_IDS = 'taskIds'; // localStorage, with the view added: { listId, ids } of the tasks the watch has
 var MAX_LISTS = 50;
 var MAX_TASKS = 200; // matches MAX_ITEMS in src/c/items.h
+var MAX_COMPLETED = 50; // root tasks; matches MAX_COMPLETED in src/plugin/index.js
+var SAVE_WAIT_MS = 5000;
 var MAX_DATA = 1000; // bytes, has to fit INBOX_BYTES in src/c/phone.c
 
 // Matches View in src/c/phone.h
 var LISTS = 0;
 var TASKS = 1;
+var COMPLETED = 2;
 
 // Matches ErrorCode in src/c/strings.h; the watch has the texts.
 var ERRORS = {
@@ -39,7 +42,10 @@ var statusSubscription = null;
 var taskSubscription = null;
 var view = LISTS; // what the user is waiting for, or looking at
 var openListId = null;
-var tasks = new Tasks();
+var tasks = {}; // by view
+tasks[TASKS] = new Tasks(false);
+tasks[COMPLETED] = new Tasks(true);
+var opening = 0; // counts the lists opened, to ignore answers for an earlier one
 var saving = Promise.resolve(); // changes are saved one after the other
 var currentSince = 0; // errors from before this time are out of date
 
@@ -64,15 +70,20 @@ function onLists(instances) {
   sendItems(LISTS, 0, items.fromLists(instances.slice(0, MAX_LISTS)), false);
 }
 
+function isFull(instances) {
+  var roots = instances.filter(function (i) { return !i.properties.parentId.longText.text; });
+  return instances.length >= MAX_TASKS || (view === COMPLETED && roots.length >= MAX_COMPLETED);
+}
+
 function onTasks(listId, instances) {
   // Another app may have selected another list in the meantime
   if (instances.length && instances[0].properties.listId.longText.text !== listId) return;
   currentSince = Date.now();
-  var shown = tasks.update(items.fromTasks(instances), Date.now());
+  var shown = tasks[view].update(items.fromTasks(instances), Date.now());
   if (!shown) return;
   shown = shown.slice(0, MAX_TASKS);
-  localStorage.setItem(TASK_IDS, JSON.stringify({ listId: listId, ids: shown.map(function (t) { return t.id; }) }));
-  sendItems(TASKS, items.keyOf(listId), items.withIndexes(shown), instances.length >= MAX_TASKS);
+  localStorage.setItem(TASK_IDS + view, JSON.stringify({ listId: listId, ids: shown.map(function (t) { return t.id; }) }));
+  sendItems(view, items.keyOf(listId), items.withIndexes(shown), isFull(instances));
 }
 
 // The plugin reports errors through tasks/status: the other subscriptions stay silent on them.
@@ -103,6 +114,7 @@ function closeList() {
   if (taskSubscription) taskSubscription.unsubscribe();
   taskSubscription = null;
   openListId = null;
+  opening++;
 }
 
 function loadLists() {
@@ -117,24 +129,33 @@ function loadLists() {
 
 function subscribeToTasks(listId) {
   if (taskSubscription) taskSubscription.unsubscribe();
-  taskSubscription = subscribe('task', MAX_TASKS, function (instances) { onTasks(listId, instances); });
+  taskSubscription = subscribe(view === COMPLETED ? 'completed' : 'task', MAX_TASKS, function (instances) { onTasks(listId, instances); });
 }
 
-function openList(key) {
-  view = TASKS;
+// Resolves once the changes made so far are saved, or after a while: what is read then has them.
+function whenSaved() {
+  return Promise.race([saving, new Promise(function (resolve) { setTimeout(resolve, SAVE_WAIT_MS); })]);
+}
+
+// target: TASKS or COMPLETED
+function openList(key, target) {
+  view = target;
   closeList();
-  tasks.open();
+  tasks[target].open();
   currentSince = Date.now();
   var listId = JSON.parse(localStorage.getItem(LIST_IDS) || '[]').filter(function (id) {
     return items.keyOf(id) === key;
   })[0];
   if (!listId) {
-    sender.send('items' + TASKS, [{ ERROR: ERRORS.UNKNOWN, VIEW: TASKS, LIST: key }]);
+    sender.send('items' + target, [{ ERROR: ERRORS.UNKNOWN, VIEW: target, LIST: key }]);
     return;
   }
   openListId = listId;
-  Pebble.invokeAction({ plugin: PLUGIN, action: 'select_list', args: { listId: listId } }).then(function (result) {
-    if (openListId !== listId || taskSubscription) return; // left it, or opened it again, meanwhile
+  var current = opening;
+  whenSaved().then(function () {
+    return Pebble.invokeAction({ plugin: PLUGIN, action: 'select_list', args: { listId: listId } });
+  }).then(function (result) {
+    if (opening !== current) return; // left it, or opened it again, meanwhile
     if (result.ok) {
       subscribeToTasks(listId);
     } else {
@@ -151,27 +172,34 @@ function errorOf(result) {
 
 // Saves a change from the watch and answers whether it worked.
 function setDone(listKey, taskKey, done) {
-  var known = JSON.parse(localStorage.getItem(TASK_IDS) || '{"ids":[]}');
-  var listId = known.listId;
-  var uid = known.ids.filter(function (id) { return items.keyOf(id) === taskKey; })[0];
+  var listId;
+  var uid;
+  [TASKS, COMPLETED].forEach(function (target) {
+    var known = JSON.parse(localStorage.getItem(TASK_IDS + target) || 'null');
+    if (!known || items.keyOf(known.listId) !== listKey) return;
+    listId = known.listId;
+    uid = uid || known.ids.filter(function (id) { return items.keyOf(id) === taskKey; })[0];
+  });
 
   function answer(error) {
     var message = { TASK: taskKey, LIST: listKey, SET_DONE: done ? 1 : 0 };
     if (error) message.ERROR = ERRORS[error];
     sender.send('change' + taskKey, [message]);
   }
-  if (!uid || items.keyOf(listId) !== listKey) {
+  if (!uid) {
     answer('GONE');
     return;
   }
 
-  tasks.change(uid, done);
+  tasks[TASKS].change(uid, done);
+  tasks[COMPLETED].change(uid, done);
   saving = saving.then(function () {
     return Pebble.invokeAction({ plugin: PLUGIN, action: 'set_done', args: { uid: uid, done: done, listId: listId } });
   }).catch(function () {
     return { ok: false, code: 'UNKNOWN' };
   }).then(function (result) {
-    tasks.settle(uid, done, result.ok, Date.now());
+    tasks[TASKS].settle(uid, done, result.ok, Date.now());
+    tasks[COMPLETED].settle(uid, done, result.ok, Date.now());
     answer(result.ok ? null : errorOf(result));
     // Whatever went wrong, show what is really on the server
     if (!result.ok && openListId === listId && taskSubscription) subscribeToTasks(listId);
@@ -197,6 +225,6 @@ Pebble.addEventListener('ready', function () {
 Pebble.addEventListener('appmessage', function (event) {
   var payload = event.payload;
   if (payload.TASK !== undefined) setDone(payload.LIST | 0, payload.TASK | 0, !!payload.SET_DONE);
-  else if (payload.OPEN_LIST !== undefined) openList(payload.OPEN_LIST | 0);
+  else if (payload.OPEN_LIST !== undefined) openList(payload.OPEN_LIST | 0, payload.VIEW === COMPLETED ? COMPLETED : TASKS);
   else if (payload.RELOAD) loadLists();
 });

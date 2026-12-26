@@ -1,15 +1,18 @@
 #pragma once
 
 #include "items.h"
+#include "phone.h"
 
-// Shows the open root tasks of a list
-void tasks_window_push(uint32_t list_key);
-// These ignore anything that isn't for the list on screen. tasks_window_set_items() takes the list over.
-void tasks_window_set_items(uint32_t list_key, ItemList tasks);
-void tasks_window_show_error(uint32_t list_key, int code);
-void tasks_window_timed_out(uint32_t list_key);
+// Shows root tasks of a list: the open ones (ViewTasks) or, in a window on top of that, those
+// completed last (ViewCompleted)
+void tasks_window_push(View view, uint32_t list_key);
+// These ignore anything that isn't for a list on screen. tasks_window_set_items() takes the list over.
+void tasks_window_set_items(View view, uint32_t list_key, ItemList tasks);
+void tasks_window_show_error(View view, uint32_t list_key, int code);
+void tasks_window_timed_out(View view, uint32_t list_key);
 void tasks_window_apply_theme(void);
-// Completes an open task or reopens a completed one, at once on screen and then on the server
-void tasks_window_toggle(uint32_t task_key);
+// Completes an open task or reopens a completed one, at once on screen and then on the server.
+// tasks: the list detail_window_push() got
+void tasks_window_toggle(const ItemList *tasks, uint32_t task_key);
 // It couldn't be saved: takes it back and says why. code is as for string_for_failed_change().
 void tasks_window_change_failed(uint32_t list_key, uint32_t task_key, bool done, int code);

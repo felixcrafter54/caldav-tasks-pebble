@@ -1,12 +1,14 @@
 // Plugin entry point: connects the Pebble plugin API to the CalDAV code.
 // It is started fresh for every request, so all state lives in the phone's storage.
 const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
-const { parseTask, openTasks, setDone } = require('./vtodo');
+const { parseTask, openTasks, completedTasks, setDone } = require('./vtodo');
 
 const ACCOUNT = 'account'; // secureStorage: { url, user, password, home }
 const STATUS = 'status'; // localStorage: { code, time }, the last error code or OK, no credentials
 const SELECTED = 'selectedList'; // localStorage: instanceId of the list tasks/task serves
 const MAX_LISTS = 50;
+const MAX_COMPLETED = 50; // root tasks; matches MAX_COMPLETED in src/pkjs/index.js
+const TASK_SOURCES = ['tasks/task', 'tasks/completed'];
 const MAX_TASKS = 200; // the most instances the Pebble app passes on
 
 async function loadAccount() {
@@ -84,11 +86,12 @@ async function listInstances(limit) {
   }));
 }
 
-async function taskInstances(limit) {
+// select: which of a list's tasks to serve, in which order
+async function taskInstances(select, limit) {
   const listId = localStorage.getItem(SELECTED);
   if (!listId) return [];
   const raw = await withAccount((account) => clientFor(account).loadRawTasks(listId));
-  const tasks = openTasks(raw.map((task) => parseTask(task.ical)).filter(Boolean));
+  const tasks = select(raw.map((task) => parseTask(task.ical)).filter(Boolean));
   return tasks.slice(0, limit || MAX_TASKS).map((task) => {
     const properties = {
       name: asText(task.title),
@@ -100,6 +103,9 @@ async function taskInstances(limit) {
     return { instanceId: task.uid, properties };
   });
 }
+
+const openInstances = (limit) => taskInstances(openTasks, limit);
+const completedInstances = (limit) => taskInstances((tasks) => completedTasks(tasks, MAX_COMPLETED), limit);
 
 async function serve(loadInstances, request, respond) {
   try {
@@ -126,7 +132,8 @@ function serveStatus(respond) {
 
 Pebble.registerSourceHandler((request, respond) => {
   if (request.category === 'tasks' && request.item === 'list') return serve(listInstances, request, respond);
-  if (request.category === 'tasks' && request.item === 'task') return serve(taskInstances, request, respond);
+  if (request.category === 'tasks' && request.item === 'task') return serve(openInstances, request, respond);
+  if (request.category === 'tasks' && request.item === 'completed') return serve(completedInstances, request, respond);
   if (request.category === 'tasks' && request.item === 'status') return serveStatus(respond);
   return respond.error('PLUGIN_UNAVAILABLE');
 });
@@ -136,7 +143,7 @@ const isListId = (id) => typeof id === 'string' && id.startsWith('/');
 function selectList({ listId }, respond) {
   if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
   localStorage.setItem(SELECTED, listId);
-  return respond.ok({ refreshed: ['tasks/task'] });
+  return respond.ok({ refreshed: TASK_SOURCES });
 }
 
 async function setTaskDone({ uid, done, listId = localStorage.getItem(SELECTED) }, respond) {
@@ -147,7 +154,7 @@ async function setTaskDone({ uid, done, listId = localStorage.getItem(SELECTED) 
     const account = await loadAccount();
     if (!account) throw new CalDavError('NOT_CONFIGURED');
     await clientFor(account).changeTask(listId, uid, (ical) => setDone(ical, done, new Date()));
-    return respond.ok({ refreshed: ['tasks/task'] });
+    return respond.ok({ refreshed: TASK_SOURCES });
   } catch (e) {
     // The message is the code alone, for the caller to act on
     const { code } = asError(e);
@@ -237,13 +244,13 @@ async function handleSettings(message) {
     case 'save': {
       await saveSettings(message);
       const result = await testConnection(await loadAccount());
-      Pebble.refreshSources(['tasks/list', 'tasks/task']);
+      Pebble.refreshSources(['tasks/list', ...TASK_SOURCES]);
       return Object.assign(viewOf(await loadAccount()), result);
     }
     case 'signOut':
       await Pebble.secureStorage.removeItem(ACCOUNT);
       localStorage.removeItem(SELECTED);
-      Pebble.refreshSources(['tasks/list', 'tasks/task']);
+      Pebble.refreshSources(['tasks/list', ...TASK_SOURCES]);
       return viewOf(null);
     default:
       throw new CalDavError('UNKNOWN', 'unknown message');

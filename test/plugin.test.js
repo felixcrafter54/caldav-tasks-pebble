@@ -103,12 +103,13 @@ test('serves the tasks of the selected list', async () => {
   }, ACCOUNT);
   assert.deepStrictEqual((await phone.read('task')).instances, []);
   assert.strictEqual((await phone.invoke('select_list', { listId: 'https://evil.example.com/' })).ok, false);
-  assert.deepStrictEqual(await phone.invoke('select_list', { listId: '/u/a/' }), { ok: true, refreshed: ['tasks/task'] });
+  assert.deepStrictEqual(await phone.invoke('select_list', { listId: '/u/a/' }), { ok: true, refreshed: ['tasks/task', 'tasks/completed'] });
   const { instances } = await phone.read('task');
   assert.deepStrictEqual(requested, ['REPORT https://cal.example.com/u/a/']);
   assert.deepStrictEqual(instances.map((i) => [i.instanceId, i.properties.name.longText.text, i.properties.done.boolean.value,
     i.properties.parentId.longText.text]), [['a', 'Task a', false, ''], ['b', 'Task b', true, 'a']]);
   assert.strictEqual(instances[0].properties.order.numericValue.value, 5);
+  assert.deepStrictEqual((await phone.read('completed')).instances, []);
   assert.strictEqual(instances[1].properties.order, undefined);
 });
 
@@ -122,7 +123,7 @@ test('completes a task and passes on why it failed', async () => {
       '<propstat><prop><getetag>"1"</getetag><C:calendar-data>BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:t\nEND:VTODO\nEND:VCALENDAR</C:calendar-data>' +
       '</prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>');
   }, ACCOUNT);
-  assert.deepStrictEqual(await phone.invoke('set_done', { uid: 't', done: true, listId: '/u/a/' }), { ok: true, refreshed: ['tasks/task'] });
+  assert.deepStrictEqual(await phone.invoke('set_done', { uid: 't', done: true, listId: '/u/a/' }), { ok: true, refreshed: ['tasks/task', 'tasks/completed'] });
   assert.ok(requests[1].body.includes('STATUS:COMPLETED'));
   status = 403;
   assert.strictEqual((await phone.invoke('set_done', { uid: 't', done: true, listId: '/u/a/' })).message, 'FORBIDDEN');
