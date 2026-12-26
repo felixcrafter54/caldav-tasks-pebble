@@ -100,14 +100,14 @@ static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
   if (subtask >= 0) {
     detail_window_push(detail->tasks, detail->tasks->items[subtask].key);
   } else if (index->row == RowAction) {
-    tasks_window_toggle(detail->key);
+    tasks_window_toggle(detail->tasks, detail->key);
   }
 }
 
 static void prv_toggle(MenuLayer *menu, MenuIndex *index, void *context) {
   const Detail *detail = context;
   const int16_t subtask = prv_subtask(detail, index->row);
-  tasks_window_toggle(subtask >= 0 ? detail->tasks->items[subtask].key : detail->key);
+  tasks_window_toggle(detail->tasks, subtask >= 0 ? detail->tasks->items[subtask].key : detail->key);
 }
 
 static void prv_tapped(MenuLayer *menu, MenuIndex *index, void *context) {
@@ -186,8 +186,12 @@ void detail_windows_apply_theme(void) {
   }
 }
 
-void detail_windows_close(void) {
-  while (s_top) {
-    window_stack_remove(s_top->page.window, false);
+void detail_windows_close(const ItemList *tasks) {
+  for (Detail *detail = s_top; detail;) {
+    Detail *below = detail->below; // removing the window frees the detail
+    if (detail->tasks == tasks) {
+      window_stack_remove(detail->page.window, false);
+    }
+    detail = below;
   }
 }

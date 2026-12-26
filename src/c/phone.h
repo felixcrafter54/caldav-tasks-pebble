@@ -2,8 +2,8 @@
 
 #include "items.h"
 
-// Matches LISTS and TASKS in src/pkjs/index.js
-typedef enum { ViewLists = 0, ViewTasks = 1 } View;
+// Matches LISTS, TASKS and COMPLETED in src/pkjs/index.js
+typedef enum { ViewLists = 0, ViewTasks = 1, ViewCompleted = 2 } View;
 
 typedef struct {
   // A complete set of items. The handler takes over the list and has to free it.
@@ -23,7 +23,8 @@ void phone_deinit(void);
 // The phone sends the lists by itself when the app starts; this only waits for them.
 void phone_expect_lists(void);
 void phone_request_lists(void);
-void phone_request_tasks(uint32_t list_key);
+// view: ViewTasks for the open tasks of the list, or ViewCompleted
+void phone_request_tasks(View view, uint32_t list_key);
 
 // Completes or reopens a task. False if too many changes are waiting already.
 bool phone_set_done(uint32_t list_key, uint32_t task_key, bool done);

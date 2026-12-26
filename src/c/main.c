@@ -8,16 +8,16 @@
 #include "theme.h"
 
 static void prv_items(View view, uint32_t list_key, ItemList list) {
-  if (view == ViewTasks) {
-    tasks_window_set_items(list_key, list);
+  if (view != ViewLists) {
+    tasks_window_set_items(view, list_key, list);
   } else {
     lists_window_set_items(list);
   }
 }
 
 static void prv_error(View view, uint32_t list_key, int code) {
-  if (view == ViewTasks) {
-    tasks_window_show_error(list_key, code);
+  if (view != ViewLists) {
+    tasks_window_show_error(view, list_key, code);
   }
   // Signed out: the lists are out of date too
   if (view == ViewLists || code == ErrorNotConfigured) {
@@ -26,8 +26,8 @@ static void prv_error(View view, uint32_t list_key, int code) {
 }
 
 static void prv_timed_out(View view, uint32_t list_key) {
-  if (view == ViewTasks) {
-    tasks_window_timed_out(list_key);
+  if (view != ViewLists) {
+    tasks_window_timed_out(view, list_key);
   } else {
     lists_window_timed_out();
   }

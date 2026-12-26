@@ -1,4 +1,4 @@
-// The tasks of the open list as the watch shows them: what the plugin delivers, plus what the user
+// The open or the completed tasks of a list as the watch shows them: what the plugin delivers, plus what the user
 // just changed on the watch and the plugin may not know yet.
 // Tasks are { id, name, parentId, done }, each after its parent; root tasks have parentId null.
 
@@ -6,15 +6,17 @@
 // was already running.
 var SETTLE_MS = 15000;
 
-function Tasks() {
+// completed: whether these are the completed root tasks, or the open ones
+function Tasks(completed) {
+  this.completed = completed;
   this.changes = {}; // id -> { done, until }; until is null while the change is being saved
   this.open();
 }
 
-// The list was opened (again): completed root tasks no longer stay.
+// The list was opened (again): root tasks that no longer belong here don't stay.
 Tasks.prototype.open = function () {
   this.shown = null;
-  this.kept = {}; // root tasks to go on showing, although the plugin leaves out completed ones
+  this.kept = {}; // root tasks changed here, to go on showing although the plugin leaves them out
 };
 
 function find(tasks, id) {
@@ -61,8 +63,8 @@ Tasks.prototype.update = function (delivered, now) {
   var tasks = [];
   for (var i = 0; i < delivered.length; i += treeSize(delivered, i)) {
     var tree = delivered.slice(i, i + treeSize(delivered, i)).map(this._changed, this);
-    // A completed root task that isn't kept was completed before the list was opened
-    if (!tree[0].done || this.kept[tree[0].id]) tasks = tasks.concat(tree);
+    // One that doesn't belong here and isn't kept was changed before the list was opened
+    if (tree[0].done === this.completed || this.kept[tree[0].id]) tasks = tasks.concat(tree);
   }
   this._insertKept(tasks);
 
@@ -86,7 +88,7 @@ Tasks.prototype._insertKept = function (tasks) {
       at = index + treeSize(tasks, index);
     } else if (this.kept[shown[i].id]) {
       var tree = shown.slice(i, i + treeSize(shown, i)).map(this._changed, this);
-      if (!this.changes[tree[0].id]) tree[0].done = true; // the reason it was left out
+      if (!this.changes[tree[0].id]) tree[0].done = !this.completed; // the reason it was left out
       Array.prototype.splice.apply(tasks, [at, 0].concat(tree));
       at += tree.length;
     }

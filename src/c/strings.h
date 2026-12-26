@@ -22,6 +22,8 @@ typedef enum {
   StringLoading,
   StringNoLists,
   StringNoTasks,
+  StringNoCompleted,
+  StringShowCompleted,
   StringMore,
   StringComplete,
   StringReopen,

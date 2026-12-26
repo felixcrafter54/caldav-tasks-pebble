@@ -20,7 +20,7 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
 
 static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
   if (index->row < s_lists.count) {
-    tasks_window_push(s_lists.items[index->row].key);
+    tasks_window_push(ViewTasks, s_lists.items[index->row].key);
   }
 }
 

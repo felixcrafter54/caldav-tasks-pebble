@@ -3,133 +3,203 @@
 #include "detail_window.h"
 #include "notice.h"
 #include "page.h"
-#include "phone.h"
 #include "strings.h"
 #include "task_row.h"
+#include "theme.h"
 
-#define MORE_ROW_HEIGHT 60
+#define TEXT_ROW_HEIGHT 60
 
-static Window *s_window;
-static Page s_page;
-static uint32_t s_list_key;
-static ItemList s_tasks;
-static bool s_unsaved; // the cache doesn't have what was changed on the watch
+typedef struct {
+  View view;
+  Window *window; // NULL if it isn't open
+  Page page;
+  uint32_t list_key;
+  ItemList tasks;
+  bool unsaved; // the cache doesn't have what was changed on the watch
+} TasksWindow;
 
-static uint16_t prv_root_count(void) {
+static TasksWindow s_open = { .view = ViewTasks };
+static TasksWindow s_completed = { .view = ViewCompleted };
+static TasksWindow *const WINDOWS[] = { &s_open, &s_completed };
+
+static TasksWindow *prv_window(View view) {
+  return view == ViewCompleted ? &s_completed : &s_open;
+}
+
+// What a row shows: the root tasks come first, then these
+typedef enum { RowTask, RowNoTasks, RowMore, RowShowCompleted } RowKind;
+
+// task: index of the task, for RowTask
+static RowKind prv_row(const TasksWindow *self, uint16_t row, int16_t *task) {
+  uint16_t roots = 0;
+  for (uint16_t i = 0; i < self->tasks.count; i++) {
+    if (self->tasks.items[i].parent < 0 && roots++ == row) {
+      *task = i;
+      return RowTask;
+    }
+  }
+  row -= roots;
+  if (roots == 0 && row-- == 0) {
+    return RowNoTasks;
+  }
+  if (self->tasks.more && row-- == 0) {
+    return RowMore;
+  }
+  return RowShowCompleted;
+}
+
+static uint16_t prv_root_count(const TasksWindow *self) {
   uint16_t count = 0;
-  for (uint16_t i = 0; i < s_tasks.count; i++) {
-    count += s_tasks.items[i].parent < 0;
+  for (uint16_t i = 0; i < self->tasks.count; i++) {
+    count += self->tasks.items[i].parent < 0;
   }
   return count;
 }
 
-// Index of the task in this row, -1 for the row that says there are more
-static int16_t prv_task(uint16_t row) {
-  for (uint16_t i = 0; i < s_tasks.count; i++) {
-    if (s_tasks.items[i].parent < 0 && row-- == 0) {
-      return i;
-    }
-  }
-  return -1;
-}
-
 static uint16_t prv_get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
-  return prv_root_count() + (s_tasks.more ? 1 : 0);
+  const TasksWindow *self = context;
+  const uint16_t roots = prv_root_count(self);
+  return (roots ? roots : 1) + (self->tasks.more ? 1 : 0) + (self->view == ViewTasks ? 1 : 0);
 }
 
 static int16_t prv_get_cell_height(MenuLayer *menu, MenuIndex *index, void *context) {
-  const int16_t task = prv_task(index->row);
-  return task >= 0 ? task_row_height(&s_tasks, task) : MORE_ROW_HEIGHT;
+  const TasksWindow *self = context;
+  int16_t task;
+  return prv_row(self, index->row, &task) == RowTask ? task_row_height(&self->tasks, task)
+                                                     : TEXT_ROW_HEIGHT;
+}
+
+// A row that only informs. As the subtitle of a basic cell, a round watch would show the text only
+// while the row is selected.
+static void prv_draw_info(GContext *ctx, const Layer *cell, const char *text) {
+  const GRect bounds = layer_get_bounds(cell);
+  const GRect area = GRect(0, (bounds.size.h - 24) / 2 - 5, bounds.size.w, 30);
+  graphics_context_set_text_color(ctx, menu_cell_layer_is_highlighted(cell) ? theme_on_accent()
+                                                                            : theme_foreground());
+  graphics_draw_text(ctx, text, fonts_get_system_font(FONT_KEY_GOTHIC_24), area,
+                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 }
 
 static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {
-  const int16_t task = prv_task(index->row);
-  if (task >= 0) {
-    task_row_draw(ctx, cell, &s_tasks, task);
-  } else {
-    menu_cell_basic_draw(ctx, cell, NULL, string_get(StringMore), NULL);
+  const TasksWindow *self = context;
+  int16_t task;
+  switch (prv_row(self, index->row, &task)) {
+    case RowTask:
+      task_row_draw(ctx, cell, &self->tasks, task);
+      break;
+    case RowNoTasks:
+      prv_draw_info(ctx, cell, string_get(StringNoTasks));
+      break;
+    case RowMore:
+      prv_draw_info(ctx, cell, string_get(StringMore));
+      break;
+    case RowShowCompleted:
+      menu_cell_basic_draw(ctx, cell, string_get(StringShowCompleted), NULL, NULL);
+      break;
   }
 }
 
 static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
-  const int16_t task = prv_task(index->row);
-  if (task >= 0) {
-    detail_window_push(&s_tasks, s_tasks.items[task].key);
+  TasksWindow *self = context;
+  int16_t task;
+  const RowKind kind = prv_row(self, index->row, &task);
+  if (kind == RowTask) {
+    detail_window_push(&self->tasks, self->tasks.items[task].key);
+  } else if (kind == RowShowCompleted) {
+    tasks_window_push(ViewCompleted, self->list_key);
   }
 }
 
 static void prv_toggle(MenuLayer *menu, MenuIndex *index, void *context) {
-  const int16_t task = prv_task(index->row);
-  if (task >= 0) {
-    tasks_window_toggle(s_tasks.items[task].key);
+  TasksWindow *self = context;
+  int16_t task;
+  if (prv_row(self, index->row, &task) == RowTask) {
+    tasks_window_toggle(&self->tasks, self->tasks.items[task].key);
   }
 }
 
 static void prv_tapped(MenuLayer *menu, MenuIndex *index, void *context) {
-  page_tapped(&s_page, index);
+  TasksWindow *self = context;
+  int16_t task;
+  if (prv_row(self, index->row, &task) == RowTask) {
+    page_tapped(&self->page, index);
+  } else {
+    prv_select(menu, index, context); // no checkbox in these rows
+  }
 }
 
 static void prv_retry(void *context) {
-  page_show_message(&s_page, string_get(StringLoading));
-  phone_request_tasks(s_list_key);
+  TasksWindow *self = context;
+  page_show_message(&self->page, string_get(StringLoading));
+  phone_request_tasks(self->view, self->list_key);
 }
 
-static void prv_show(void) {
-  if (s_tasks.count > 0) {
-    page_show_menu(&s_page);
+static void prv_show(TasksWindow *self) {
+  if (self->view == ViewCompleted && self->tasks.count == 0) {
+    page_show_message(&self->page, string_get(StringNoCompleted));
   } else {
-    page_show_message(&s_page, string_get(StringNoTasks));
+    page_show_menu(&self->page);
   }
 }
 
 static void prv_window_load(Window *window) {
-  s_page = (Page) { .select = prv_select, .toggle = prv_toggle, .retry = prv_retry };
-  page_init(&s_page, window, (MenuLayerCallbacks) {
+  TasksWindow *self = window_get_user_data(window);
+  self->page = (Page) { .select = prv_select, .toggle = prv_toggle, .retry = prv_retry, .context = self };
+  page_init(&self->page, window, (MenuLayerCallbacks) {
     .get_num_rows = prv_get_num_rows,
     .get_cell_height = prv_get_cell_height,
     .draw_row = prv_draw_row,
     .select_click = prv_tapped,
   });
-  // The tasks from last time first, if it was the same list
-  const bool cached = cache_load(CacheTasks, s_list_key, &s_tasks);
-  // Those completed back then only stayed until the list was left
-  items_drop_completed(&s_tasks);
-  if (cached && s_tasks.count > 0) {
-    prv_show();
-  } else {
-    page_show_message(&s_page, string_get(StringLoading));
+  // The open tasks from last time first, if it was the same list
+  if (self->view == ViewTasks && cache_load(CacheTasks, self->list_key, &self->tasks)) {
+    // Those completed back then only stayed until the list was left
+    items_drop_completed(&self->tasks);
   }
-  phone_request_tasks(s_list_key);
+  if (self->tasks.count > 0) {
+    prv_show(self);
+  } else {
+    page_show_message(&self->page, string_get(StringLoading));
+  }
+  phone_request_tasks(self->view, self->list_key);
 }
 
 static void prv_window_unload(Window *window) {
-  detail_windows_close();
-  if (s_unsaved) {
-    s_unsaved = false;
-    cache_save(CacheTasks, s_list_key, &s_tasks);
+  TasksWindow *self = window_get_user_data(window);
+  detail_windows_close(&self->tasks);
+  if (self->unsaved && self->view == ViewTasks) {
+    cache_save(CacheTasks, self->list_key, &self->tasks);
   }
-  page_deinit(&s_page);
-  items_free(&s_tasks);
+  self->unsaved = false;
+  page_deinit(&self->page);
+  items_free(&self->tasks);
   window_destroy(window);
-  s_window = NULL;
+  self->window = NULL;
+  if (self->view == ViewCompleted && s_open.window) {
+    // Back to the open tasks, which the phone stopped following. Some may have been reopened.
+    phone_request_tasks(ViewTasks, s_open.list_key);
+  }
 }
 
-void tasks_window_push(uint32_t list_key) {
-  s_list_key = list_key;
-  s_window = window_create();
-  window_set_window_handlers(s_window, (WindowHandlers) {
+void tasks_window_push(View view, uint32_t list_key) {
+  TasksWindow *self = prv_window(view);
+  self->list_key = list_key;
+  self->window = window_create();
+  window_set_user_data(self->window, self);
+  window_set_window_handlers(self->window, (WindowHandlers) {
     .load = prv_window_load,
     .unload = prv_window_unload,
   });
-  window_stack_push(s_window, true);
+  window_stack_push(self->window, true);
 }
 
-static bool prv_is_shown(uint32_t list_key) {
-  return s_window && s_list_key == list_key;
+static bool prv_is_shown(const TasksWindow *self, uint32_t list_key) {
+  return self->window && self->list_key == list_key;
 }
 
-void tasks_window_set_items(uint32_t list_key, ItemList tasks) {
-  if (!prv_is_shown(list_key)) {
+void tasks_window_set_items(View view, uint32_t list_key, ItemList tasks) {
+  TasksWindow *self = prv_window(view);
+  if (!prv_is_shown(self, list_key)) {
     items_free(&tasks);
     return;
   }
@@ -137,84 +207,93 @@ void tasks_window_set_items(uint32_t list_key, ItemList tasks) {
   for (uint16_t i = 0; i < tasks.count; i++) {
     phone_get_change(list_key, tasks.items[i].key, &tasks.items[i].done);
   }
-  const bool visible = page_menu_visible(&s_page);
-  if (s_tasks.items && items_equal(&s_tasks, &tasks)) {
+  const bool visible = page_menu_visible(&self->page);
+  if (self->tasks.items && items_equal(&self->tasks, &tasks)) {
     items_free(&tasks);
     if (!visible) {
-      prv_show();
+      prv_show(self);
     }
     return;
   }
 
   // Keep the selection on the same task, even if it moved
-  const int16_t selected = prv_task(menu_layer_get_selected_index(s_page.menu).row);
-  const uint32_t selected_key = selected >= 0 ? s_tasks.items[selected].key : 0;
-  items_free(&s_tasks);
-  s_tasks = tasks;
-  prv_show();
-  if (visible && selected >= 0) {
-    const uint16_t count = prv_root_count();
-    for (uint16_t row = 0; row < count; row++) {
-      if (s_tasks.items[prv_task(row)].key == selected_key) {
-        menu_layer_set_selected_index(s_page.menu, MenuIndex(0, row), MenuRowAlignCenter, false);
-        break;
-      }
+  int16_t task;
+  const bool selected = visible && self->tasks.count > 0 &&
+      prv_row(self, menu_layer_get_selected_index(self->page.menu).row, &task) == RowTask;
+  const uint32_t selected_key = selected ? self->tasks.items[task].key : 0;
+  items_free(&self->tasks);
+  self->tasks = tasks;
+  prv_show(self);
+  for (uint16_t row = 0; selected && prv_row(self, row, &task) == RowTask; row++) {
+    if (self->tasks.items[task].key == selected_key) {
+      menu_layer_set_selected_index(self->page.menu, MenuIndex(0, row), MenuRowAlignCenter, false);
+      break;
     }
   }
   detail_windows_reload();
-  cache_save(CacheTasks, list_key, &s_tasks);
-  s_unsaved = false;
+  if (view == ViewTasks) {
+    cache_save(CacheTasks, list_key, &self->tasks);
+  }
+  self->unsaved = false;
 }
 
-static void prv_set_done(int16_t index, bool done) {
-  s_tasks.items[index].done = done;
-  s_unsaved = true;
-  layer_mark_dirty(menu_layer_get_layer(s_page.menu));
+static void prv_set_done(TasksWindow *self, int16_t index, bool done) {
+  self->tasks.items[index].done = done;
+  self->unsaved = true;
+  layer_mark_dirty(menu_layer_get_layer(self->page.menu));
   detail_windows_reload();
 }
 
-void tasks_window_toggle(uint32_t task_key) {
-  const int16_t index = items_find(&s_tasks, task_key);
+void tasks_window_toggle(const ItemList *tasks, uint32_t task_key) {
+  TasksWindow *self = tasks == &s_completed.tasks ? &s_completed : &s_open;
+  const int16_t index = items_find(&self->tasks, task_key);
   if (index < 0) {
     return;
   }
-  const bool done = !s_tasks.items[index].done;
-  if (!phone_set_done(s_list_key, task_key, done)) {
+  const bool done = !self->tasks.items[index].done;
+  if (!phone_set_done(self->list_key, task_key, done)) {
     notice_show(string_for_failed_change(CHANGE_TIMED_OUT));
     return;
   }
-  prv_set_done(index, done);
+  prv_set_done(self, index, done);
   static const uint32_t TICK[] = { 40 };
   vibes_enqueue_custom_pattern((VibePattern) { .durations = TICK, .num_segments = 1 });
 }
 
 void tasks_window_change_failed(uint32_t list_key, uint32_t task_key, bool done, int code) {
-  const int16_t index = prv_is_shown(list_key) ? items_find(&s_tasks, task_key) : -1;
-  if (index >= 0) {
-    prv_set_done(index, !done);
-  } else {
-    cache_clear_slot(CacheTasks); // it may have the change
+  for (size_t i = 0; i < ARRAY_LENGTH(WINDOWS); i++) {
+    TasksWindow *self = WINDOWS[i];
+    const int16_t index = prv_is_shown(self, list_key) ? items_find(&self->tasks, task_key) : -1;
+    if (index >= 0) {
+      prv_set_done(self, index, !done);
+    } else if (self->view == ViewTasks) {
+      cache_clear_slot(CacheTasks); // it may have the change
+    }
   }
   notice_show(string_for_failed_change(code));
 }
 
-void tasks_window_show_error(uint32_t list_key, int code) {
-  if (!prv_is_shown(list_key) || (error_is_outage(code) && page_menu_visible(&s_page))) {
+void tasks_window_show_error(View view, uint32_t list_key, int code) {
+  TasksWindow *self = prv_window(view);
+  if (!prv_is_shown(self, list_key) || (error_is_outage(code) && page_menu_visible(&self->page))) {
     return;
   }
-  detail_windows_close();
-  page_show_message(&s_page, string_for_error(code));
+  detail_windows_close(&self->tasks);
+  page_show_message(&self->page, string_for_error(code));
 }
 
-void tasks_window_timed_out(uint32_t list_key) {
-  if (prv_is_shown(list_key) && !page_menu_visible(&s_page)) {
-    page_show_message(&s_page, string_for_timeout());
+void tasks_window_timed_out(View view, uint32_t list_key) {
+  TasksWindow *self = prv_window(view);
+  if (prv_is_shown(self, list_key) && !page_menu_visible(&self->page)) {
+    page_show_message(&self->page, string_for_timeout());
   }
 }
 
 void tasks_window_apply_theme(void) {
-  if (s_window) {
-    page_apply_theme(&s_page);
-    detail_windows_apply_theme();
+  for (size_t i = 0; i < ARRAY_LENGTH(WINDOWS); i++) {
+    if (WINDOWS[i]->window) {
+      page_apply_theme(&WINDOWS[i]->page);
+    }
   }
+  detail_windows_apply_theme();
 }
