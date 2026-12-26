@@ -7,6 +7,7 @@ const Sender = require('../src/pkjs/sender');
 const items = require('../src/pkjs/items');
 const themeMessage = require('../src/pkjs/theme');
 const Tasks = require('../src/pkjs/tasks');
+const settings = require('../src/pkjs/settings');
 
 test('truncates without breaking UTF-8', () => {
   assert.strictEqual(truncate('Shopping', 63), 'Shopping');
@@ -86,6 +87,32 @@ test('reads dark mode and accent color from the watch settings', () => {
   assert.deepStrictEqual(themeMessage([setting('darkMode', 'Schedule'), setting('darkModeSchedule', '20:30-06:15'),
     setting('themeHighlightColor', 'Sunset Orange')]), { DARK_MODE: 2, DARK_START: 1230, DARK_END: 375, ACCENT: 0xf5 });
   assert.deepStrictEqual(themeMessage([]), { DARK_MODE: 0, DARK_START: 1140, DARK_END: 420, ACCENT: 0xcb });
+  // The user's own choice outweighs the watch's
+  assert.strictEqual(themeMessage([setting('darkMode', 'On')], 'light').DARK_MODE, 0);
+  assert.strictEqual(themeMessage([], 'dark').DARK_MODE, 1);
+  assert.strictEqual(themeMessage([setting('darkMode', 'On')], 'watch').DARK_MODE, 1);
+});
+
+test('tells the watch the settings, and the defaults if there are none', () => {
+  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, START_LIST: 0 });
+  assert.deepStrictEqual(settings.message({ touch: false, vibration: 'errors', startList: '/u/a/' }),
+    { TOUCH: 0, VIBRATION: 1, START_LIST: items.keyOf('/u/a/') });
+});
+
+test('leaves out hidden lists, but never all of them', () => {
+  const lists = [{ id: 'a' }, { id: 'b' }];
+  assert.deepStrictEqual(settings.withoutHidden(lists, {}), lists);
+  assert.deepStrictEqual(settings.withoutHidden(lists, { hiddenLists: ['a', 'gone'] }), [{ id: 'b' }]);
+  assert.deepStrictEqual(settings.withoutHidden(lists, { hiddenLists: ['a', 'b'] }), lists);
+});
+
+test('forgets a start list the server no longer has', () => {
+  let stored = JSON.stringify({ startList: '/u/a/', touch: false });
+  global.localStorage = { getItem: () => stored, setItem: (key, value) => { stored = value; } };
+  assert.strictEqual(settings.dropLostStartList(['/u/a/']), false);
+  assert.strictEqual(settings.dropLostStartList([]), false);
+  assert.strictEqual(settings.dropLostStartList(['/u/b/']), true);
+  assert.deepStrictEqual(settings.read(), { startList: '', touch: false });
 });
 
 test('the UUID in PebbleKit JS matches package.json', () => {

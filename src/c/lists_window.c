@@ -2,10 +2,14 @@
 #include "cache.h"
 #include "page.h"
 #include "phone.h"
+#include "settings.h"
 #include "strings.h"
 #include "tasks_window.h"
 
+static Window *s_window;
 static Page s_page;
+static uint32_t s_start_list; // the one opened last
+static bool s_was_covered;
 static ItemList s_lists;
 
 static uint16_t prv_get_num_rows(MenuLayer *menu, uint16_t section, void *context) {
@@ -59,10 +63,15 @@ static void prv_window_load(Window *window) {
 
 static void prv_window_appear(Window *window) {
   page_appear(&s_page);
+  // The start list was opened before there were any lists to show here
+  if (s_was_covered && !page_menu_visible(&s_page)) {
+    prv_retry(NULL);
+  }
 }
 
 static void prv_window_disappear(Window *window) {
   page_disappear(&s_page);
+  s_was_covered = true;
 }
 
 static void prv_window_unload(Window *window) {
@@ -71,8 +80,20 @@ static void prv_window_unload(Window *window) {
   window_destroy(window);
 }
 
+void lists_window_start_list_changed(void) {
+  const uint32_t list_key = settings_start_list();
+  if (list_key == s_start_list) {
+    return;
+  }
+  s_start_list = list_key;
+  if (list_key != NO_LIST && window_stack_get_top_window() == s_window) {
+    tasks_window_push(ViewTasks, list_key);
+  }
+}
+
 void lists_window_push(void) {
   Window *window = window_create();
+  s_window = window;
   window_set_window_handlers(window, (WindowHandlers) {
     .load = prv_window_load,
     .appear = prv_window_appear,
@@ -80,6 +101,7 @@ void lists_window_push(void) {
     .unload = prv_window_unload,
   });
   window_stack_push(window, true);
+  lists_window_start_list_changed();
 }
 
 void lists_window_set_items(ItemList lists) {

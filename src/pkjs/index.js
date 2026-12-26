@@ -4,6 +4,7 @@ var items = require('./items');
 var shorten = require('./text').shorten;
 var themeMessage = require('./theme');
 var Tasks = require('./tasks');
+var settings = require('./settings');
 
 var PLUGIN = '8941bea8-f086-4eae-b077-5329813e4ef1'; // this pbw's UUID
 var LIST_IDS = 'listIds'; // localStorage: ids of the lists the watch has
@@ -50,6 +51,8 @@ tasks[COMPLETED] = new Tasks(true);
 var wantedText = null; // { listKey, taskKey } whose full name the watch waits for
 var opening = 0; // counts the lists opened, to ignore answers for an earlier one
 var saving = Promise.resolve(); // changes are saved one after the other
+var allLists = null; // as items, the hidden ones too; null if they aren't loaded
+var watchSettings = null; // instances of watch/text_setting; null until they are known
 var currentSince = 0; // errors from before this time are out of date
 
 function sendItems(target, listKey, list, more) {
@@ -69,8 +72,19 @@ function sendError(code) {
 
 function onLists(instances) {
   if (view === LISTS) currentSince = Date.now();
-  localStorage.setItem(LIST_IDS, JSON.stringify(instances.map(function (i) { return i.instanceId; })));
-  sendItems(LISTS, 0, items.fromLists(instances.slice(0, MAX_LISTS)), false);
+  var ids = instances.map(function (i) { return i.instanceId; });
+  localStorage.setItem(LIST_IDS, JSON.stringify(ids));
+  if (settings.dropLostStartList(ids)) sendSettings();
+  allLists = items.fromLists(instances.slice(0, MAX_LISTS));
+  sendLists();
+}
+
+function sendLists() {
+  if (allLists) sendItems(LISTS, 0, settings.withoutHidden(allLists, settings.read()), false);
+}
+
+function sendSettings() {
+  sender.send('settings', [settings.message(settings.read())]);
 }
 
 function isFull(instances) {
@@ -104,6 +118,7 @@ function onStatus(instance) {
   if (!instance || !instance.properties.state || !instance.properties.time) return;
   var code = instance.properties.state.longText.text;
   if (code === 'OK' || instance.properties.time.numericValue.value < currentSince) return;
+  allLists = null; // a changed setting must not bring them back in place of the error
   sendError(code);
 }
 
@@ -231,7 +246,8 @@ function addTask(payload) {
 }
 
 function findList(key) {
-  return JSON.parse(localStorage.getItem(LIST_IDS) || '[]').filter(function (id) {
+  // The start list may be one the watch was never sent
+  return JSON.parse(localStorage.getItem(LIST_IDS) || '[]').concat(settings.read().startList || []).filter(function (id) {
     return items.keyOf(id) === key;
   })[0];
 }
@@ -264,16 +280,29 @@ function followTheme() {
   Pebble.subscribeToSource({
     category: 'watch',
     item: 'text_setting',
-    onData: function (data) { sender.send('theme', [themeMessage(data.instances)]); },
-    // Without the permission the watch keeps its default colors
-    onError: function (error) { console.log('Theme: ' + error.code); },
+    onData: function (data) {
+      watchSettings = data.instances;
+      sendTheme();
+    },
+    onError: function (error) {
+      console.log('Theme: ' + error.code);
+      if (watchSettings) return;
+      // Without the permission: the default colors, light or dark as the user chose
+      watchSettings = [];
+      if (error.code === 'PERMISSION_DENIED' || (settings.read().theme || 'watch') !== 'watch') sendTheme();
+    },
   });
+}
+
+function sendTheme() {
+  if (watchSettings) sender.send('theme', [themeMessage(watchSettings, settings.read().theme)]);
 }
 
 Pebble.addEventListener('ready', function () {
   var watch = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
   if (watch && watch.platform === 'flint') MAX_TASKS = MAX_TASKS_SMALL;
   sender.send('ready', [{ READY: 1 }]);
+  sendSettings();
   followTheme();
   loadLists();
 });
@@ -287,4 +316,12 @@ Pebble.addEventListener('appmessage', function (event) {
   else if (payload.TASK !== undefined) setDone(payload.LIST | 0, payload.TASK | 0, !!payload.SET_DONE);
   else if (payload.OPEN_LIST !== undefined) openList(payload.OPEN_LIST | 0, payload.VIEW === COMPLETED ? COMPLETED : TASKS);
   else if (payload.RELOAD) loadLists();
+});
+
+// The settings page has changed the settings, which the plugin has stored by now.
+Pebble.addEventListener('configmessage', function (event) {
+  sendSettings();
+  sendTheme();
+  sendLists();
+  event.respond({ ok: true });
 });
