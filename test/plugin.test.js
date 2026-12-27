@@ -175,7 +175,7 @@ test('adds root tasks at the end if the user wants that', async () => {
 test('keeps the settings, with defaults for what is missing or unknown', async () => {
   const phone = start(accepting('right'), ACCOUNT);
   const defaults = { touch: true, startList: '', hiddenLists: [], vibration: 'all', theme: 'watch', newTasks: 'top',
-    myDay: false, favorites: false, timeline: false, reminders: true, hourlySync: true };
+    myDay: false, favorites: false, timeline: false, reminders: true, syncEvery: '60' };
   assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, defaults);
   await phone.settings({ type: 'settings', settings: { touch: false, startList: '/u/a/', theme: 'pink' } });
   const { settings } = await phone.settings({ type: 'settings', settings: { vibration: 'errors', hiddenLists: ['/u/b/', 5] } });

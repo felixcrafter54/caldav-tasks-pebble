@@ -95,13 +95,14 @@ test('reads dark mode and accent color from the watch settings', () => {
 });
 
 test('tells the watch the settings, and the defaults if there are none', () => {
-  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, HOURLY_SYNC: 0, START_LIST: 0 });
+  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, START_LIST: 0 });
   assert.deepStrictEqual(settings.message({ touch: false, vibration: 'errors', startList: '/u/a/' }),
-    { TOUCH: 0, VIBRATION: 1, HOURLY_SYNC: 0, START_LIST: items.keyOf('/u/a/') });
+    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, START_LIST: items.keyOf('/u/a/') });
   // Only with the timeline, then unless turned off
-  assert.strictEqual(settings.message({ hourlySync: true }).HOURLY_SYNC, 0);
-  assert.strictEqual(settings.message({ timeline: true }).HOURLY_SYNC, 1);
-  assert.strictEqual(settings.message({ timeline: true, hourlySync: false }).HOURLY_SYNC, 0);
+  assert.strictEqual(settings.message({ syncEvery: '15' }).SYNC_MINUTES, 0);
+  assert.strictEqual(settings.message({ timeline: true }).SYNC_MINUTES, 60);
+  assert.strictEqual(settings.message({ timeline: true, syncEvery: '15' }).SYNC_MINUTES, 15);
+  assert.strictEqual(settings.message({ timeline: true, syncEvery: 'off' }).SYNC_MINUTES, 0);
   assert.strictEqual(settings.message({ startList: '/u/a/', hiddenLists: ['/u/a/'] }).START_LIST, 0);
 });
 
@@ -215,8 +216,12 @@ const RETURN = ['launch_previous_app', {}];
 const UPDATE = ['update_timeline', {}];
 
 test('knows when the watch starts the app by itself', () => {
-  const minute = (m) => sync.isTime(AT + 5 * 3600000 + m * 60000);
-  assert.deepStrictEqual([-2, -1, 0, 5, 7, 8, 30].map(minute), [false, true, true, true, true, false, false]);
+  const every = (minutes) => (m) => sync.isTime(AT + 8 * 3600000 + m * 60000, minutes);
+  assert.deepStrictEqual([-2, -1, 0, 5, 7, 8, 30].map(every(60)), [false, true, true, true, true, false, false]);
+  assert.deepStrictEqual([0, 8, 15, 30, 60].map(every(15)), [true, false, true, true, true]);
+  assert.deepStrictEqual([0, 60, 120, 240].map(every(240)), [true, false, false, true]);
+  // Turned off, but the watch may not know yet
+  assert.deepStrictEqual([0, 8, 15].map(every(0)), [true, false, true]);
   const read = (file) => /SECOND =? ?\(?(\d+ \* 60)/.exec(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))[1];
   assert.strictEqual(read('src/c/sync.c'), read('src/pkjs/sync.js'));
 });

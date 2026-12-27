@@ -48,7 +48,7 @@
       "TOUCH",
       "VIBRATION",
       "START_LIST",
-      "HOURLY_SYNC",
+      "SYNC_MINUTES",
       "FROM_PHONE"
     ],
     "resources": {
@@ -103,7 +103,7 @@
       },
       {
         "name": "LaunchApps",
-        "reason": "To go back to the app you were using after the hourly update of the timeline",
+        "reason": "To go back to the app you were using after an update of the timeline",
         "required": false
       }
     ],

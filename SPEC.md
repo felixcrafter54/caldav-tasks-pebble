@@ -78,7 +78,7 @@ Permissions:
   (the "Permissions" section of the guide).
 - `ReadTasks` and `WriteTasks`, defined by the plugin, guard its sources and actions.
 - `Timeline` (optional): only used once the user turns the timeline on.
-- `LaunchApps` (optional): to go back to the previous app after an hourly update.
+- `LaunchApps` (optional): to go back to the previous app after an update in the background.
 - `ReadWatchSettings` (optional): dark mode and accent color. Without it the app is light with the
   watch's default accent color.
 
@@ -134,7 +134,7 @@ Off by default. Uses only standard properties, so it works with tasks from any a
   - for all lists when the watchapp starts, and every 15 minutes while it is open. PebbleKit JS invokes
     `update_timeline` once per list, because the plugin does one thing at a time and the user shouldn't
     have to wait for all of them;
-  - in the same way every hour, unless the user turned that off (see below);
+  - in the same way every hour, or as often as the user chose (see below);
   - for a list, whenever any app reads its tasks, without another request;
   - for a task, when it is completed through `set_done`;
   - for all lists, when the timeline is turned on, the hidden lists change or the account is saved.
@@ -145,15 +145,16 @@ Off by default. Uses only standard properties, so it works with tasks from any a
 - Unchanged pins aren't sent again, so one the user removed on the watch stays away. The exception is a start
   from the phone, which also follows every installation: removing the app deletes its pins, but if it is
   back within seconds, the phone keeps the localStorage in which they are noted.
-- The hourly update: neither the phone nor a background worker can start it, only a wakeup of the watchapp.
-  - The watch plans the next eight, at minute 37, whenever the app starts and when the setting changes. A hidden
-    start takes no messages, so after turning it off the app has to be opened once; the settings page says so. It goes on
-    if the watch was off for less than that; else after the next start. While the app is open, nothing happens then.
+- The update in the background: neither the phone nor a background worker can start it, only a wakeup of the watchapp.
+  - The watch plans the next eight, at minute 37 and in the chosen steps from there, whenever the app starts
+    and when the setting changes. A hidden start takes no messages, so after a change the app has to be
+    opened once; the settings page says so. It goes on if the watch was off for less than eight steps; else
+    after the next start. While the app is open, nothing happens then.
   - Such a start pushes no window. So nothing is drawn, the previous picture stays, and it takes no messages.
     It ends after 10 seconds at the latest, with the watchface. The watch doesn't react meanwhile, and an
     app that was open is closed.
-  - PebbleKit JS takes a start for one if it is around minute 37 and the watch has acknowledged nothing. When the
-    lists are done, or on an error, it invokes `launch_previous_app` of the Pebble app, which ends it early
+  - PebbleKit JS takes a start for one if it is around one of these times and the watch has acknowledged
+    nothing. When the lists are done, or on an error, it invokes `launch_previous_app` of the Pebble app, which ends it early
     and opens the app that was open before. Without the permission nothing happens.
   - What wasn't done in time is first the next time, since `update_timeline` takes the longest waiting list.
 - The emulator doesn't offer `insertTimelinePin` to plugins. `pebble insert-pin` shows how a pin looks.
@@ -196,7 +197,7 @@ watch keeps the last ones for the next start.
 | New tasks | at the top, at the bottom | Plugin, so also for other apps. At the bottom: without an order, like subtasks. |
 | Due tasks in the timeline | off, on | Plugin. |
 | Reminders | on, off | Plugin. Shown only with the timeline on. |
-| Update every hour | on, off | Watch, only with the timeline on. |
+| Update in the background | every hour, 15 or 30 minutes, 2 or 4 hours, never | Watch, only with the timeline on. |
 | My Day, Favorites | off, on | PebbleKit JS shows them, the plugin fills them. |
 | Open at start | all lists, one that isn't hidden, or a smart list that is on | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
 | Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |
@@ -232,4 +233,4 @@ Offline changes, creating or deleting lists, deleting tasks, multiple accounts.
 - Completing a task doesn't complete its subtasks, as in TickDone.
 - My Day tasks without a due date get no pins: they have no time, and since the marker is set on the day
   itself, the pins would only appear after the app was opened that day.
-- The timeline is a setting of its own and off by default. Reminders and the hourly update are on with it.
+- The timeline is a setting of its own and off by default. Reminders and an update every hour are on with it.

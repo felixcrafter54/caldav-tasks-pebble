@@ -6,10 +6,11 @@ const CHOICES = { // the first one is the default
   vibration: ['all', 'errors', 'off'],
   theme: ['watch', 'light', 'dark'],
   newTasks: ['top', 'bottom'],
+  syncEvery: ['60', '15', '30', '120', '240', 'off'], // minutes; only matters with the timeline
 };
 
 const SWITCHES = ['myDay', 'favorites', 'timeline']; // off unless the user turns them on
-const DEFAULT_ON = ['touch', 'reminders', 'hourlySync']; // the last two only matter with the timeline
+const DEFAULT_ON = ['touch', 'reminders']; // the last one only matters with the timeline
 
 // Lists across all others: the id to select one by -> its setting. Matches src/pkjs/settings.js.
 const SMART_LISTS = { 'my-day': 'myDay', favorites: 'favorites' };

@@ -17,12 +17,18 @@ function read() {
   }
 }
 
+// How many minutes the watch leaves between two updates of the timeline, 0 for none
+function syncMinutes(settings) {
+  if (settings.timeline !== true || settings.syncEvery === 'off') return 0;
+  return Number(settings.syncEvery) || 60;
+}
+
 function message(settings) {
   var hidden = (settings.hiddenLists || []).indexOf(settings.startList) >= 0;
   return {
     TOUCH: settings.touch === false ? 0 : 1,
     VIBRATION: VIBRATIONS[settings.vibration] || VIBRATIONS.all,
-    HOURLY_SYNC: settings.timeline === true && settings.hourlySync !== false ? 1 : 0,
+    SYNC_MINUTES: syncMinutes(settings),
     START_LIST: settings.startList && !hidden ? keyOf(settings.startList) : NO_LIST,
   };
 }
@@ -49,5 +55,5 @@ function dropLostStartList(ids) {
 }
 
 module.exports = {
-  read: read, message: message, smartLists: smartLists, withoutHidden: withoutHidden, dropLostStartList: dropLostStartList,
+  read: read, message: message, syncMinutes: syncMinutes, smartLists: smartLists, withoutHidden: withoutHidden, dropLostStartList: dropLostStartList,
 };

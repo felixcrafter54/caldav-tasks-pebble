@@ -2,7 +2,7 @@
 
 #include <stdbool.h>
 
-// Brings the timeline up to date every hour without showing the app: the watch starts it, and its
+// Brings the timeline up to date now and then without showing the app: the watch starts it, and its
 // side on the phone does the work.
 
 // Whether this start is one of those. Then only sync_run() may follow, no window.

@@ -362,7 +362,7 @@ Pebble.addEventListener('ready', function () {
   var watch = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
   if (watch && watch.platform === 'flint') MAX_TASKS = MAX_TASKS_SMALL;
   if (watch && watch.language) localStorage.setItem(LANGUAGE, watch.language);
-  maybeHidden = sync.isTime(Date.now());
+  maybeHidden = sync.isTime(Date.now(), settings.syncMinutes(settings.read()));
   sender.send('ready', [{ READY: 1 }]);
   sendSettings();
   followTheme();

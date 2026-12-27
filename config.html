@@ -101,8 +101,16 @@
       <div id="timelineSettings" hidden>
         <label class="check"><input id="reminders" type="checkbox"><span data-text="reminders"></span></label>
         <small data-text="remindersHint"></small>
-        <label class="check"><input id="hourlySync" type="checkbox"><span data-text="hourlySync"></span></label>
-        <small data-text="hourlySyncHint"></small>
+        <label for="syncEvery" data-text="syncEvery"></label>
+        <select id="syncEvery">
+          <option value="15" data-text="syncEvery15"></option>
+          <option value="30" data-text="syncEvery30"></option>
+          <option value="60" data-text="syncEvery60"></option>
+          <option value="120" data-text="syncEvery120"></option>
+          <option value="240" data-text="syncEvery240"></option>
+          <option value="off" data-text="syncEveryOff"></option>
+        </select>
+        <small data-text="syncEveryHint"></small>
       </div>
     </div>
     <div class="extra">
@@ -166,9 +174,15 @@
         timelineHint: 'Shows open tasks with a due date in the watch’s timeline. You can complete them there, except repeating ones. It is brought up to date when you open the app.',
         reminders: 'Reminders',
         remindersHint: 'The watch reminds you when a task is due. Not for tasks without a time.',
-        hourlySync: 'Update every hour',
-        hourlySyncHint: 'Without showing the app, once you have opened it after turning this on. It has to be opened once after turning this off, too. The watch doesn’t react for up to 10 seconds then. Afterwards it shows the watchface, or the app you were using if you allow CalDAV Tasks to open apps on your watch.',
-        hourlySyncOff: 'Saved. Now open CalDAV Tasks once on the watch: until then it goes on starting the update every hour.',
+        syncEvery: 'Update in the background',
+        syncEvery15: 'Every 15 minutes',
+        syncEvery30: 'Every 30 minutes',
+        syncEvery60: 'Every hour',
+        syncEvery120: 'Every 2 hours',
+        syncEvery240: 'Every 4 hours',
+        syncEveryOff: 'Never',
+        syncEveryHint: 'Without showing the app. The watch doesn’t react for up to 10 seconds then. Afterwards it shows the watchface, or the app you were using if you allow CalDAV Tasks to open apps on your watch. Open CalDAV Tasks once on the watch after changing this.',
+        syncEveryChanged: 'Saved. Now open CalDAV Tasks once on the watch, so that it knows how often to update.',
         timelineUpdating: 'Updating the timeline…',
         myDay: 'List “My Day”',
         myDayName: 'My Day',
@@ -239,9 +253,15 @@
         timelineHint: 'Zeigt offene Aufgaben mit Fälligkeit in der Timeline der Uhr. Dort kannst du sie erledigen, außer wiederkehrende. Sie wird aktualisiert, wenn du die App öffnest.',
         reminders: 'Erinnerungen',
         remindersHint: 'Die Uhr erinnert dich, wenn eine Aufgabe fällig ist. Nicht bei Aufgaben ohne Uhrzeit.',
-        hourlySync: 'Stündlich aktualisieren',
-        hourlySyncHint: 'Ohne die App zu zeigen, sobald du sie nach dem Einschalten einmal geöffnet hast. Auch nach dem Ausschalten musst du sie einmal öffnen. Die Uhr reagiert dabei bis zu 10 Sekunden nicht. Danach zeigt sie das Zifferblatt, oder die vorher geöffnete App, wenn du CalDAV Tasks erlaubst, Apps auf deiner Uhr zu starten.',
-        hourlySyncOff: 'Gespeichert. Öffne CalDAV Tasks jetzt einmal auf der Uhr: Bis dahin startet sie die Aktualisierung weiter jede Stunde.',
+        syncEvery: 'Im Hintergrund aktualisieren',
+        syncEvery15: 'Alle 15 Minuten',
+        syncEvery30: 'Alle 30 Minuten',
+        syncEvery60: 'Jede Stunde',
+        syncEvery120: 'Alle 2 Stunden',
+        syncEvery240: 'Alle 4 Stunden',
+        syncEveryOff: 'Nie',
+        syncEveryHint: 'Ohne die App zu zeigen. Die Uhr reagiert dabei bis zu 10 Sekunden nicht. Danach zeigt sie das Zifferblatt, oder die vorher geöffnete App, wenn du CalDAV Tasks erlaubst, Apps auf deiner Uhr zu starten. Öffne CalDAV Tasks nach einer Änderung einmal auf der Uhr.',
+        syncEveryChanged: 'Gespeichert. Öffne CalDAV Tasks jetzt einmal auf der Uhr, damit sie weiß, wie oft sie aktualisieren soll.',
         timelineUpdating: 'Timeline wird aktualisiert …',
         myDay: 'Liste „Mein Tag“',
         myDayName: 'Mein Tag',
@@ -347,7 +367,7 @@
       }
     }
 
-    var EXTRAS = ['timeline', 'reminders', 'hourlySync', 'myDay', 'favorites'];
+    var EXTRAS = ['timeline', 'reminders', 'myDay', 'favorites'];
     var settings = null;
     var listRequest = 0; // counts them, to ignore answers from before the account changed
 
@@ -356,7 +376,7 @@
     function showSettings(current) {
       settings = current;
       ['touch'].concat(EXTRAS).forEach(function (id) { $(id).checked = settings[id]; });
-      ['vibration', 'theme', 'newTasks'].forEach(function (id) { $(id).value = settings[id]; });
+      ['vibration', 'theme', 'newTasks', 'syncEvery'].forEach(function (id) { $(id).value = settings[id]; });
       $('timelineSettings').hidden = !settings.timeline;
       $('settings').hidden = false;
     }
@@ -421,8 +441,9 @@
       if (!reply) return;
       showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : texts.settingsSaved);
       var told = await tellWatch();
-      // The watch plans the updates by itself, so it has to learn that there are to be none
-      if (!told && (changes.hourlySync === false || (changes.timeline === false && settings.hourlySync))) showSetting(texts.hourlySyncOff);
+      // The watch plans the updates by itself, so it has to learn how often they are to be
+      var planChanged = 'syncEvery' in changes || ('timeline' in changes && settings.syncEvery !== 'off');
+      if (!told && planChanged && (!reply.timeline || reply.timeline === 'OK')) showSetting(texts.syncEveryChanged);
     }
 
     // Whether the app is open on the watch, so that it gets the settings now
@@ -449,7 +470,7 @@
         change(changes);
       });
     });
-    ['vibration', 'theme', 'newTasks', 'startList'].forEach(function (id) {
+    ['vibration', 'theme', 'newTasks', 'syncEvery', 'startList'].forEach(function (id) {
       $(id).addEventListener('change', function () {
         var changes = {};
         changes[id] = $(id).value;

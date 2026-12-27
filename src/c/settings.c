@@ -2,6 +2,9 @@
 
 #define PERSIST_KEY 11
 
+// The shortest time the settings page offers. Less can only be left from a test version.
+#define MIN_SYNC_MINUTES 15
+
 static Settings s_settings;
 
 void settings_init(void) {
@@ -12,7 +15,7 @@ void settings_init(void) {
 
 bool settings_set(Settings settings) {
   if (settings.start_list == s_settings.start_list && settings.touch == s_settings.touch &&
-      settings.vibration == s_settings.vibration && settings.hourly_sync == s_settings.hourly_sync) {
+      settings.vibration == s_settings.vibration && settings.sync_minutes == s_settings.sync_minutes) {
     return false;
   }
   s_settings = settings;
@@ -28,8 +31,8 @@ bool settings_touch(void) {
   return s_settings.touch;
 }
 
-bool settings_hourly_sync(void) {
-  return s_settings.hourly_sync == 1;
+uint8_t settings_sync_minutes(void) {
+  return s_settings.sync_minutes >= MIN_SYNC_MINUTES ? s_settings.sync_minutes : 0;
 }
 
 bool settings_vibrate_success(void) {
