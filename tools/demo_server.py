@@ -2,15 +2,17 @@
 """A CalDAV server with made-up tasks for the store images. Only for this machine.
 
 Knows just enough CalDAV for the app and keeps everything in memory. Accepts any user and password.
-Every user has tasks of their own; POST /<user>/ brings them back to the start.
+Every user has tasks of their own; POST /<user>/ brings them back to the start. Listens on port 5232, or
+on the one given as the first argument.
 """
 import base64
+import datetime
 import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.sax.saxutils import escape
 
-PORT = 5232
+PORT = int(sys.argv[1]) if sys.argv[1:] and sys.argv[1].isdigit() else 5232
 
 # list -> [(title, completed, subtasks)]
 LISTS = {
@@ -31,13 +33,30 @@ LISTS = {
     'Holidays': [('Pack the tent', False, [])],
 }
 
+TODAY = datetime.date.today()
+
+
+def due_in(days):
+    return (TODAY + datetime.timedelta(days)).strftime('%Y%m%d')
+
+
+# title -> more properties, for the timeline, My Day and favorites
+EXTRAS = {
+    'Water the plants': ['CATEGORIES:MYDAY-%s' % TODAY, 'DUE;VALUE=DATE:' + due_in(0)],
+    'Call the dentist': ['PRIORITY:1', 'DUE;TZID=Europe/Berlin:%sT093000' % due_in(1)],
+    'Return the library books': ['CATEGORIES:FAVORITE,MYDAY-%s' % (TODAY - datetime.timedelta(1))],
+    'Plan the birthday party': ['PRIORITY:2', 'DUE:%sT160000' % due_in(2)],
+    'Prepare the slides': ['CATEGORIES:Office,MYDAY-%s' % TODAY, 'PRIORITY:1', 'DUE:%sT140000Z' % due_in(1)],
+    'Coffee': ['CATEGORIES:MYDAY-%s' % TODAY],
+}
+
 tasks = {}  # path -> [etag, iCalendar text]
 
 
 def ical(uid, title, number, done, parent=None):
     lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//demo//EN', 'BEGIN:VTODO', 'UID:' + uid,
              'SUMMARY:' + title, 'CREATED:20260101T0000%02dZ' % number,
-             'X-APPLE-SORT-ORDER:%d' % number]
+             'X-APPLE-SORT-ORDER:%d' % number] + EXTRAS.get(title, [])
     if parent:
         lines.append('RELATED-TO:' + parent)
     if done:
