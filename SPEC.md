@@ -196,7 +196,8 @@ Off by default. Uses only standard properties, so it works with tasks from any a
    task, start dictation. If saving fails, Select sends the same text again.
 
 ## Settings
-The settings page saves each one at once. The plugin keeps them in `localStorage` (`settings`), which
+The settings page shows them once an account is set up, and folds the account away then. It saves each one at
+once, says so at the bottom of the screen, and takes a change back if saving fails. The plugin keeps them in `localStorage` (`settings`), which
 PebbleKit JS shares and sends on to the watch: when the app starts, and at once if it is open. The
 watch keeps the last ones for the next start.
 
@@ -209,7 +210,7 @@ watch keeps the last ones for the next start.
 | Due tasks in the timeline | off, on | Plugin. |
 | Reminders | on, off | Plugin. Shown only with the timeline on. |
 | Update in the background | every hour, 15 or 30 minutes, 2 or 4 hours, never | Watch, only with the timeline on. |
-| Minute of the hour | 37, or any other | Watch, for these updates. Shown only if they are an hour or more apart. PebbleKit JS sends it in UTC, since some time zones are half an hour off. |
+| At minute | 37, or any other | Watch, for these updates. Shown only if they are an hour or more apart. PebbleKit JS sends it in UTC, since some time zones are half an hour off. |
 | My Day, Favorites | off, on | PebbleKit JS shows them, the plugin fills them. |
 | Open at start | all lists, one that isn't hidden, or a smart list that is on | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
 | Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |

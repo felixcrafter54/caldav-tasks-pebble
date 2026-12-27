@@ -5,53 +5,93 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CalDAV Tasks</title>
   <style>
-    :root { color-scheme: light dark; }
+    :root { color-scheme: light dark; --page: #f1f3f2; --card: #fff; --text: #1a1c1b; --soft: #5b625e; --line: #dfe3e1;
+            --field: #8b938f; --accent: #1f6f4a; --off: #8b938f; --toast: #26302b; }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #101211; --card: #1d201e; --text: #eceeed; --soft: #a5ada9; --line: #323734;
+              --field: #6f7773; --accent: #2f9565; --off: #6f7773; --toast: #38443e; }
+    }
     * { box-sizing: border-box; }
-    body { font: 1rem/1.45 system-ui, sans-serif; max-width: 34rem; margin: 0 auto;
-           padding: clamp(1rem, 5vw, 2rem);
-           padding-bottom: calc(2rem + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
-    h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
-    p { margin: 0 0 .5rem; }
-    label { display: block; font-size: .9rem; font-weight: 600; margin: 1.1rem 0 .4rem; }
-    input { display: block; width: 100%; min-height: 3rem; padding: .7rem .8rem; font: inherit; color: inherit;
-            background: transparent; border: 1px solid rgba(128,128,128,.6); border-radius: .5rem; }
-    h2 { font-size: 1.15rem; margin: 2.2rem 0 0; }
-    select { display: block; width: 100%; min-height: 3rem; padding: .7rem .8rem; font: inherit; color: inherit;
-             background-color: Canvas; border: 1px solid rgba(128,128,128,.6); border-radius: .5rem; }
-    fieldset { margin: 1.1rem 0 0; padding: 0; border: 0; min-width: 0; }
-    legend { padding: 0; font-size: .9rem; font-weight: 600; }
-    label.check { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; margin: 0;
-                  font-size: 1rem; font-weight: 400; }
-    label.check input { flex: none; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; accent-color: #1f6f4a; }
-    #touchRow, #httpRow, .extra { margin-top: .8rem; }
-    small { display: block; margin-top: .4rem; opacity: .75; }
+    body { font: 1rem/1.4 system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem;
+           padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); overflow-wrap: anywhere;
+           background: var(--page); color: var(--text); }
+    html { background: var(--page); }
+    h1 { font-size: 1.5rem; margin: 0 .25rem .6rem; }
+    h2 { font-size: .9rem; margin: 1.6rem .25rem .5rem; color: var(--accent); }
+    p { margin: 0 .25rem .5rem; }
+    small { display: block; font-size: .85rem; color: var(--soft); }
+    /* A card per topic, with a row per setting: its name on the left, the control on the right */
+    .card { margin: 0; padding: 0; list-style: none; background: var(--card); border-radius: 1rem; overflow: hidden; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem;
+           padding: .7rem 1rem; border-top: 1px solid var(--line); }
+    .card > .row:first-child { border-top: 0; }
+    .row > span { flex: 1; min-width: 0; }
+    .row small { margin-top: .15rem; }
+    .note { padding: .7rem 1rem .9rem; border-top: 1px solid var(--line); }
+    input, select, button { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 3.1rem; height: 1.8rem;
+                           margin: 0; border-radius: 1rem; background: var(--off); transition: background .15s; }
+    input[type=checkbox]::before { content: ''; position: absolute; top: .2rem; left: .2rem; width: 1.4rem; height: 1.4rem;
+                                   border-radius: 50%; background: #fff; transition: transform .15s; }
+    input[type=checkbox]:checked { background: var(--accent); }
+    input[type=checkbox]:checked::before { transform: translateX(1.3rem); }
+    /* The value and an arrow; the phone shows the choices */
+    /* The name wraps before the value is cut off, but not within a word */
+    .row > label { flex: 0 1000 auto; overflow-wrap: break-word; }
+    .row > .select { position: relative; flex: 0 1 auto; margin: -.35rem 0; max-width: 58%; }
+    .select::after { content: ''; position: absolute; right: .2rem; top: 50%; width: .45rem; height: .45rem; margin-top: -.4rem;
+                     border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
+    select { appearance: none; -webkit-appearance: none; display: block; width: 100%; min-height: 2.75rem; padding: 0 1.3rem 0 .4rem;
+             border: 0; border-radius: .5rem; background: var(--card); color: var(--soft); text-align: right; text-align-last: right;
+             text-overflow: ellipsis; }
+    summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; padding: .7rem 1rem;
+              cursor: pointer; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: ''; flex: none; width: .5rem; height: .5rem; margin: -.3rem .3rem 0 0; border: solid var(--soft);
+                     border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    details[open] summary::after { margin-top: .3rem; transform: rotate(-135deg); }
+    summary strong { display: block; }
+    form { padding: 0 1rem 1rem; }
+    form > label { display: block; font-size: .9rem; font-weight: 600; margin: 1rem 0 .35rem; }
+    form > label:first-child { margin-top: .2rem; }
+    form > input { display: block; width: 100%; min-height: 3rem; padding: .7rem .8rem; background: transparent;
+                   border: 1px solid var(--field); border-radius: .6rem; }
+    form .row { padding: .7rem 0; border: 0; }
+    #hint { margin-top: .4rem; }
     /* Side by side where both fit, below each other where they don't */
-    .buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; }
-    button { flex: 1 1 auto; min-height: 3rem; padding: 0 1.1rem; border: 0; border-radius: .5rem;
-             font: inherit; font-weight: 600; background: #1f6f4a; color: #fff; }
+    .buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
+    button { flex: 1 1 auto; min-height: 3rem; padding: 0 1.1rem; border: 0; border-radius: .6rem;
+             font-weight: 600; background: #1f6f4a; color: #fff; }
     button:active { filter: brightness(.85); }
     button.secondary { background: rgba(128,128,128,.22); color: inherit; }
     button:disabled { opacity: .5; }
-    #timelineSettings { margin: .8rem 0 0 2rem; }
-    #timelineSettings small + label { margin-top: .6rem; }
-    #message, #settingsMessage { margin-top: 1.25rem; }
-    #steps { list-style: none; margin: .75rem 0 0; padding: 0; }
-    #steps li { padding: .65rem 0; border-top: 1px solid rgba(128,128,128,.35); }
+    #message { margin: 1rem .25rem 0; }
+    #message:empty, #steps:empty { margin: 0; }
+    #steps { margin-top: .75rem; }
+    #steps li { padding: .7rem 1rem; border-top: 1px solid var(--line); }
+    #steps li:first-child { border-top: 0; }
     #steps strong { display: block; }
+    /* Always on the screen, wherever the setting is that was changed */
+    #settingsMessage { position: sticky; bottom: calc(1rem + env(safe-area-inset-bottom)); margin: 1rem 0 0; }
+    #settingsMessage:not(:empty) { padding: .8rem 1rem; border-radius: .8rem; background: var(--toast); color: #fff;
+                                   box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <h1>CalDAV Tasks</h1>
-  <p data-text="intro"></p>
+  <p id="intro" data-text="intro"></p>
 
+  <details id="account" class="card" open>
+  <summary><span><strong data-text="account"></strong><small id="accountName"></small></span></summary>
   <form id="form">
     <label for="url" data-text="address"></label>
     <input id="url" type="text" inputmode="url" autocapitalize="none" autocomplete="off"
            spellcheck="false" placeholder="https://cal.example.com">
     <div id="httpRow" hidden>
-      <label class="check"><input id="allowHttp" type="checkbox"><span data-text="allowHttp"></span></label>
-      <small data-text="allowHttpHint"></small>
+      <label class="row"><span><span data-text="allowHttp"></span><small data-text="allowHttpHint"></small></span><input id="allowHttp" type="checkbox" role="switch"></label>
     </div>
 
     <label for="user" data-text="user"></label>
@@ -66,74 +106,78 @@
       <button id="signOut" class="secondary" type="button" data-text="signOut" hidden></button>
     </div>
   </form>
+  </details>
 
   <p id="message" role="status"></p>
-  <ul id="steps"></ul>
+  <ul id="steps" class="card"></ul>
 
   <section id="settings" hidden>
     <h2 data-text="onTheWatch"></h2>
-    <label id="touchRow" class="check"><input id="touch" type="checkbox"><span data-text="touch"></span></label>
-    <small data-text="touchHint"></small>
+    <div class="card">
+      <label class="row"><span><span data-text="touch"></span><small data-text="touchHint"></small></span><input id="touch" type="checkbox" role="switch"></label>
+      <div class="row">
+        <label for="vibration" data-text="vibration"></label>
+        <span class="select"><select id="vibration">
+          <option value="all" data-text="vibrationAll"></option>
+          <option value="errors" data-text="vibrationErrors"></option>
+          <option value="off" data-text="vibrationOff"></option>
+        </select></span>
+      </div>
+      <div class="row">
+        <label for="theme" data-text="theme"></label>
+        <span class="select"><select id="theme">
+          <option value="watch" data-text="themeWatch"></option>
+          <option value="light" data-text="themeLight"></option>
+          <option value="dark" data-text="themeDark"></option>
+        </select></span>
+      </div>
+    </div>
 
-    <label for="vibration" data-text="vibration"></label>
-    <select id="vibration">
-      <option value="all" data-text="vibrationAll"></option>
-      <option value="errors" data-text="vibrationErrors"></option>
-      <option value="off" data-text="vibrationOff"></option>
-    </select>
-
-    <label for="theme" data-text="theme"></label>
-    <select id="theme">
-      <option value="watch" data-text="themeWatch"></option>
-      <option value="light" data-text="themeLight"></option>
-      <option value="dark" data-text="themeDark"></option>
-    </select>
-
-    <label for="newTasks" data-text="newTasks"></label>
-    <select id="newTasks">
-      <option value="top" data-text="newTasksTop"></option>
-      <option value="bottom" data-text="newTasksBottom"></option>
-    </select>
-
-    <div class="extra">
-      <label class="check"><input id="timeline" type="checkbox"><span data-text="timeline"></span></label>
-      <small data-text="timelineHint"></small>
+    <h2 data-text="timelineTitle"></h2>
+    <div class="card">
+      <label class="row"><span><span data-text="timeline"></span><small data-text="timelineHint"></small></span><input id="timeline" type="checkbox" role="switch"></label>
       <div id="timelineSettings" hidden>
-        <label class="check"><input id="reminders" type="checkbox"><span data-text="reminders"></span></label>
-        <small data-text="remindersHint"></small>
+      <label class="row"><span><span data-text="reminders"></span><small data-text="remindersHint"></small></span><input id="reminders" type="checkbox" role="switch"></label>
+      <div class="row">
         <label for="syncEvery" data-text="syncEvery"></label>
-        <select id="syncEvery">
+        <span class="select"><select id="syncEvery">
           <option value="15" data-text="syncEvery15"></option>
           <option value="30" data-text="syncEvery30"></option>
           <option value="60" data-text="syncEvery60"></option>
           <option value="120" data-text="syncEvery120"></option>
           <option value="240" data-text="syncEvery240"></option>
           <option value="off" data-text="syncEveryOff"></option>
-        </select>
-        <div id="syncMinuteRow">
-          <label for="syncMinute" data-text="syncMinute"></label>
-          <select id="syncMinute"></select>
-        </div>
-        <small data-text="syncEveryHint"></small>
+        </select></span>
+      </div>
+      <div class="row" id="syncMinuteRow">
+        <label for="syncMinute" data-text="syncMinute"></label>
+        <span class="select"><select id="syncMinute"></select></span>
+      </div>
+      <small id="syncEveryHint" class="note" data-text="syncEveryHint"></small>
       </div>
     </div>
-    <div class="extra">
-      <label class="check"><input id="myDay" type="checkbox"><span data-text="myDay"></span></label>
-      <small data-text="myDayHint"></small>
-    </div>
-    <div class="extra">
-      <label class="check"><input id="favorites" type="checkbox"><span data-text="favorites"></span></label>
-      <small data-text="favoritesHint"></small>
+
+    <h2 data-text="listsTitle"></h2>
+    <div class="card">
+      <label class="row"><span><span data-text="myDay"></span><small data-text="myDayHint"></small></span><input id="myDay" type="checkbox" role="switch"></label>
+      <label class="row"><span><span data-text="favorites"></span><small data-text="favoritesHint"></small></span><input id="favorites" type="checkbox" role="switch"></label>
+      <small id="markHint" class="note" data-text="markHint"></small>
+      <div class="row">
+        <label for="newTasks" data-text="newTasks"></label>
+        <span class="select"><select id="newTasks">
+          <option value="top" data-text="newTasksTop"></option>
+          <option value="bottom" data-text="newTasksBottom"></option>
+        </select></span>
+      </div>
+      <div class="row" id="startRow">
+        <label for="startList" data-text="startList"></label>
+        <span class="select"><select id="startList"></select></span>
+      </div>
     </div>
 
-    <div id="listSettings" hidden>
-      <label for="startList" data-text="startList"></label>
-      <select id="startList"></select>
-
-      <fieldset>
-        <legend data-text="shownLists"></legend>
-        <div id="shownLists"></div>
-      </fieldset>
+    <div id="listSettings" role="group" aria-labelledby="shownTitle" hidden>
+      <h2 id="shownTitle" data-text="shownLists"></h2>
+      <div id="shownLists" class="card"></div>
     </div>
     <p id="settingsMessage" role="status"></p>
   </section>
@@ -143,6 +187,7 @@
     var TEXTS = {
       en: {
         intro: 'Connect your watch to your CalDAV server.',
+        account: 'Account',
         address: 'Server address',
         allowHttp: 'Connect without encryption',
         allowHttpHint: 'With http://, others in the same network or on the way to the server can read your password and tasks. Use it only in a network you trust.',
@@ -174,6 +219,8 @@
         newTasks: 'Add new tasks',
         newTasksTop: 'At the top',
         newTasksBottom: 'At the bottom',
+        timelineTitle: 'Timeline',
+        listsTitle: 'Lists and tasks',
         timeline: 'Due tasks in the timeline',
         timelineHint: 'Shows open tasks with a due date in the watch’s timeline. You can complete them there, except repeating ones. It is brought up to date when you open the app.',
         reminders: 'Reminders',
@@ -185,22 +232,24 @@
         syncEvery120: 'Every 2 hours',
         syncEvery240: 'Every 4 hours',
         syncEveryOff: 'Never',
-        syncMinute: 'Minute of the hour',
-        syncEveryHint: 'Without showing the app. The watch doesn’t react for about 8 seconds then. If an app was open, it opens again afterwards if you allow CalDAV Tasks to open apps on your watch. Open CalDAV Tasks once on the watch after changing this.',
+        syncMinute: 'At minute',
+        syncEveryHint: 'Without showing the app. The watch doesn’t react for about 8 seconds then. An app that was open starts again afterwards if you allow CalDAV Tasks to open apps on your watch.',
         syncEveryChanged: 'Saved. Now open CalDAV Tasks once on the watch, so that it knows when to update.',
         timelineUpdating: 'Updating the timeline…',
         myDay: 'List “My Day”',
         myDayName: 'My Day',
-        myDayHint: 'Tasks from all lists that are due today, or that your task app marked for today with the category MYDAY-YYYY-MM-DD. You can also mark a task on the watch: open it and press Up.',
+        myDayHint: 'Tasks from all lists that are due today, or that your task app marked for today with the category MYDAY-YYYY-MM-DD.',
+        markHint: 'To mark a task on the watch, open it and press Up.',
         favorites: 'List “Favorites”',
         favoritesName: 'Favorites',
-        favoritesHint: 'Tasks from all lists with a high priority (1 to 4) or the category FAVORITE. You can also mark a task on the watch: open it and press Up.',
+        favoritesHint: 'Tasks from all lists with a high priority (1 to 4) or the category FAVORITE.',
         startList: 'Open at start',
         allLists: 'All lists',
         shownLists: 'Lists shown on the watch',
         loadingLists: 'Loading your lists…',
         oneList: 'At least one list has to stay.',
         settingsSaved: 'Saved.',
+        notSaved: 'Not saved. ',
         GET: 'Reach the server (GET)',
         PROPFIND: 'Find lists (PROPFIND)',
         REPORT: 'Read tasks (REPORT)',
@@ -223,6 +272,7 @@
       },
       de: {
         intro: 'Verbinde die Uhr mit deinem CalDAV-Server.',
+        account: 'Konto',
         address: 'Server-Adresse',
         allowHttp: 'Unverschlüsselt verbinden',
         allowHttpHint: 'Mit http:// können andere im selben Netzwerk oder auf dem Weg zum Server dein Passwort und deine Aufgaben mitlesen. Nutze es nur in einem Netzwerk, dem du vertraust.',
@@ -254,6 +304,8 @@
         newTasks: 'Neue Aufgaben einfügen',
         newTasksTop: 'Oben',
         newTasksBottom: 'Unten',
+        timelineTitle: 'Timeline',
+        listsTitle: 'Listen und Aufgaben',
         timeline: 'Fällige Aufgaben in der Timeline',
         timelineHint: 'Zeigt offene Aufgaben mit Fälligkeit in der Timeline der Uhr. Dort kannst du sie erledigen, außer wiederkehrende. Sie wird aktualisiert, wenn du die App öffnest.',
         reminders: 'Erinnerungen',
@@ -265,22 +317,24 @@
         syncEvery120: 'Alle 2 Stunden',
         syncEvery240: 'Alle 4 Stunden',
         syncEveryOff: 'Nie',
-        syncMinute: 'Minute in der Stunde',
-        syncEveryHint: 'Ohne die App zu zeigen. Die Uhr reagiert dabei etwa 8 Sekunden nicht. War eine App offen, öffnet sie sich danach wieder, wenn du CalDAV Tasks erlaubst, Apps auf deiner Uhr zu starten. Öffne CalDAV Tasks nach einer Änderung einmal auf der Uhr.',
+        syncMinute: 'Zur Minute',
+        syncEveryHint: 'Ohne die App zu zeigen. Die Uhr reagiert dabei etwa 8 Sekunden nicht. Eine offene App startet danach neu, wenn du CalDAV Tasks erlaubst, Apps auf deiner Uhr zu öffnen.',
         syncEveryChanged: 'Gespeichert. Öffne CalDAV Tasks jetzt einmal auf der Uhr, damit sie weiß, wann sie aktualisieren soll.',
         timelineUpdating: 'Timeline wird aktualisiert …',
         myDay: 'Liste „Mein Tag“',
         myDayName: 'Mein Tag',
-        myDayHint: 'Aufgaben aus allen Listen, die heute fällig sind oder die deine Aufgaben-App mit der Kategorie MYDAY-JJJJ-MM-TT für heute markiert hat. Auf der Uhr kannst du eine Aufgabe auch selbst markieren: Öffne sie und drücke die obere Taste.',
+        myDayHint: 'Aufgaben aus allen Listen, die heute fällig sind oder die deine Aufgaben-App mit der Kategorie MYDAY-JJJJ-MM-TT für heute markiert hat.',
+        markHint: 'Auf der Uhr markierst du eine Aufgabe so: Öffne sie und drücke die obere Taste.',
         favorites: 'Liste „Favoriten“',
         favoritesName: 'Favoriten',
-        favoritesHint: 'Aufgaben aus allen Listen mit hoher Priorität (1 bis 4) oder der Kategorie FAVORITE. Auf der Uhr kannst du eine Aufgabe auch selbst markieren: Öffne sie und drücke die obere Taste.',
+        favoritesHint: 'Aufgaben aus allen Listen mit hoher Priorität (1 bis 4) oder der Kategorie FAVORITE.',
         startList: 'Beim Start öffnen',
         allLists: 'Alle Listen',
         shownLists: 'Listen auf der Uhr',
         loadingLists: 'Deine Listen werden geladen …',
         oneList: 'Mindestens eine Liste muss bleiben.',
         settingsSaved: 'Gespeichert.',
+        notSaved: 'Nicht gespeichert. ',
         GET: 'Server erreichen (GET)',
         PROPFIND: 'Listen suchen (PROPFIND)',
         REPORT: 'Aufgaben lesen (REPORT)',
@@ -347,6 +401,11 @@
       $('user').value = account.user;
       $('password').value = '';
       $('hint').hidden = $('signOut').hidden = !account.configured;
+      // Once it is set up, the settings are what the page is opened for
+      $('intro').hidden = account.configured;
+      $('settings').hidden = !account.configured;
+      $('account').open = !account.configured;
+      $('accountName').textContent = account.configured ? account.user + ' · ' + account.url.replace(/^https:\/\/|\/$/gi, '') : '';
     }
 
     // The plugin's answer, or null after passing the reason to showError
@@ -379,19 +438,22 @@
 
     function showSetting(text) { $('settingsMessage').textContent = text; }
 
+    function showSaved() {
+      showSetting(texts.settingsSaved);
+      setTimeout(function () { if ($('settingsMessage').textContent === texts.settingsSaved) showSetting(''); }, 3000);
+    }
+
     function showSettings(current) {
       settings = current;
       ['touch'].concat(EXTRAS).forEach(function (id) { $(id).checked = settings[id]; });
-      ['vibration', 'theme', 'newTasks', 'syncEvery'].forEach(function (id) { $(id).value = settings[id]; });
-      $('syncMinute').value = settings.syncMinute;
+      ['vibration', 'theme', 'newTasks', 'syncEvery', 'syncMinute'].forEach(function (id) { $(id).value = settings[id]; });
       $('timelineSettings').hidden = !settings.timeline;
-      showSyncMinute();
-      $('settings').hidden = false;
-    }
-
-    // More often than every hour, there would be several of them
-    function showSyncMinute() {
-      $('syncMinuteRow').hidden = !(Number($('syncEvery').value) >= 60);
+      $('markHint').hidden = !settings.myDay && !settings.favorites;
+      // More often than every hour, there would be several minutes
+      $('syncMinuteRow').hidden = !(Number(settings.syncEvery) >= 60);
+      $('syncEveryHint').hidden = settings.syncEvery === 'off';
+      $('shownLists').querySelectorAll('input').forEach(function (box) { box.checked = !settings.hiddenLists.includes(box.value); });
+      showStartLists();
     }
 
     function option(value, text) {
@@ -404,33 +466,33 @@
     // null while the lists aren't known
     function showLists(lists) {
       listRequest++;
-      $('listSettings').hidden = !lists || !lists.length;
+      $('listSettings').hidden = $('startRow').hidden = !lists || !lists.length;
       if (!lists) return;
       $('shownLists').replaceChildren();
       lists.forEach(function (list) {
         var row = document.createElement('label');
         var box = document.createElement('input');
         var name = document.createElement('span');
-        row.className = 'check';
+        row.className = 'row';
         box.type = 'checkbox';
+        box.setAttribute('role', 'switch');
         box.value = list.id;
-        box.checked = !settings.hiddenLists.includes(list.id);
         name.textContent = list.name;
-        row.append(box, name);
+        row.append(name, box);
         $('shownLists').append(row);
       });
-      showStartLists(settings.startList);
+      showSettings(settings);
     }
 
     // Offers only the lists that are shown on the watch
-    function showStartLists(selected) {
+    function showStartLists() {
       $('startList').replaceChildren(option('', texts.allLists));
       if (settings.myDay) $('startList').append(option('my-day', texts.myDayName));
       if (settings.favorites) $('startList').append(option('favorites', texts.favoritesName));
       $('shownLists').querySelectorAll('input').forEach(function (box) {
         if (box.checked) $('startList').append(option(box.value, box.parentNode.textContent));
       });
-      $('startList').value = selected;
+      $('startList').value = settings.startList;
       if ($('startList').selectedIndex < 0) $('startList').value = ''; // hidden, or it no longer exists
     }
 
@@ -447,12 +509,21 @@
 
     // Saves at once. The watch gets it now if the app is open there, else when it is next.
     async function change(changes) {
-      Object.assign(settings, changes);
+      var before = settings;
+      showSettings(Object.assign({}, settings, changes));
       // Takes a while, since it loads every list
-      if (settings.timeline && ('timeline' in changes || 'reminders' in changes || 'hiddenLists' in changes)) showSetting(texts.timelineUpdating);
-      var reply = await send({ type: 'settings', settings: changes }, showSetting);
-      if (!reply) return;
-      showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : texts.settingsSaved);
+      var updating = settings.timeline && ('timeline' in changes || 'reminders' in changes || 'hiddenLists' in changes);
+      showSetting(updating ? texts.timelineUpdating : '');
+      var reply = await send({ type: 'settings', settings: changes }, function (text) { showSetting(texts.notSaved + text); });
+      if (!reply) {
+        // Only these: others may have been changed since
+        var old = {};
+        Object.keys(changes).forEach(function (key) { old[key] = before[key]; });
+        showSettings(Object.assign({}, settings, old));
+        return;
+      }
+      if (reply.timeline && reply.timeline !== 'OK') showSetting(errorText({ code: reply.timeline }));
+      else showSaved();
       var told = await tellWatch();
       // The watch plans the updates by itself, so it has to learn when they are to be
       var planChanged = 'syncEvery' in changes || 'syncMinute' in changes || ('timeline' in changes && settings.syncEvery !== 'off');
@@ -475,11 +546,8 @@
       $(id).addEventListener('change', function () {
         var changes = {};
         changes[id] = $(id).checked;
-        settings[id] = $(id).checked;
-        $('timelineSettings').hidden = !settings.timeline;
         // A list that is off can't be opened at the start, the plugin sees to that too
-        if (!settings[id] && settings.startList === { myDay: 'my-day', favorites: 'favorites' }[id]) settings.startList = '';
-        showStartLists(settings.startList);
+        if (!$(id).checked && settings.startList === { myDay: 'my-day', favorites: 'favorites' }[id]) changes.startList = '';
         change(changes);
       });
     });
@@ -490,7 +558,6 @@
         change(changes);
       });
     });
-    $('syncEvery').addEventListener('change', showSyncMinute);
     $('syncMinute').addEventListener('change', function () { change({ syncMinute: Number($('syncMinute').value) }); });
     $('shownLists').addEventListener('change', function (event) {
       var boxes = Array.from($('shownLists').querySelectorAll('input'));
@@ -499,11 +566,8 @@
         showSetting(texts.oneList);
         return;
       }
-      showStartLists($('startList').value);
-      change({
-        startList: $('startList').value,
-        hiddenLists: boxes.filter(function (box) { return !box.checked; }).map(function (box) { return box.value; }),
-      });
+      var hidden = boxes.filter(function (box) { return !box.checked; }).map(function (box) { return box.value; });
+      change({ startList: hidden.includes(settings.startList) ? '' : settings.startList, hiddenLists: hidden });
     });
 
     document.documentElement.lang = language;
@@ -523,8 +587,10 @@
       showSteps(reply.steps);
       showLists(reply.lists);
       showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : '');
-      if (!reply.steps.every(function (step) { return step.ok; })) show(texts.incomplete);
-      else show(reply.lists.length ? texts.connected + reply.lists.map(function (list) { return list.name; }).join(', ') : texts.connectedNoLists);
+      if (!reply.steps.every(function (step) { return step.ok; })) {
+        $('account').open = true;
+        show(texts.incomplete);
+      } else show(reply.lists.length ? texts.connected + reply.lists.map(function (list) { return list.name; }).join(', ') : texts.connectedNoLists);
     });
 
     $('signOut').addEventListener('click', async function () {
