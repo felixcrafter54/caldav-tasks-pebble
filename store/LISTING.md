@@ -6,7 +6,7 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | --- | --- |
 | App name | CalDAV Tasks |
 | Category | Tools & Utilities |
-| Version | 1.2.0 |
+| Version | 1.3.0 |
 | Platforms | gabbro (Pebble Round 2), emery (Pebble Time 2), flint (Pebble 2 Duo) |
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
@@ -28,6 +28,8 @@ Check off your tasks right from your wrist. CalDAV Tasks shows the task lists fr
 - Add tasks by voice
 - All your lists, with progress for tasks that have subtasks
 - Completed something by mistake? Find it again and mark it as open
+- Due tasks in your watch's timeline, with reminders, if you turn it on
+- Optional lists for My Day and your favorites, and you can mark tasks for them on the watch
 - Matches your watch's dark mode and accent color
 - Make it yours: start list, hidden lists, vibration and more
 - In English and German
@@ -39,7 +41,7 @@ PRIVACY
 Your phone talks directly to your server. Your password is kept in the phone's secure storage and is only sent to the server you enter. Voice input is turned into text by Pebble's own dictation.
 
 NOT INCLUDED
-Due dates, deleting tasks, changes while offline, more than one account.
+Changing due dates, deleting tasks, changes while offline, more than one account.
 
 ---
 
@@ -51,6 +53,8 @@ Hake deine Aufgaben direkt am Handgelenk ab. CalDAV Tasks zeigt die Aufgabenlist
 - Aufgaben per Sprache hinzufügen
 - Alle deine Listen, mit Fortschritt bei Aufgaben mit Unteraufgaben
 - Aus Versehen erledigt? Wiederfinden und als offen markieren
+- Fällige Aufgaben in der Timeline deiner Uhr, mit Erinnerungen, wenn du das einschaltest
+- Auf Wunsch Listen für „Mein Tag“ und deine Favoriten, und Aufgaben dafür direkt auf der Uhr markieren
 - Passt sich Dunkelmodus und Akzentfarbe deiner Uhr an
 - Nach deinem Geschmack: Startliste, ausgeblendete Listen, Vibration und mehr
 - Auf Deutsch und Englisch
@@ -62,7 +66,25 @@ DATENSCHUTZ
 Dein Handy spricht direkt mit deinem Server. Dein Passwort liegt im sicheren Speicher des Handys und geht nur an den Server, den du einträgst. Spracheingaben wandelt die Diktierfunktion von Pebble in Text um.
 
 NICHT ENTHALTEN
-Fälligkeitsdaten, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
+Fälligkeitsdaten ändern, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
+```
+
+## Release notes for 1.3.0
+
+```text
+New, all off until you turn it on in the settings:
+- Due tasks in the timeline: with reminders, and you can complete tasks there. Updated in the background as often as you choose; the watch doesn't react for about 8 seconds then.
+- My Day: tasks from all lists that are due today or marked for today
+- Favorites: tasks from all lists with a high priority
+- Mark tasks on the watch: open a task and press Up
+For the timeline, the Pebble app asks for permission. If you also allow opening apps, the app you were using opens again after an update in the background.
+
+Neu, alles aus, bis du es in den Einstellungen einschaltest:
+- Fällige Aufgaben in der Timeline: mit Erinnerungen, und du kannst Aufgaben dort erledigen. Wird so oft im Hintergrund aktualisiert, wie du möchtest; die Uhr reagiert dabei etwa 8 Sekunden nicht.
+- Mein Tag: Aufgaben aus allen Listen, die heute fällig oder für heute markiert sind
+- Favoriten: Aufgaben aus allen Listen mit hoher Priorität
+- Aufgaben auf der Uhr markieren: Öffne eine Aufgabe und drücke die obere Taste
+Für die Timeline fragt die Pebble-App nach der Erlaubnis. Erlaubst du auch das Öffnen von Apps, öffnet sich nach einer Aktualisierung im Hintergrund wieder die App, die du gerade benutzt hast.
 ```
 
 ## Release notes for 1.2.0
@@ -120,6 +142,8 @@ First release. / Erste Version.
 | `ReadTasks`, `WriteTasks` | yes | Defined by the app's own plugin. They keep other apps from the tasks unless the user agrees. |
 | `InvokeAction` | yes | The watchapp opens lists and saves changes through the plugin's actions. |
 | `ReadWatchSettings` | no | Dark mode and accent color. Without it the app is light with the default accent color. |
+| `Timeline` | no | Show tasks with a due date in the timeline, if the user turns that on. |
+| `LaunchApps` | no | Go back to the app that was open before an update in the background. |
 
 Dictation needs no permission: `WatchMicrophone` is only for apps that record audio themselves.
 

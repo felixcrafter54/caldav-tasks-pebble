@@ -63,7 +63,7 @@ These are off until you turn them on in the settings.
 With Favorites or My Day on, you can also mark a task on the watch: open it and press Up. The star or the sun
 is filled if the task is marked. Subtasks can't be marked, and tasks due today are in My Day anyway.
 
-CalDAV Tasks only reads these markers. You set them in your task app.
+A favorite marked on the watch gets the priority 1; taking it back removes a high priority and the category.
 
 ## Privacy
 
