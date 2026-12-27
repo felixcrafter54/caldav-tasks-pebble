@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Records the GIFs and the screenshot of completed tasks for the store.
+"""Records the GIFs and the screenshots of the lists and of marking a task for the store.
 
 Needs the Python of pebble-tool, for example ~/.local/share/uv/tools/pebble-tool/bin/python. Start
 tools/demo_server.py and set it as the server in the app on each emulator: http://localhost:5232, the
-platform (such as emery) as the user, any password. Run `pebble build`, then this. The emulators are
-recorded at the same time.
+platform (such as emery) as the user, any password. Turn on My Day and Favorites there, too. Run
+`pebble build`, then this. The emulators are recorded at the same time.
 """
 import json
 import os
@@ -145,33 +145,65 @@ def save_gif(frames, path):
     print(os.path.basename(path), len(images), 'frames,', os.path.getsize(path) // 1024, 'KB')
 
 
-def open_home(platform):
-    """Starts the app anew, so that it shows nothing from the last recording, and opens a list."""
+def open_app(platform):
+    """Starts the app anew, so that it shows nothing from the last recording."""
     urllib.request.urlopen(urllib.request.Request('http://localhost:5232/%s/' % platform, b'')).close()
     with installing:
         subprocess.run(['pebble', 'install', '--emulator', platform], cwd=ROOT, check=True,
                        stdout=subprocess.DEVNULL)
     time.sleep(3)
-    emulator = Emulator(platform)
+    return Emulator(platform)
+
+
+def open_home(emulator):
+    """Opens the list the app starts on, the first one of the server."""
     emulator.press(BUTTONS.Select)
     time.sleep(4)
     return emulator
 
 
-def record(platform):
+def move(emulator, button, rows):
+    for _ in range(rows):
+        emulator.press(button)
+        time.sleep(1)
+
+
+def save_picture(emulator, path):
+    as_on_watch(emulator.screen()).save(path, optimize=True, transparency=OUTSIDE)
+    print(os.path.basename(path))
+
+
+def record_gifs(platform):
     path = os.path.join(SCREENSHOTS, platform)
-    complete = open_home(platform).record(COMPLETE)
-    emulator = open_home(platform)
-    subtasks = emulator.record(SUBTASKS)
-    for _ in range(6):
-        emulator.press(BUTTONS.Down)
-        time.sleep(.5)
-    emulator.press(BUTTONS.Select)
-    time.sleep(4)
-    completed = as_on_watch(emulator.screen())
-    completed.save(path + '_4_completed.png', optimize=True, transparency=OUTSIDE)
+    complete = open_home(open_app(platform)).record(COMPLETE)
+    subtasks = open_home(open_app(platform)).record(SUBTASKS)
     save_gif(complete, path + '_1_complete.gif')
     save_gif(subtasks, path + '_2_subtasks.gif')
+
+
+def take_pictures(platform):
+    path = os.path.join(SCREENSHOTS, platform)
+    # My Day is the first row, Favorites the second. The selected row is in the middle of a round display, so
+    # there the second one leaves less of it empty.
+    row = 1 if platform == 'gabbro' else 0
+    emulator = open_app(platform)
+    time.sleep(3)
+    move(emulator, BUTTONS.Up, 2 - row)
+    save_picture(emulator, path + '_3_lists.png')
+    move(emulator, BUTTONS.Down, 2 - row)
+    open_home(emulator)
+    emulator.press(BUTTONS.Select)  # a favorite already
+    time.sleep(2)
+    move(emulator, BUTTONS.Up, 2)
+    emulator.press(BUTTONS.Select)  # marks it for My Day
+    time.sleep(3)
+    move(emulator, BUTTONS.Down, row)
+    save_picture(emulator, path + '_4_mark.png')
+
+
+def record(platform):
+    record_gifs(platform)
+    take_pictures(platform)
 
 
 if __name__ == '__main__':
