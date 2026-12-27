@@ -151,7 +151,7 @@ Off by default. Uses only standard properties, so it works with tasks from any a
   from the phone, which also follows every installation: removing the app deletes its pins, but if it is
   back within seconds, the phone keeps the localStorage in which they are noted.
 - The update in the background: neither the phone nor a background worker can start it, only a wakeup of the watchapp.
-  - The watch plans the next eight, at minute 37 and in the chosen steps from there, whenever the app starts
+  - The watch plans the next eight, at the chosen minute of the hour and in the chosen steps from there, whenever the app starts
     and when the setting changes. A hidden start takes no messages, so after a change the app has to be
     opened once; the settings page says so. It goes on if the watch was off for less than eight steps; else
     after the next start. While the app is open, nothing happens then.
@@ -209,6 +209,7 @@ watch keeps the last ones for the next start.
 | Due tasks in the timeline | off, on | Plugin. |
 | Reminders | on, off | Plugin. Shown only with the timeline on. |
 | Update in the background | every hour, 15 or 30 minutes, 2 or 4 hours, never | Watch, only with the timeline on. |
+| Minute of the hour | 37, or any other | Watch, for these updates. Shown only if they are an hour or more apart. PebbleKit JS sends it in UTC, since some time zones are half an hour off. |
 | My Day, Favorites | off, on | PebbleKit JS shows them, the plugin fills them. |
 | Open at start | all lists, one that isn't hidden, or a smart list that is on | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
 | Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |

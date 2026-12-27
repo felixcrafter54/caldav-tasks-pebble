@@ -110,6 +110,10 @@
           <option value="240" data-text="syncEvery240"></option>
           <option value="off" data-text="syncEveryOff"></option>
         </select>
+        <div id="syncMinuteRow">
+          <label for="syncMinute" data-text="syncMinute"></label>
+          <select id="syncMinute"></select>
+        </div>
         <small data-text="syncEveryHint"></small>
       </div>
     </div>
@@ -181,8 +185,9 @@
         syncEvery120: 'Every 2 hours',
         syncEvery240: 'Every 4 hours',
         syncEveryOff: 'Never',
+        syncMinute: 'Minute of the hour',
         syncEveryHint: 'Without showing the app. The watch doesn’t react for about 8 seconds then. If an app was open, it opens again afterwards if you allow CalDAV Tasks to open apps on your watch. Open CalDAV Tasks once on the watch after changing this.',
-        syncEveryChanged: 'Saved. Now open CalDAV Tasks once on the watch, so that it knows how often to update.',
+        syncEveryChanged: 'Saved. Now open CalDAV Tasks once on the watch, so that it knows when to update.',
         timelineUpdating: 'Updating the timeline…',
         myDay: 'List “My Day”',
         myDayName: 'My Day',
@@ -260,8 +265,9 @@
         syncEvery120: 'Alle 2 Stunden',
         syncEvery240: 'Alle 4 Stunden',
         syncEveryOff: 'Nie',
+        syncMinute: 'Minute in der Stunde',
         syncEveryHint: 'Ohne die App zu zeigen. Die Uhr reagiert dabei etwa 8 Sekunden nicht. War eine App offen, öffnet sie sich danach wieder, wenn du CalDAV Tasks erlaubst, Apps auf deiner Uhr zu starten. Öffne CalDAV Tasks nach einer Änderung einmal auf der Uhr.',
-        syncEveryChanged: 'Gespeichert. Öffne CalDAV Tasks jetzt einmal auf der Uhr, damit sie weiß, wie oft sie aktualisieren soll.',
+        syncEveryChanged: 'Gespeichert. Öffne CalDAV Tasks jetzt einmal auf der Uhr, damit sie weiß, wann sie aktualisieren soll.',
         timelineUpdating: 'Timeline wird aktualisiert …',
         myDay: 'Liste „Mein Tag“',
         myDayName: 'Mein Tag',
@@ -377,8 +383,15 @@
       settings = current;
       ['touch'].concat(EXTRAS).forEach(function (id) { $(id).checked = settings[id]; });
       ['vibration', 'theme', 'newTasks', 'syncEvery'].forEach(function (id) { $(id).value = settings[id]; });
+      $('syncMinute').value = settings.syncMinute;
       $('timelineSettings').hidden = !settings.timeline;
+      showSyncMinute();
       $('settings').hidden = false;
+    }
+
+    // More often than every hour, there would be several of them
+    function showSyncMinute() {
+      $('syncMinuteRow').hidden = !(Number($('syncEvery').value) >= 60);
     }
 
     function option(value, text) {
@@ -441,8 +454,8 @@
       if (!reply) return;
       showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : texts.settingsSaved);
       var told = await tellWatch();
-      // The watch plans the updates by itself, so it has to learn how often they are to be
-      var planChanged = 'syncEvery' in changes || ('timeline' in changes && settings.syncEvery !== 'off');
+      // The watch plans the updates by itself, so it has to learn when they are to be
+      var planChanged = 'syncEvery' in changes || 'syncMinute' in changes || ('timeline' in changes && settings.syncEvery !== 'off');
       if (!told && planChanged && (!reply.timeline || reply.timeline === 'OK')) showSetting(texts.syncEveryChanged);
     }
 
@@ -477,6 +490,8 @@
         change(changes);
       });
     });
+    $('syncEvery').addEventListener('change', showSyncMinute);
+    $('syncMinute').addEventListener('change', function () { change({ syncMinute: Number($('syncMinute').value) }); });
     $('shownLists').addEventListener('change', function (event) {
       var boxes = Array.from($('shownLists').querySelectorAll('input'));
       if (!boxes.some(function (box) { return box.checked; })) {
@@ -495,6 +510,7 @@
     document.querySelectorAll('[data-text]').forEach(function (element) {
       element.textContent = texts[element.dataset.text];
     });
+    for (var minute = 0; minute < 60; minute++) $('syncMinute').append(option(minute, (minute < 10 ? '0' : '') + minute));
     show(texts.connecting);
 
     $('form').addEventListener('submit', async function (event) {

@@ -5,18 +5,23 @@
 // The shortest time the settings page offers. Less can only be left from a test version.
 #define MIN_SYNC_MINUTES 15
 
+// What earlier versions stored: everything before sync_at
+#define OLD_SIZE offsetof(Settings, sync_at)
+#define DEFAULT_SYNC_AT 37 // matches SYNC_MINUTE in src/pkjs/settings.js
+
 static Settings s_settings;
 
 void settings_init(void) {
-  if (persist_read_data(PERSIST_KEY, &s_settings, sizeof(s_settings)) != sizeof(s_settings)) {
-    s_settings = (Settings) { .start_list = NO_LIST, .touch = true, .vibration = VibrationAll };
+  s_settings.sync_at = DEFAULT_SYNC_AT; // stays if an earlier version stored the rest
+  if (persist_read_data(PERSIST_KEY, &s_settings, sizeof(s_settings)) < (int)OLD_SIZE) {
+    s_settings = (Settings) { .start_list = NO_LIST, .touch = true, .vibration = VibrationAll, .sync_at = DEFAULT_SYNC_AT };
   }
 }
 
 bool settings_set(Settings settings) {
   if (settings.start_list == s_settings.start_list && settings.touch == s_settings.touch &&
       settings.vibration == s_settings.vibration && settings.sync_minutes == s_settings.sync_minutes &&
-      settings.smart_lists == s_settings.smart_lists) {
+      settings.smart_lists == s_settings.smart_lists && settings.sync_at == s_settings.sync_at) {
     return false;
   }
   s_settings = settings;
@@ -34,6 +39,10 @@ bool settings_touch(void) {
 
 uint8_t settings_sync_minutes(void) {
   return s_settings.sync_minutes >= MIN_SYNC_MINUTES ? s_settings.sync_minutes : 0;
+}
+
+uint8_t settings_sync_at(void) {
+  return s_settings.sync_at;
 }
 
 bool settings_smart_list(uint8_t list) {

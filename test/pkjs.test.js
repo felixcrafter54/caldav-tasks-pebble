@@ -102,9 +102,9 @@ test('reads dark mode and accent color from the watch settings', () => {
 });
 
 test('tells the watch the settings, and the defaults if there are none', () => {
-  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, SMART_LISTS: 0, START_LIST: 0 });
+  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), SMART_LISTS: 0, START_LIST: 0 });
   assert.deepStrictEqual(settings.message({ touch: false, vibration: 'errors', startList: '/u/a/' }),
-    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, SMART_LISTS: 0, START_LIST: items.keyOf('/u/a/') });
+    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), SMART_LISTS: 0, START_LIST: items.keyOf('/u/a/') });
   assert.deepStrictEqual([{ myDay: true }, { favorites: true }, { myDay: true, favorites: true }]
     .map((s) => settings.message(s).SMART_LISTS), [1, 2, 3]);
   // Only with the timeline, then unless turned off
@@ -225,19 +225,28 @@ test('has the pins sent again after a start from the phone, whenever the watch s
   assert.deepStrictEqual(off.invoked, []);
 });
 
-const AT = 37 * 60000; // the minute the watch starts the app in, on 1 January 1970
+const AT = settings.syncAt({}) * 60000; // the minute the watch starts the app in, on 1 January 1970
 const RETURN = ['launch_previous_app', {}];
 const UPDATE = ['update_timeline', {}];
 
 test('knows when the watch starts the app by itself', () => {
-  const every = (minutes) => (m) => sync.isTime(AT + 8 * 3600000 + m * 60000, minutes);
+  const every = (minutes) => (m) => sync.isTime((37 + 8 * 60 + m) * 60000, minutes, 37);
   assert.deepStrictEqual([-2, -1, 0, 5, 7, 8, 30].map(every(60)), [false, true, true, true, true, false, false]);
   assert.deepStrictEqual([0, 8, 15, 30, 60].map(every(15)), [true, false, true, true, true]);
   assert.deepStrictEqual([0, 60, 120, 240].map(every(240)), [true, false, false, true]);
   // Turned off, but the watch may not know yet
   assert.deepStrictEqual([0, 8, 15].map(every(0)), [true, false, true]);
-  const read = (file) => /SECOND =? ?\(?(\d+ \* 60)/.exec(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))[1];
-  assert.strictEqual(read('src/c/sync.c'), read('src/pkjs/sync.js'));
+  assert.deepStrictEqual([5, 37].map((m) => sync.isTime(m * 60000, 60, 5)), [true, false]);
+});
+
+test('updates in the minute the user chose, wherever they are', () => {
+  assert.strictEqual(settings.syncAt({}, 0), 37);
+  assert.strictEqual(settings.syncAt({ syncMinute: 0 }, -120), 0); // Berlin in summer
+  assert.strictEqual(settings.syncAt({ syncMinute: 10 }, -330), 40); // India
+  assert.strictEqual(settings.syncAt({ syncMinute: 50 }, 210), 20); // Newfoundland
+  const read = (file) => /SYNC_(?:MINUTE =|AT) (\d+)/.exec(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))[1];
+  assert.strictEqual(read('src/plugin/settings.js'), read('src/pkjs/settings.js'));
+  assert.strictEqual(read('src/c/settings.c'), read('src/pkjs/settings.js'));
 });
 
 test('goes back to the previous app shortly before a hidden start ends', async (t) => {

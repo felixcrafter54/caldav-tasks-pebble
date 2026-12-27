@@ -175,12 +175,16 @@ test('adds root tasks at the end if the user wants that', async () => {
 test('keeps the settings, with defaults for what is missing or unknown', async () => {
   const phone = start(accepting('right'), ACCOUNT);
   const defaults = { touch: true, startList: '', hiddenLists: [], vibration: 'all', theme: 'watch', newTasks: 'top',
-    myDay: false, favorites: false, timeline: false, reminders: true, syncEvery: '60' };
+    myDay: false, favorites: false, timeline: false, reminders: true, syncEvery: '60', syncMinute: 37 };
   assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, defaults);
   await phone.settings({ type: 'settings', settings: { touch: false, startList: '/u/a/', theme: 'pink' } });
   const { settings } = await phone.settings({ type: 'settings', settings: { vibration: 'errors', hiddenLists: ['/u/b/', 5] } });
   assert.deepStrictEqual(settings, { ...defaults, touch: false, startList: '/u/a/', vibration: 'errors', hiddenLists: ['/u/b/'] });
   assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, settings);
+  // Only a minute of the hour
+  for (const [given, kept] of [[0, 0], [59, 59], [60, 37], [-1, 37], ['5', 37]]) {
+    assert.strictEqual((await phone.settings({ type: 'settings', settings: { syncMinute: given } })).settings.syncMinute, kept);
+  }
   // A hidden list can't be the start list
   const hiding = await phone.settings({ type: 'settings', settings: { hiddenLists: ['/u/a/', '/u/b/'] } });
   assert.strictEqual(hiding.settings.startList, '');

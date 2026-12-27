@@ -378,6 +378,7 @@ static void prv_inbox_received(DictionaryIterator *message, void *context) {
       .vibration = prv_int(message, MESSAGE_KEY_VIBRATION),
       .sync_minutes = prv_int(message, MESSAGE_KEY_SYNC_MINUTES),
       .smart_lists = prv_int(message, MESSAGE_KEY_SMART_LISTS),
+      .sync_at = prv_int(message, MESSAGE_KEY_SYNC_AT),
     };
     if (settings_set(settings)) {
       s_handlers.settings_changed();

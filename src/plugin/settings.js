@@ -9,6 +9,8 @@ const CHOICES = { // the first one is the default
   syncEvery: ['60', '15', '30', '120', '240', 'off'], // minutes; only matters with the timeline
 };
 
+const SYNC_MINUTE = 37; // of the hour, in which to update. Matches src/pkjs/settings.js.
+
 const SWITCHES = ['myDay', 'favorites', 'timeline']; // off unless the user turns them on
 const DEFAULT_ON = ['touch', 'reminders']; // the last one only matters with the timeline
 
@@ -37,6 +39,7 @@ function complete(settings) {
   for (const key of Object.keys(CHOICES)) {
     result[key] = CHOICES[key].includes(given[key]) ? given[key] : CHOICES[key][0];
   }
+  result.syncMinute = Number.isInteger(given.syncMinute) && given.syncMinute >= 0 && given.syncMinute < 60 ? given.syncMinute : SYNC_MINUTE;
   return result;
 }
 

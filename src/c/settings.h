@@ -20,6 +20,7 @@ typedef struct {
   uint8_t vibration;   // Vibration
   uint8_t sync_minutes; // between two updates of the timeline, 0 for none; an earlier version stored 0 here
   uint8_t smart_lists; // SMART_* of those that are on; an earlier version stored 0 here
+  uint8_t sync_at;     // minute of the hour of these updates, in UTC; earlier versions didn't store it
 } Settings;
 
 void settings_init(void);
@@ -30,6 +31,8 @@ uint32_t settings_start_list(void);
 bool settings_touch(void);
 // How many minutes to leave between two updates of the timeline, or 0 for none
 uint8_t settings_sync_minutes(void);
+// The minute of the hour from which these are counted, in UTC
+uint8_t settings_sync_at(void);
 // Whether these lists are on: SMART_MY_DAY or SMART_FAVORITES
 bool settings_smart_list(uint8_t list);
 // Whether to vibrate for something that worked, and for an error

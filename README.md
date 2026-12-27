@@ -50,7 +50,7 @@ These are off until you turn them on in the settings.
   on an entry saves to your server too; repeating tasks don't have it. Two more settings belong to it:
   - **Reminders**: the watch reminds you when a task with a time is due.
   - **Update in the background**: every 15 or 30 minutes, every hour (the default), every 2 or 4 hours, or
-    never. The app isn't shown, but the watch doesn't react for about 8 seconds then. If you allow CalDAV
+    never. From an hour on, you can also choose the minute. The app isn't shown, but the watch doesn't react for about 8 seconds then. If you allow CalDAV
     Tasks to open apps on your watch, the app you were using opens again afterwards, from its start; else
     you are back at the watchface or in the menu. Open CalDAV Tasks once on the watch after changing
     this: it learns of it only then. The timeline is also updated when you open CalDAV Tasks or change

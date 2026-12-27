@@ -51,7 +51,8 @@
       "START_LIST",
       "SYNC_MINUTES",
       "SMART_LISTS",
-      "FROM_PHONE"
+      "FROM_PHONE",
+      "SYNC_AT"
     ],
     "resources": {
       "media": [
