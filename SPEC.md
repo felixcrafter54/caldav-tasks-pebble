@@ -100,12 +100,13 @@ Permissions:
 - Line folding and text escaping as in RFC 5545.
 
 ## Smart lists
-Off by default, because the markers are TickDone's and other task apps don't know them.
+Off by default, because they come from TickDone and other task apps mark tasks differently or not at all.
 - They collect open root tasks from all lists that aren't hidden, with their subtasks, in their usual
   order. "Show completed" works there too. PebbleKit JS puts them above the lists; `tasks/list` doesn't
   have them. The watch knows them by fixed keys and has their names.
 - My Day: the category `MYDAY-<YYYY-MM-DD>` (or the older `FELIX-MYDAY-…`) with today's date on the
-  phone. It expires by itself at midnight. The watch caches it per day, so yesterday's never shows up.
+  phone, and what is due today, as in TickDone. Both are over at midnight. The watch caches the list per
+  day, so yesterday's never shows up.
 - Favorites: `PRIORITY` 1 to 4, which is how TickDone saves its star now, or the older category
   `FAVORITE`. High priorities from other apps count as well.
 - Every read loads all of these lists. If one fails, the whole smart list reports the error.
@@ -204,12 +205,8 @@ Sizes, margins and fonts are in `src/c/layout.h`.
 ## Not in version 1
 Offline changes, creating or deleting lists, deleting tasks, multiple accounts.
 
-## Open questions
-- Should My Day be in the timeline too? Now only its tasks with a due date are, through the timeline
-  setting. The others have no time, and the marker is set on the day itself, so their pins would only
-  appear after the app was opened that day. Proposal: leave it so. If they are wanted, as all-day pins
-  for today, while both settings are on.
-- TickDone's My Day also shows what is due today, without a marker. Here it is only the marked tasks.
-
 ## Decided
 - Completing a task doesn't complete its subtasks, as in TickDone.
+- My Day tasks without a due date get no pins: they have no time, and since the marker is set on the day
+  itself, the pins would only appear after the app was opened that day.
+- The timeline is a setting of its own and off by default.

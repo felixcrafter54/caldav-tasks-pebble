@@ -3,6 +3,7 @@
 const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
 const { parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('./vtodo');
 const { isListId, isSmartList, withoutHidden, readSettings, changeSettings } = require('./settings');
+const { isDueToday } = require('./due');
 const pins = require('./pins');
 
 const ACCOUNT = 'account'; // secureStorage: { url, user, password, home }
@@ -113,7 +114,7 @@ function selectedList() {
 
 function matcherOf(id) {
   const now = new Date();
-  return { 'my-day': (task) => isMyDay(task, now), favorites: isFavorite }[id];
+  return { 'my-day': (task) => isMyDay(task, now) || isDueToday(task.ical, now), favorites: isFavorite }[id];
 }
 
 // select(tasks, matches): which tasks to serve, in which order

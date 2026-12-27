@@ -142,4 +142,10 @@ function dueOf(ical) {
   return { time, allDay: local.getHours() === 0 && local.getMinutes() === 0 && local.getSeconds() === 0 };
 }
 
-module.exports = { dueOf };
+// Whether the task is due on the day that now is on the phone
+function isDueToday(ical, now) {
+  const due = dueOf(ical);
+  return !!due && new Date(due.time).toDateString() === now.toDateString();
+}
+
+module.exports = { dueOf, isDueToday };

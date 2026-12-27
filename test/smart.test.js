@@ -65,7 +65,8 @@ const marked = () => ({
     fav: todo('fav', 'PRIORITY:1'), old: todo('old', 'CATEGORIES:FAVORITE', 'STATUS:COMPLETED'), sub: todo('sub', 'RELATED-TO:fav', 'STATUS:COMPLETED'),
     plain: todo('plain'), day: todo('day', 'CATEGORIES:MYDAY-2026-07-05'),
   },
-  '/u/b/': { both: todo('both', 'CATEGORIES:FAVORITE,FELIX-MYDAY-2026-07-05'), late: todo('late', 'CATEGORIES:MYDAY-2026-07-04') },
+  '/u/b/': { both: todo('both', 'CATEGORIES:FAVORITE,FELIX-MYDAY-2026-07-05'), late: todo('late', 'CATEGORIES:MYDAY-2026-07-04', 'DUE;VALUE=DATE:20260704'),
+    due: todo('due', 'DUE;VALUE=DATE:20260705'), next: todo('next', 'DUE;VALUE=DATE:20260706') },
 });
 
 test('everything is off by default: no smart lists, no pins, no extra requests', async (t) => {
@@ -91,7 +92,7 @@ test('serves the favorites and My Day of all lists that are shown', async (t) =>
     [['both', '/u/b/', 'favorites'], ['fav', '/u/a/', 'favorites'], ['sub', '/u/a/', 'favorites']]);
   assert.deepStrictEqual(await phone.uids('completed'), ['old']);
   await phone.invoke('select_list', { listId: 'my-day' });
-  assert.deepStrictEqual(await phone.uids(), ['both', 'day']);
+  assert.deepStrictEqual(await phone.uids(), ['both', 'day', 'due']);
   await phone.set({ hiddenLists: ['/u/b/'] });
   assert.deepStrictEqual(await phone.uids(), ['day']);
   assert.deepStrictEqual(phone.calls, []);
@@ -99,6 +100,8 @@ test('serves the favorites and My Day of all lists that are shown', async (t) =>
   assert.strictEqual((await phone.invoke('add_task', { title: 'x' })).code, 'INVALID_ARGS');
   t.mock.timers.setTime(new Date(2026, 6, 6, 0, 0).getTime());
   assert.deepStrictEqual(await phone.uids(), []);
+  await phone.set({ hiddenLists: [] });
+  assert.deepStrictEqual(await phone.uids(), ['next']);
   // Turned off again, nothing is selected
   await phone.set({ myDay: false });
   phone.requests.length = 0;

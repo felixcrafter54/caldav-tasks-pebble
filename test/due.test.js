@@ -1,7 +1,7 @@
 process.env.TZ = 'Europe/Berlin'; // the phone's time zone
 const test = require('node:test');
 const assert = require('node:assert');
-const { dueOf } = require('../src/plugin/due');
+const { dueOf, isDueToday } = require('../src/plugin/due');
 
 const task = (due, before = '') => ['BEGIN:VCALENDAR', before, 'BEGIN:VTODO', 'UID:t', due, 'BEGIN:VALARM',
   'DUE:20200101', 'END:VALARM', 'END:VTODO', 'END:VCALENDAR', ''].filter(Boolean).join('\r\n');
@@ -55,4 +55,12 @@ test('no due date, or one that makes no sense', () => {
     assert.strictEqual(show(due), null, due);
   }
   assert.strictEqual(dueOf('BEGIN:VEVENT\nDUE:20260710\nEND:VEVENT'), null);
+});
+
+test('due today goes by the day on the phone', () => {
+  const today = (due, ...now) => isDueToday(task(due), new Date(2026, 6, ...now));
+  assert.deepStrictEqual([today('DUE;VALUE=DATE:20260710', 9, 23, 59), today('DUE;VALUE=DATE:20260710', 10, 0, 0),
+    today('DUE;VALUE=DATE:20260710', 10, 23, 59), today('DUE;VALUE=DATE:20260710', 11, 0, 0)], [false, true, true, false]);
+  assert.strictEqual(today('DUE:20260709T223000Z', 10, 12), true); // half past midnight in Berlin
+  assert.strictEqual(today('SUMMARY:x', 10, 12), false);
 });

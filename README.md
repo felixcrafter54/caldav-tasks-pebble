@@ -50,8 +50,8 @@ These are off until you turn them on in the settings.
   updated when you open CalDAV Tasks or change something with it, not in the background.
 - **Favorites** lists the tasks from all lists with a high priority (`PRIORITY` 1 to 4) or the category
   `FAVORITE`.
-- **My Day** lists the tasks from all lists that have the category `MYDAY-` with today's date, such as
-  `MYDAY-2026-07-05`. Your task app has to set it; few do.
+- **My Day** lists the tasks from all lists that are due today, or that your task app marked for today
+  with the category `MYDAY-` and the date, such as `MYDAY-2026-07-05`.
 
 CalDAV Tasks only reads these markers. You set them in your task app.
 
