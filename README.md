@@ -145,11 +145,12 @@ belongs to.
 | --- | --- | --- |
 | `select_list` | `listId` | `ReadTasks` |
 | `set_done` | `uid`, `done`, `listId`? | `WriteTasks` |
-| `update_timeline` | none | `ReadTasks` |
+| `update_timeline` | `resend`? | `ReadTasks` |
 | `add_task` | `title`, `listId`?, `parentUid`?, `uid`? | `WriteTasks` |
 
 `select_list` also takes `my-day` and `favorites`, if the user has turned them on. `update_timeline`
-updates the timeline pins of one list, a different one each time, if the user has turned that on.
+updates the timeline pins of one list, a different one each time, if the user has turned that on. With
+`resend: true` it sends unchanged pins again too.
 
 `listId`, `uid` and `parentUid` are the `instanceId`s from the sources. If a change fails, `message`
 is an error code, such as `GONE` or `CONFLICT`.

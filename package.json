@@ -48,7 +48,8 @@
       "TOUCH",
       "VIBRATION",
       "START_LIST",
-      "HOURLY_SYNC"
+      "HOURLY_SYNC",
+      "FROM_PHONE"
     ],
     "resources": {
       "media": [
@@ -317,7 +318,12 @@
           "description": "Bring the timeline pins of the list that has waited longest up to date. Does nothing unless the user has turned the timeline on.",
           "parameters": {
             "type": "object",
-            "properties": {},
+            "properties": {
+              "resend": {
+                "type": "boolean",
+                "description": "Send all pins again, even unchanged ones, those of the other lists when it is their turn."
+              }
+            },
             "additionalProperties": false
           },
           "callerPermissions": [

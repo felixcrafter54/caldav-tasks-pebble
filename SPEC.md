@@ -142,7 +142,9 @@ Off by default. Uses only standard properties, so it works with tasks from any a
 - The phone doesn't report whether adding a pin worked. Without the permission it drops the pin, so the
   plugin checks `Pebble.permissions.query('Timeline')` first. If the user hasn't been asked yet, it tries
   one pin, which makes the phone ask, and adds all of them the next time.
-- Unchanged pins aren't sent again, so one the user removed on the watch stays away.
+- Unchanged pins aren't sent again, so one the user removed on the watch stays away. The exception is a start
+  from the phone, which also follows every installation: removing the app deletes its pins, but if it is
+  back within seconds, the phone keeps the localStorage in which they are noted.
 - The hourly update: neither the phone nor a background worker can start it, only a wakeup of the watchapp.
   - The watch plans the next eight, at minute 37, whenever the app starts and when the setting changes. A hidden
     start takes no messages, so after turning it off the app has to be opened once; the settings page says so. It goes on

@@ -191,6 +191,25 @@ test('updates the timeline once per list that is shown', async () => {
   assert.deepStrictEqual(app.invoked, [['update_timeline', {}], ['update_timeline', {}]]);
 });
 
+test('has the pins sent again after a start from the phone, whenever the watch says so', async () => {
+  const on = { settings: '{"timeline":true,"hiddenLists":["/u/b/"]}' };
+  const [plain, resend] = [['update_timeline', {}], ['update_timeline', { resend: true }]];
+  const lists = [...LISTS, listInstance('/u/c/')];
+  const early = startPkjs(on, { list: lists });
+  early.message({ FROM_PHONE: 1 });
+  await early.settled();
+  assert.deepStrictEqual(early.invoked, [resend, plain]);
+  const late = startPkjs(on, { list: lists });
+  await late.settled();
+  late.message({ FROM_PHONE: 1 });
+  await late.settled();
+  assert.deepStrictEqual(late.invoked, [plain, plain, resend, plain]);
+  const off = startPkjs({}, { list: lists });
+  off.message({ FROM_PHONE: 1 });
+  await off.settled();
+  assert.deepStrictEqual(off.invoked, []);
+});
+
 const AT = 37 * 60000; // the minute the watch starts the app in, on 1 January 1970
 const RETURN = ['launch_previous_app', {}];
 const UPDATE = ['update_timeline', {}];

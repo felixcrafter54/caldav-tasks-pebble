@@ -232,6 +232,27 @@ test('update_timeline takes the lists in turn, one request each, even past a bro
   assert.deepStrictEqual(phone.titles(), ['t']);
 });
 
+test('sends every pin again on request, list by list, under the same ids', async (t) => {
+  const phone = start(t, { '/u/a/': { x: todo('x', 'DUE:20260706T100000Z') }, '/u/b/': { y: todo('y', 'DUE:20260706T100000Z') } }, { now: Date.UTC(2026, 6, 5) });
+  await phone.set({ timeline: true });
+  const ids = [...phone.pins.keys()].sort();
+  phone.pins.clear(); // the app was removed and is back, with its localStorage
+  phone.broken = '/u/a/';
+  t.mock.timers.tick(1000);
+  assert.strictEqual((await phone.invoke('update_timeline', { resend: true })).ok, false);
+  t.mock.timers.tick(1000);
+  await phone.invoke('update_timeline', {});
+  assert.deepStrictEqual(phone.titles(), ['y']);
+  phone.broken = null;
+  t.mock.timers.tick(1000);
+  await phone.invoke('update_timeline', {});
+  assert.deepStrictEqual([...phone.pins.keys()].sort(), ids);
+  // Once is enough
+  phone.calls.length = 0;
+  for (let i = 0; i < 2; i++) await phone.invoke('update_timeline', {});
+  assert.deepStrictEqual(phone.calls, []);
+});
+
 test('a server that does not answer leaves the pins alone', async (t) => {
   const phone = start(t, { '/u/a/': { x: todo('x', inMinutes(60)) } });
   await phone.set({ timeline: true });

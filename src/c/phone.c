@@ -17,6 +17,7 @@ static bool s_waiting;
 static View s_view;
 static uint32_t s_list_key;
 static bool s_request_unsent;
+static bool s_from_phone_unsent;
 static AppTimer *s_timeout;
 
 // Tasks completed or reopened on the watch, until the phone says how it went. Oldest first.
@@ -114,6 +115,12 @@ static Change *prv_unsent_change(void) {
 static bool *prv_write_next(DictionaryIterator *message, bool *sent_value) {
   Change *change = prv_unsent_change();
   *sent_value = false; // for the "unsent" flags
+  if (s_from_phone_unsent) {
+    if (message) {
+      dict_write_uint8(message, MESSAGE_KEY_FROM_PHONE, 1);
+    }
+    return &s_from_phone_unsent;
+  }
   if (s_waiting && s_request_unsent) {
     if (message && s_view != ViewLists) {
       dict_write_int32(message, MESSAGE_KEY_OPEN_LIST, (int32_t)s_list_key);
@@ -190,6 +197,8 @@ static void prv_outbox_failed(DictionaryIterator *message, AppMessageResult reas
     s_new_task_unsent = true;
   } else if (dict_find(message, MESSAGE_KEY_GET_TEXT)) {
     s_text_unsent = true;
+  } else if (dict_find(message, MESSAGE_KEY_FROM_PHONE)) {
+    s_from_phone_unsent = true;
   } else {
     s_request_unsent = true;
   }
@@ -307,6 +316,8 @@ static void prv_answered(View view, uint32_t list_key) {
 
 static void prv_inbox_received(DictionaryIterator *message, void *context) {
   if (dict_find(message, MESSAGE_KEY_READY)) {
+    // The Pebble app starts an app it has just installed. Only the watch knows how it was started.
+    s_from_phone_unsent = launch_reason() == APP_LAUNCH_PHONE;
     // Whatever was sent before the phone's side was running got lost
     s_text_unsent = true;
     s_new_task_unsent = true;

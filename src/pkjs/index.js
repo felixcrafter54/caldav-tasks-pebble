@@ -58,6 +58,7 @@ var wantedText = null; // { listKey, taskKey } whose full name the watch waits f
 var opening = 0; // counts the lists opened, to ignore answers for an earlier one
 var saving = Promise.resolve(); // changes are saved one after the other
 var updatingTimeline = false;
+var resendPins = false; // whether the phone may have deleted the pins, since the app may be newly installed
 var maybeHidden = false; // whether the watch may have started the app only for the timeline
 var allLists = null; // as items, the hidden ones too; null if they aren't loaded
 var watchSettings = null; // instances of watch/text_setting; null until they are known
@@ -109,10 +110,16 @@ function updateTimeline() {
   function next(result) {
     if (!result.ok || left-- <= 0) {
       updatingTimeline = false;
+      if (result.ok && resendPins && allLists) {
+        updateTimeline(); // learned meanwhile
+        return;
+      }
       endHidden();
       return;
     }
-    Pebble.invokeAction({ plugin: PLUGIN, action: 'update_timeline', args: {} }).then(next, function () { next({ ok: false }); });
+    var args = resendPins ? { resend: true } : {};
+    resendPins = false;
+    Pebble.invokeAction({ plugin: PLUGIN, action: 'update_timeline', args: args }).then(next, function () { next({ ok: false }); });
   }
   next({ ok: true });
 }
@@ -365,7 +372,10 @@ Pebble.addEventListener('ready', function () {
 Pebble.addEventListener('appmessage', function (event) {
   var payload = event.payload;
   maybeHidden = false;
-  if (payload.GET_TEXT !== undefined) {
+  if (payload.FROM_PHONE) {
+    resendPins = true;
+    if (allLists) updateTimeline();
+  } else if (payload.GET_TEXT !== undefined) {
     wantedText = { listKey: payload.LIST | 0, taskKey: payload.GET_TEXT | 0 };
     sendWantedText();
   } else if (payload.ADD_TASK !== undefined) addTask(payload);

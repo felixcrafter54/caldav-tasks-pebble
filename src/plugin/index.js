@@ -219,8 +219,10 @@ async function setTaskDone({ uid, done, listId = localStorage.getItem(SELECTED) 
 }
 
 // Updates the pins of one list, the one it has been longest for. A single list each time, because
-// everything else the user does has to wait for it.
-async function updateTimeline(respond) {
+// everything else the user does has to wait for it. resend: send all pins again, those of the other lists
+// when it is their turn.
+async function updateTimeline({ resend }, respond) {
+  if (resend === true && readSettings().timeline) pins.resend();
   const listId = readSettings().timeline ? pins.nextList() : null;
   if (!listId) return respond.ok();
   return save(respond, async (client) => {
@@ -261,7 +263,7 @@ Pebble.registerActionHandler((request, respond) => {
   if (request.action === 'select_list') return selectList(args, respond);
   if (request.action === 'set_done') return setTaskDone(args, respond);
   if (request.action === 'add_task') return addTask(args, respond);
-  if (request.action === 'update_timeline') return updateTimeline(respond);
+  if (request.action === 'update_timeline') return updateTimeline(args, respond);
   return respond.error('INVALID_REQUEST');
 });
 

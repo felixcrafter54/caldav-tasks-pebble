@@ -121,6 +121,14 @@ function nextList() {
   return listId;
 }
 
+// Has every pin sent again at the next update of its list. The phone deletes an app's pins when the user
+// removes the app, but can keep the localStorage if it is soon installed again.
+function resend() {
+  const state = read();
+  for (const pins of Object.values(state.pins)) for (const uid of Object.keys(pins)) pins[uid].hash = '';
+  write(state);
+}
+
 // Makes the pins of a list match its open tasks, with reminders if remind is set. Without await, so
 // nothing gets in between. Returns false if there are pins to add and the phone doesn't let us.
 function update(listId, tasks, permitted, remind, now) {
@@ -160,4 +168,4 @@ function clear() {
   write(state);
 }
 
-module.exports = { permission, setLists, nextList, update, remove, clear };
+module.exports = { permission, setLists, nextList, resend, update, remove, clear };
