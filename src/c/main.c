@@ -6,6 +6,7 @@
 #include "phone.h"
 #include "settings.h"
 #include "strings.h"
+#include "sync.h"
 #include "tasks_window.h"
 #include "text_window.h"
 #include "theme.h"
@@ -46,11 +47,17 @@ static void prv_settings_changed(void) {
   app_touch_navigation_enable(settings_touch());
   page_update_touch();
   lists_window_start_list_changed();
+  sync_schedule();
 }
 
 int main(void) {
-  theme_init();
   settings_init();
+  if (sync_is_due()) {
+    sync_schedule();
+    sync_run();
+    return 0;
+  }
+  theme_init();
   phone_init((PhoneHandlers) {
     .items = prv_items,
     .error = prv_error,
@@ -65,6 +72,8 @@ int main(void) {
   // Swipes scroll the menus and taps select a row; apps are left out of this by default
   app_touch_navigation_enable(settings_touch());
   lists_window_push();
+  // Not at the end, which another app's start may cut short
+  sync_schedule();
 
   app_event_loop();
 

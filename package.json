@@ -47,7 +47,8 @@
       "TIME",
       "TOUCH",
       "VIBRATION",
-      "START_LIST"
+      "START_LIST",
+      "HOURLY_SYNC"
     ],
     "resources": {
       "media": [
@@ -97,6 +98,11 @@
       {
         "name": "Timeline",
         "reason": "To show tasks with a due date in the timeline, if you turn that on",
+        "required": false
+      },
+      {
+        "name": "LaunchApps",
+        "reason": "To go back to the app you were using after the hourly update of the timeline",
         "required": false
       }
     ],

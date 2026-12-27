@@ -8,6 +8,7 @@ const items = require('../src/pkjs/items');
 const themeMessage = require('../src/pkjs/theme');
 const Tasks = require('../src/pkjs/tasks');
 const settings = require('../src/pkjs/settings');
+const sync = require('../src/pkjs/sync');
 
 test('truncates without breaking UTF-8', () => {
   assert.strictEqual(truncate('Shopping', 63), 'Shopping');
@@ -94,9 +95,13 @@ test('reads dark mode and accent color from the watch settings', () => {
 });
 
 test('tells the watch the settings, and the defaults if there are none', () => {
-  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, START_LIST: 0 });
+  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, HOURLY_SYNC: 0, START_LIST: 0 });
   assert.deepStrictEqual(settings.message({ touch: false, vibration: 'errors', startList: '/u/a/' }),
-    { TOUCH: 0, VIBRATION: 1, START_LIST: items.keyOf('/u/a/') });
+    { TOUCH: 0, VIBRATION: 1, HOURLY_SYNC: 0, START_LIST: items.keyOf('/u/a/') });
+  // Only with the timeline, then unless turned off
+  assert.strictEqual(settings.message({ hourlySync: true }).HOURLY_SYNC, 0);
+  assert.strictEqual(settings.message({ timeline: true }).HOURLY_SYNC, 1);
+  assert.strictEqual(settings.message({ timeline: true, hourlySync: false }).HOURLY_SYNC, 0);
   assert.strictEqual(settings.message({ startList: '/u/a/', hiddenLists: ['/u/a/'] }).START_LIST, 0);
 });
 
@@ -141,7 +146,7 @@ test('the watch and the plugin know the same smart lists', () => {
 });
 
 // Runs src/pkjs/index.js with stand-ins for the phone and the watch
-function startPkjs(stored, sources) {
+function startPkjs(stored, sources, { hidden = false, failing = false } = {}) {
   const local = { listIds: '["/u/a/","/u/b/"]', ...stored };
   const listeners = {};
   const invoked = [];
@@ -150,18 +155,20 @@ function startPkjs(stored, sources) {
   global.localStorage = { getItem: (k) => (k in local ? local[k] : null), setItem: (k, v) => { local[k] = v; } };
   global.Pebble = {
     addEventListener: (name, f) => { listeners[name] = f; },
-    sendAppMessage: (message, ok) => { sent.push(message); setImmediate(ok); },
+    // A watch that doesn't show the app doesn't answer
+    sendAppMessage: (message, ok) => { sent.push(message); if (!hidden) setImmediate(ok); },
+    getActiveWatchInfo: () => ({ platform: 'emery', language: 'de_DE' }),
     subscribeToSource: (options) => {
       subscribed[options.item] = options;
       if (sources[options.item]) setImmediate(() => options.onData({ instances: sources[options.item] }));
       return { unsubscribe() {} };
     },
-    invokeAction: async ({ action, args }) => { invoked.push([action, args]); return { ok: true }; },
+    invokeAction: async ({ action, args }) => { invoked.push([action, args]); return { ok: !failing }; },
   };
   delete require.cache[require.resolve('../src/pkjs/index.js')];
   require('../src/pkjs/index.js');
   listeners.ready();
-  return { invoked, sent, message: (payload) => listeners.appmessage({ payload }), settled: () => new Promise((r) => setTimeout(r, 60)) };
+  return { invoked, sent, local, subscribed, message: (payload) => listeners.appmessage({ payload }), settled: () => new Promise((r) => setTimeout(r, 60)) };
 }
 const listInstance = (id) => ({ instanceId: id, properties: { name: { longText: { text: id } } } });
 const taskIn = (id, listId, smartList) => ({
@@ -182,6 +189,46 @@ test('updates the timeline once per list that is shown', async () => {
   const app = startPkjs({ settings: '{"timeline":true,"hiddenLists":["/u/b/"]}' }, { list: [...LISTS, listInstance('/u/c/')] });
   await app.settled();
   assert.deepStrictEqual(app.invoked, [['update_timeline', {}], ['update_timeline', {}]]);
+});
+
+const AT = 37 * 60000; // the minute the watch starts the app in, on 1 January 1970
+const RETURN = ['launch_previous_app', {}];
+const UPDATE = ['update_timeline', {}];
+
+test('knows when the watch starts the app by itself', () => {
+  const minute = (m) => sync.isTime(AT + 5 * 3600000 + m * 60000);
+  assert.deepStrictEqual([-2, -1, 0, 5, 7, 8, 30].map(minute), [false, true, true, true, true, false, false]);
+  const read = (file) => /SECOND =? ?\(?(\d+ \* 60)/.exec(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))[1];
+  assert.strictEqual(read('src/c/sync.c'), read('src/pkjs/sync.js'));
+});
+
+test('goes back to the previous app once a hidden start has updated the timeline', async (t) => {
+  t.mock.method(Date, 'now', () => AT);
+  const on = { settings: '{"timeline":true}' };
+  const run = async (...args) => { const app = startPkjs(...args); await app.settled(); return app.invoked; };
+  assert.deepStrictEqual(await run(on, { list: LISTS }, { hidden: true }), [UPDATE, UPDATE, RETURN]);
+  // Nothing more to do either after a failure, or if it was turned off meanwhile
+  assert.deepStrictEqual(await run(on, { list: LISTS }, { hidden: true, failing: true }), [UPDATE, RETURN]);
+  assert.deepStrictEqual(await run({}, { list: LISTS }, { hidden: true }), [RETURN]);
+  const failed = [{ instanceId: 's', properties: { state: { longText: { text: 'UNREACHABLE' } }, time: { numericValue: { value: AT } } } }];
+  assert.deepStrictEqual(await run(on, { status: failed }, { hidden: true }), [RETURN]);
+});
+
+test('never leaves an app the user has opened', async (t) => {
+  const on = { settings: '{"timeline":true}' };
+  const now = t.mock.method(Date, 'now', () => AT);
+  const shown = startPkjs(on, { list: LISTS });
+  await shown.settled();
+  assert.deepStrictEqual(shown.invoked, [UPDATE, UPDATE]);
+  // Bad reception, but not at the time
+  now.mock.mockImplementation(() => AT + 20 * 60000);
+  const unreachable = startPkjs(on, { list: LISTS }, { hidden: true });
+  await unreachable.settled();
+  assert.deepStrictEqual(unreachable.invoked, [UPDATE, UPDATE]);
+});
+
+test('notes the language of the watch for the plugin', () => {
+  assert.strictEqual(startPkjs({}, {}).local.language, 'de_DE');
 });
 
 test('a task in a smart list is changed in the list it belongs to', async () => {

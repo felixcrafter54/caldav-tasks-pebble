@@ -12,7 +12,7 @@ void settings_init(void) {
 
 bool settings_set(Settings settings) {
   if (settings.start_list == s_settings.start_list && settings.touch == s_settings.touch &&
-      settings.vibration == s_settings.vibration) {
+      settings.vibration == s_settings.vibration && settings.hourly_sync == s_settings.hourly_sync) {
     return false;
   }
   s_settings = settings;
@@ -26,6 +26,10 @@ uint32_t settings_start_list(void) {
 
 bool settings_touch(void) {
   return s_settings.touch;
+}
+
+bool settings_hourly_sync(void) {
+  return s_settings.hourly_sync == 1;
 }
 
 bool settings_vibrate_success(void) {

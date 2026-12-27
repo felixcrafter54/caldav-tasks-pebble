@@ -22,6 +22,7 @@ function message(settings) {
   return {
     TOUCH: settings.touch === false ? 0 : 1,
     VIBRATION: VIBRATIONS[settings.vibration] || VIBRATIONS.all,
+    HOURLY_SYNC: settings.timeline === true && settings.hourlySync !== false ? 1 : 0,
     START_LIST: settings.startList && !hidden ? keyOf(settings.startList) : NO_LIST,
   };
 }

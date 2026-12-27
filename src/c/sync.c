@@ -1,0 +1,46 @@
+#include "sync.h"
+#include <pebble.h>
+#include "settings.h"
+
+// When in the hour the watch starts the app. Matches SECOND in src/pkjs/sync.js, by which the phone
+// tells such a start.
+#define SECOND (37 * 60)
+// How far another app's start may push it back. Two can't be within the same minute.
+#define MAX_SHIFT_MIN 5
+#define STARTS 8 // as many as an app may plan, so that it goes on after the watch was off for a while
+#define WAIT_MS 10000
+
+bool sync_is_due(void) {
+  return launch_reason() == APP_LAUNCH_WAKEUP;
+}
+
+void sync_run(void) {
+  if (settings_hourly_sync() && connection_service_peek_pebble_app_connection()) {
+    // Messages would need the event loop, and that a window. So the phone can't say when it is done, but
+    // it ends this early by going back to the app that was open, if the user allows that.
+    psleep(WAIT_MS);
+  }
+  // Without this the watch would go to the launcher. Not any earlier: it would also keep the phone from
+  // opening the previous app.
+  exit_reason_set(APP_EXIT_ACTION_PERFORMED_SUCCESSFULLY);
+}
+
+void sync_schedule(void) {
+  wakeup_cancel_all();
+  if (!settings_hourly_sync()) {
+    return;
+  }
+  const time_t now = time(NULL);
+  time_t next = now - now % SECONDS_PER_HOUR + SECOND;
+  if (next < now + 2 * SECONDS_PER_MINUTE) {
+    next += SECONDS_PER_HOUR;
+  }
+  for (int i = 0; i < STARTS; i++) {
+    for (int shift = 0; shift <= MAX_SHIFT_MIN; shift++) {
+      const time_t at = next + i * SECONDS_PER_HOUR + shift * SECONDS_PER_MINUTE;
+      if (wakeup_schedule(at, 0, false) != E_RANGE) {
+        break;
+      }
+    }
+  }
+}

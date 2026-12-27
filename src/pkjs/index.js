@@ -5,8 +5,11 @@ var shorten = require('./text').shorten;
 var themeMessage = require('./theme');
 var Tasks = require('./tasks');
 var settings = require('./settings');
+var sync = require('./sync');
 
 var PLUGIN = '8941bea8-f086-4eae-b077-5329813e4ef1'; // this pbw's UUID
+var WATCH_STATE = '00000000-0000-0000-0001-000000000007'; // the phone app's own plugin
+var LANGUAGE = 'language'; // localStorage: the watch's language, for src/plugin/texts.js
 var LIST_IDS = 'listIds'; // localStorage: ids of the lists the watch has
 var TASK_IDS = 'taskIds'; // localStorage, with the view added: { listId, ids, listIds } of the tasks the watch has
 var MAX_LISTS = 50;
@@ -38,7 +41,10 @@ var ERRORS = {
 };
 
 var sender = new Sender(function (message, onSuccess, onFailure) {
-  Pebble.sendAppMessage(message, onSuccess, onFailure);
+  Pebble.sendAppMessage(message, function () {
+    maybeHidden = false;
+    onSuccess();
+  }, onFailure);
 });
 var listSubscription = null;
 var statusSubscription = null;
@@ -52,6 +58,7 @@ var wantedText = null; // { listKey, taskKey } whose full name the watch waits f
 var opening = 0; // counts the lists opened, to ignore answers for an earlier one
 var saving = Promise.resolve(); // changes are saved one after the other
 var updatingTimeline = false;
+var maybeHidden = false; // whether the watch may have started the app only for the timeline
 var allLists = null; // as items, the hidden ones too; null if they aren't loaded
 var watchSettings = null; // instances of watch/text_setting; null until they are known
 var currentSince = 0; // errors from before this time are out of date
@@ -92,17 +99,30 @@ function sendLists() {
 // time, so what the user does on the watch meanwhile gets its turn in between.
 function updateTimeline() {
   var chosen = settings.read();
-  if (updatingTimeline || chosen.timeline !== true) return;
+  if (updatingTimeline) return;
+  if (chosen.timeline !== true) {
+    endHidden();
+    return;
+  }
   var left = settings.withoutHidden(allLists, chosen).length;
   updatingTimeline = true;
   function next(result) {
     if (!result.ok || left-- <= 0) {
       updatingTimeline = false;
+      endHidden();
       return;
     }
     Pebble.invokeAction({ plugin: PLUGIN, action: 'update_timeline', args: {} }).then(next, function () { next({ ok: false }); });
   }
   next({ ok: true });
+}
+
+// Nothing is left to do. If the app isn't shown, goes back to the one that was open: the watch would wait
+// longer, and then show the watchface. Needs a permission; without it, that is what happens.
+function endHidden() {
+  if (!maybeHidden) return;
+  maybeHidden = false;
+  Pebble.invokeAction({ plugin: WATCH_STATE, action: 'launch_previous_app', args: {} }).catch(function () {});
 }
 
 function sendSettings() {
@@ -146,11 +166,13 @@ function onStatus(instance) {
   if (code === 'OK' || instance.properties.time.numericValue.value < currentSince) return;
   allLists = null; // a changed setting must not bring them back in place of the error
   sendError(code);
+  endHidden();
 }
 
 function onSubscriptionError(error) {
   console.log('Subscription: ' + error.code);
   sendError(error.code === 'PERMISSION_DENIED' ? 'TASK_PERMISSION' : 'UNKNOWN');
+  endHidden();
 }
 
 function subscribe(item, limit, onInstances) {
@@ -332,6 +354,8 @@ function sendTheme() {
 Pebble.addEventListener('ready', function () {
   var watch = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
   if (watch && watch.platform === 'flint') MAX_TASKS = MAX_TASKS_SMALL;
+  if (watch && watch.language) localStorage.setItem(LANGUAGE, watch.language);
+  maybeHidden = sync.isTime(Date.now());
   sender.send('ready', [{ READY: 1 }]);
   sendSettings();
   followTheme();
@@ -340,6 +364,7 @@ Pebble.addEventListener('ready', function () {
 
 Pebble.addEventListener('appmessage', function (event) {
   var payload = event.payload;
+  maybeHidden = false;
   if (payload.GET_TEXT !== undefined) {
     wantedText = { listKey: payload.LIST | 0, taskKey: payload.GET_TEXT | 0 };
     sendWantedText();
