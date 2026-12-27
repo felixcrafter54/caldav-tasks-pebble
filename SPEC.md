@@ -159,7 +159,7 @@ Off by default. Uses only standard properties, so it works with tasks from any a
 - The emulator doesn't offer `insertTimelinePin` to plugins. `pebble insert-pin` shows how a pin looks.
 
 ## User interface
-1. Start page: lists.
+1. Start page: lists. My Day has a sun and Favorites a star before the name, because they aren't lists of the server.
 2. List: only open root tasks, with progress "x/y" if there are subtasks.
    The last row, "Show completed", opens a page with the completed root tasks. They can be marked as
    open there. This page always loads from the server; the watch only caches open tasks.
