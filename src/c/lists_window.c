@@ -24,9 +24,9 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
   const Item *list = &s_lists.items[index->row];
   // The phone has no names for the smart lists
   if (list->key == LIST_MY_DAY) {
-    smart_row_draw(ctx, cell, SmartIconSun, string_get(StringMyDay));
+    smart_row_draw(ctx, cell, SmartIconSun, true, string_get(StringMyDay));
   } else if (list->key == LIST_FAVORITES) {
-    smart_row_draw(ctx, cell, SmartIconStar, string_get(StringFavorites));
+    smart_row_draw(ctx, cell, SmartIconStar, true, string_get(StringFavorites));
   } else {
     menu_cell_basic_draw(ctx, cell, list->name, NULL, NULL);
   }
@@ -47,9 +47,31 @@ static void prv_retry(void *context) {
   phone_request_lists();
 }
 
-static void prv_show(void) {
+static bool prv_is_smart(const Item *list) {
+  return list->key == LIST_MY_DAY || list->key == LIST_FAVORITES;
+}
+
+// The row of this list, or else of the first one from the server: the smart lists are above it
+static uint16_t prv_find_row(uint32_t list_key) {
+  const int16_t row = items_find(&s_lists, list_key);
+  if (row >= 0) {
+    return row;
+  }
+  uint16_t first = 0;
+  while (first + 1 < s_lists.count && prv_is_smart(&s_lists.items[first])) {
+    first++;
+  }
+  return first;
+}
+
+// selected: key of the list to select, or NO_LIST for the first one
+static void prv_show(uint32_t selected) {
   if (s_lists.count > 0) {
     page_show_menu(&s_page);
+    const uint16_t row = prv_find_row(selected);
+    if (menu_layer_get_selected_index(s_page.menu).row != row) {
+      menu_layer_set_selected_index(s_page.menu, MenuIndex(0, row), MenuRowAlignCenter, false);
+    }
   } else {
     page_show_message(&s_page, string_get(StringNoLists));
   }
@@ -64,7 +86,7 @@ static void prv_window_load(Window *window) {
   });
   // The lists from last time first; the phone sends the current ones by itself
   if (cache_load(CacheLists, 0, &s_lists) && s_lists.count > 0) {
-    prv_show();
+    prv_show(NO_LIST);
   } else {
     page_show_message(&s_page, string_get(StringLoading));
   }
@@ -115,6 +137,9 @@ void lists_window_push(void) {
 }
 
 void lists_window_set_items(ItemList lists) {
+  // Keep the selection on the same list, even if it moved
+  const uint16_t row = menu_layer_get_selected_index(s_page.menu).row;
+  const uint32_t selected = page_menu_visible(&s_page) && row < s_lists.count ? s_lists.items[row].key : NO_LIST;
   const bool changed = !s_lists.items || !items_equal(&s_lists, &lists);
   if (changed) {
     items_free(&s_lists);
@@ -124,7 +149,7 @@ void lists_window_set_items(ItemList lists) {
     items_free(&lists);
   }
   if (changed || !page_menu_visible(&s_page)) {
-    prv_show();
+    prv_show(selected);
   }
 }
 

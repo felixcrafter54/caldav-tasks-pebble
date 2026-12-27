@@ -38,7 +38,8 @@
       "DARK_END",
       "ACCENT",
       "TASK",
-      "SET_DONE",
+      "FIELD",
+      "VALUE",
       "GET_TEXT",
       "TEXT",
       "ADD_TASK",
@@ -49,6 +50,7 @@
       "VIBRATION",
       "START_LIST",
       "SYNC_MINUTES",
+      "SMART_LISTS",
       "FROM_PHONE"
     ],
     "resources": {
@@ -82,7 +84,7 @@
       {
         "name": "WriteTasks",
         "plugin": "8941bea8-f086-4eae-b077-5329813e4ef1",
-        "reason": "To add, complete and reopen tasks from the watch",
+        "reason": "To add, complete, reopen and mark tasks from the watch",
         "required": true
       },
       {
@@ -118,7 +120,7 @@
         },
         {
           "name": "WriteTasks",
-          "label": "Add, complete and reopen your tasks",
+          "label": "Add, complete, reopen and mark your tasks",
           "kind": "write"
         }
       ],
@@ -164,6 +166,15 @@
             ],
             "smartList": [
               "longText"
+            ],
+            "favorite": [
+              "boolean"
+            ],
+            "myDay": [
+              "boolean"
+            ],
+            "dueToday": [
+              "boolean"
             ]
           },
           "supportsMultiple": true,
@@ -196,6 +207,15 @@
             ],
             "smartList": [
               "longText"
+            ],
+            "favorite": [
+              "boolean"
+            ],
+            "myDay": [
+              "boolean"
+            ],
+            "dueToday": [
+              "boolean"
             ]
           },
           "supportsMultiple": true,
@@ -274,6 +294,46 @@
           "targets": [
             "tasks/task/done",
             "tasks/completed/done"
+          ],
+          "callerPermissions": [
+            "WriteTasks"
+          ]
+        },
+        {
+          "name": "set_mark",
+          "description": "Mark a task as a favorite or for My Day today, or take that back.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "uid": {
+                "type": "string",
+                "description": "instanceId from tasks/task or tasks/completed."
+              },
+              "mark": {
+                "type": "string",
+                "enum": [
+                  "favorite",
+                  "myDay"
+                ]
+              },
+              "on": {
+                "type": "boolean"
+              },
+              "listId": {
+                "type": "string",
+                "description": "The list the task is in, an instanceId from tasks/list. The selected list if left out."
+              }
+            },
+            "required": [
+              "uid",
+              "mark",
+              "on"
+            ],
+            "additionalProperties": false
+          },
+          "targets": [
+            "tasks/task/favorite",
+            "tasks/task/myDay"
           ],
           "callerPermissions": [
             "WriteTasks"

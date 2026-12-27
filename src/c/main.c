@@ -1,4 +1,5 @@
 #include <pebble.h>
+#include "detail_window.h"
 #include "cache.h"
 #include "lists_window.h"
 #include "new_task.h"
@@ -47,6 +48,7 @@ static void prv_settings_changed(void) {
   app_touch_navigation_enable(settings_touch());
   page_update_touch();
   lists_window_start_list_changed();
+  detail_windows_reload();
   sync_schedule();
 }
 

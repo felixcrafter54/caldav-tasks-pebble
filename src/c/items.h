@@ -11,8 +11,15 @@ typedef struct {
   int16_t parent;  // index of the parent task, which always comes first; -1 for none
   bool done;
   bool shortened;  // the phone has a longer name
+  bool favorite;
+  bool my_day;     // marked for today
+  bool due_today;  // so it is in My Day anyway
   char name[ITEM_NAME_BYTES];
 } Item;
+
+// What the user can change about a task. Matches FIELDS in src/pkjs/index.js.
+typedef enum { FieldDone = 0, FieldFavorite = 1, FieldMyDay = 2 } TaskField;
+bool *item_field(Item *item, TaskField field);
 
 typedef struct {
   Item *items;

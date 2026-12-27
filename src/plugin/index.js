@@ -1,7 +1,7 @@
 // Plugin entry point: connects the Pebble plugin API to the CalDAV code.
 // It is started fresh for every request, so all state lives in the phone's storage.
 const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
-const { parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('./vtodo');
+const { parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, MARKS, setMark, newTask, orderOnTop } = require('./vtodo');
 const { isListId, isSmartList, withoutHidden, readSettings, changeSettings } = require('./settings');
 const { isDueToday } = require('./due');
 const pins = require('./pins');
@@ -131,6 +131,8 @@ async function taskInstances(select, limit) {
     : [{ list: { id: selected }, tasks: await loadTasks(clientFor(account), selected) }]));
   // These are at hand, so their pins cost no request
   await updatePins(groups);
+  const now = new Date();
+  const { myDay } = readSettings();
   const tasks = select(groups.flatMap((group) => group.tasks), smart ? matcherOf(selected) : undefined);
   return tasks.slice(0, limit || MAX_TASKS).map((task) => {
     const properties = {
@@ -139,6 +141,9 @@ async function taskInstances(select, limit) {
       parentId: { longText: { text: task.parentUid || '' } },
       listId: { longText: { text: task.listId } },
     };
+    // Only where they are true, to keep this short
+    const marks = { favorite: isFavorite(task), myDay: isMyDay(task, now), dueToday: myDay && isDueToday(task.ical, now) };
+    for (const mark of Object.keys(marks)) if (marks[mark]) properties[mark] = { boolean: { value: true } };
     if (smart) properties.smartList = { longText: { text: selected } };
     if (task.order !== null) properties.order = { numericValue: { value: task.order } };
     return { instanceId: task.uid, properties };
@@ -218,6 +223,14 @@ async function setTaskDone({ uid, done, listId = localStorage.getItem(SELECTED) 
   }, TASK_SOURCES, done ? { text: textOf('completed') } : {});
 }
 
+async function setTaskMark({ uid, mark, on, listId = localStorage.getItem(SELECTED) }, respond) {
+  if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
+  if (typeof uid !== 'string' || !uid) return respond.error('INVALID_ARGS', 'uid');
+  if (!Object.keys(MARKS).includes(mark)) return respond.error('INVALID_ARGS', 'mark');
+  if (typeof on !== 'boolean') return respond.error('INVALID_ARGS', 'on');
+  return save(respond, (client) => client.changeTask(listId, uid, (ical) => setMark(ical, mark, on, new Date())));
+}
+
 // Updates the pins of one list, the one it has been longest for. A single list each time, because
 // everything else the user does has to wait for it. resend: send all pins again, those of the other lists
 // when it is their turn.
@@ -262,6 +275,7 @@ Pebble.registerActionHandler((request, respond) => {
   const args = request.args || {};
   if (request.action === 'select_list') return selectList(args, respond);
   if (request.action === 'set_done') return setTaskDone(args, respond);
+  if (request.action === 'set_mark') return setTaskMark(args, respond);
   if (request.action === 'add_task') return addTask(args, respond);
   if (request.action === 'update_timeline') return updateTimeline(args, respond);
   return respond.error('INVALID_REQUEST');

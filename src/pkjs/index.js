@@ -40,6 +40,9 @@ var ERRORS = {
   CONFLICT: 10,
 };
 
+// What the watch can change about a task, by number. Matches TaskField in src/c/items.h.
+var FIELDS = ['done', 'favorite', 'myDay'];
+
 var sender = new Sender(function (message, onSuccess, onFailure) {
   Pebble.sendAppMessage(message, function () {
     maybeHidden = false;
@@ -246,13 +249,14 @@ function errorOf(result) {
 }
 
 // Saves a change from the watch and answers whether it worked.
-function setDone(listKey, taskKey, done) {
+function changeTask(listKey, taskKey, fieldNumber, value) {
+  var field = FIELDS[fieldNumber];
   var known = findTask(listKey, taskKey);
 
   function answer(error) {
-    var message = { TASK: taskKey, LIST: listKey, SET_DONE: done ? 1 : 0 };
+    var message = { TASK: taskKey, LIST: listKey, FIELD: fieldNumber, VALUE: value ? 1 : 0 };
     if (error) message.ERROR = ERRORS[error];
-    sender.send('change' + taskKey, [message]);
+    sender.send('change' + fieldNumber + ' ' + taskKey, [message]);
   }
   if (!known) {
     answer('GONE');
@@ -260,11 +264,13 @@ function setDone(listKey, taskKey, done) {
   }
 
   var uid = known.uid;
-  tasks[TASKS].change(uid, done);
-  tasks[COMPLETED].change(uid, done);
-  save('set_done', { uid: uid, done: done, listId: known.listId }).then(function (result) {
-    tasks[TASKS].settle(uid, done, result.ok, Date.now());
-    tasks[COMPLETED].settle(uid, done, result.ok, Date.now());
+  tasks[TASKS].change(uid, field, value);
+  tasks[COMPLETED].change(uid, field, value);
+  var saved = field === 'done' ? save('set_done', { uid: uid, done: value, listId: known.listId })
+    : save('set_mark', { uid: uid, mark: field, on: value, listId: known.listId });
+  saved.then(function (result) {
+    tasks[TASKS].settle(uid, field, value, result.ok, Date.now());
+    tasks[COMPLETED].settle(uid, field, value, result.ok, Date.now());
     answer(result.ok ? null : errorOf(result));
     // Whatever went wrong, show what is really on the server
     if (!result.ok && openListId === known.openIn && taskSubscription) subscribeToTasks(openListId);
@@ -374,7 +380,7 @@ Pebble.addEventListener('appmessage', function (event) {
     wantedText = { listKey: payload.LIST | 0, taskKey: payload.GET_TEXT | 0 };
     sendWantedText();
   } else if (payload.ADD_TASK !== undefined) addTask(payload);
-  else if (payload.TASK !== undefined) setDone(payload.LIST | 0, payload.TASK | 0, !!payload.SET_DONE);
+  else if (payload.TASK !== undefined) changeTask(payload.LIST | 0, payload.TASK | 0, payload.FIELD | 0, !!payload.VALUE);
   else if (payload.OPEN_LIST !== undefined) openList(payload.OPEN_LIST | 0, payload.VIEW === COMPLETED ? COMPLETED : TASKS);
   else if (payload.RELOAD) loadLists();
 });
