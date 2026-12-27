@@ -196,7 +196,8 @@ Off by default. Uses only standard properties, so it works with tasks from any a
    task, start dictation. If saving fails, Select sends the same text again.
 
 ## Settings
-The settings page saves each one at once. The plugin keeps them in `localStorage` (`settings`), which
+The settings page shows them once an account is set up, and folds the account away then. It saves each one at
+once, says so at the bottom of the screen, and takes a change back if saving fails. The plugin keeps them in `localStorage` (`settings`), which
 PebbleKit JS shares and sends on to the watch: when the app starts, and at once if it is open. The
 watch keeps the last ones for the next start.
 

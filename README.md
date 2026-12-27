@@ -38,7 +38,7 @@ network you trust.
 2. Open its settings in the Pebble app.
 3. Enter the server address, your user name and an app password, then tap "Save and test".
 
-The same page has the settings for the watch: touch, vibration, light or dark, where new tasks go,
+After that, the same page has the settings for the watch: touch, vibration, light or dark, where new tasks go,
 the list to open at the start, and the lists to show. They are saved as soon as you change them.
 
 ### Timeline, My Day and Favorites
