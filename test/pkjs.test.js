@@ -168,8 +168,13 @@ function startPkjs(stored, sources, { hidden = false, failing = false } = {}) {
   };
   delete require.cache[require.resolve('../src/pkjs/index.js')];
   require('../src/pkjs/index.js');
+  // The return from a hidden start is up to the test
+  const timer = global.setTimeout;
+  let back = () => {};
+  global.setTimeout = (f, ms) => { if (ms === sync.RETURN_MS) back = f; else timer(f, ms); };
   listeners.ready();
-  return { invoked, sent, local, subscribed, message: (payload) => listeners.appmessage({ payload }), settled: () => new Promise((r) => setTimeout(r, 60)) };
+  global.setTimeout = timer;
+  return { back: () => back(), invoked, sent, local, subscribed, message: (payload) => listeners.appmessage({ payload }), settled: () => new Promise((r) => setTimeout(r, 60)) };
 }
 const listInstance = (id) => ({ instanceId: id, properties: { name: { longText: { text: id } } } });
 const taskIn = (id, listId, smartList) => ({
@@ -226,16 +231,26 @@ test('knows when the watch starts the app by itself', () => {
   assert.strictEqual(read('src/c/sync.c'), read('src/pkjs/sync.js'));
 });
 
-test('goes back to the previous app once a hidden start has updated the timeline', async (t) => {
-  t.mock.method(Date, 'now', () => AT);
+test('goes back to the previous app shortly before a hidden start ends', async (t) => {
+  const now = t.mock.method(Date, 'now', () => AT);
   const on = { settings: '{"timeline":true}' };
-  const run = async (...args) => { const app = startPkjs(...args); await app.settled(); return app.invoked; };
-  assert.deepStrictEqual(await run(on, { list: LISTS }, { hidden: true }), [UPDATE, UPDATE, RETURN]);
-  // Nothing more to do either after a failure, or if it was turned off meanwhile
-  assert.deepStrictEqual(await run(on, { list: LISTS }, { hidden: true, failing: true }), [UPDATE, RETURN]);
-  assert.deepStrictEqual(await run({}, { list: LISTS }, { hidden: true }), [RETURN]);
-  const failed = [{ instanceId: 's', properties: { state: { longText: { text: 'UNREACHABLE' } }, time: { numericValue: { value: AT } } } }];
-  assert.deepStrictEqual(await run(on, { status: failed }, { hidden: true }), [RETURN]);
+  const run = async (stored, sources, options, after = sync.RETURN_MS) => {
+    now.mock.mockImplementation(() => AT);
+    const app = startPkjs(stored, sources, { hidden: true, ...options });
+    await app.settled();
+    assert.ok(!app.invoked.some(([action]) => action === RETURN[0])); // the watch would take it for a crash
+    now.mock.mockImplementation(() => AT + after);
+    app.back();
+    return app.invoked;
+  };
+  assert.deepStrictEqual(await run(on, { list: LISTS }), [UPDATE, UPDATE, RETURN]);
+  // After a failure too, or if it was turned off meanwhile
+  assert.deepStrictEqual(await run(on, { list: LISTS }, { failing: true }), [UPDATE, RETURN]);
+  assert.deepStrictEqual(await run({}, { list: LISTS }), [RETURN]);
+  // Too late: the previous app would be this one
+  assert.deepStrictEqual(await run(on, { list: LISTS }, {}, sync.RETURN_LATEST_MS + 1), [UPDATE, UPDATE]);
+  const wait = Number(/WAIT_MS (\d+)/.exec(fs.readFileSync(path.join(__dirname, '../src/c/sync.c'), 'utf8'))[1]);
+  assert.ok(sync.RETURN_MS > wait - 3000 && sync.RETURN_LATEST_MS <= wait - 2000);
 });
 
 test('never leaves an app the user has opened', async (t) => {
@@ -243,11 +258,13 @@ test('never leaves an app the user has opened', async (t) => {
   const now = t.mock.method(Date, 'now', () => AT);
   const shown = startPkjs(on, { list: LISTS });
   await shown.settled();
+  shown.back();
   assert.deepStrictEqual(shown.invoked, [UPDATE, UPDATE]);
   // Bad reception, but not at the time
   now.mock.mockImplementation(() => AT + 20 * 60000);
   const unreachable = startPkjs(on, { list: LISTS }, { hidden: true });
   await unreachable.settled();
+  unreachable.back();
   assert.deepStrictEqual(unreachable.invoked, [UPDATE, UPDATE]);
 });
 

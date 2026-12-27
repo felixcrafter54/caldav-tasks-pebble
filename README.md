@@ -50,9 +50,9 @@ These are off until you turn them on in the settings.
   on an entry saves to your server too; repeating tasks don't have it. Two more settings belong to it:
   - **Reminders**: the watch reminds you when a task with a time is due.
   - **Update in the background**: every 15 or 30 minutes, every hour (the default), every 2 or 4 hours, or
-    never. The app isn't shown, but the watch doesn't react for up to 10 seconds then, and shows the
-    watchface afterwards. If you allow CalDAV Tasks to open apps on your watch, that is shorter, and the
-    app you were using opens again, from its start. Open CalDAV Tasks once on the watch after changing
+    never. The app isn't shown, but the watch doesn't react for about 8 seconds then. If you allow CalDAV
+    Tasks to open apps on your watch, the app you were using opens again afterwards, from its start; else
+    you are back at the watchface or in the menu. Open CalDAV Tasks once on the watch after changing
     this: it learns of it only then. The timeline is also updated when you open CalDAV Tasks or change
     something with it.
 - **Favorites** lists the tasks from all lists with a high priority (`PRIORITY` 1 to 4) or the category

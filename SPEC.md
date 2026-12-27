@@ -151,11 +151,13 @@ Off by default. Uses only standard properties, so it works with tasks from any a
     opened once; the settings page says so. It goes on if the watch was off for less than eight steps; else
     after the next start. While the app is open, nothing happens then.
   - Such a start pushes no window. So nothing is drawn, the previous picture stays, and it takes no messages.
-    It ends after 10 seconds at the latest, with the watchface. The watch doesn't react meanwhile, and an
-    app that was open is closed.
+    It ends after 8 seconds, at the watchface or in the launcher, wherever the user came from. The watch
+    doesn't react meanwhile, and an app that was open is closed.
   - PebbleKit JS takes a start for one if it is around one of these times and the watch has acknowledged
-    nothing. When the lists are done, or on an error, it invokes `launch_previous_app` of the Pebble app, which ends it early
-    and opens the app that was open before. Without the permission nothing happens.
+    nothing. Then it invokes `launch_previous_app` of the Pebble app in the last three seconds, and the app that
+    was open before opens. Not earlier: a watch waits three seconds for the running app to end, then kills it as
+    crashed and shows the launcher. The emulator doesn't, it ends apps at once. Not later either: then the
+    previous app would be this one. Without the permission nothing happens.
   - What wasn't done in time is first the next time, since `update_timeline` takes the longest waiting list.
 - The emulator doesn't offer `insertTimelinePin` to plugins. `pebble insert-pin` shows how a pin looks.
 

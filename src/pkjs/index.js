@@ -100,21 +100,13 @@ function sendLists() {
 // time, so what the user does on the watch meanwhile gets its turn in between.
 function updateTimeline() {
   var chosen = settings.read();
-  if (updatingTimeline) return;
-  if (chosen.timeline !== true) {
-    endHidden();
-    return;
-  }
+  if (updatingTimeline || chosen.timeline !== true) return;
   var left = settings.withoutHidden(allLists, chosen).length;
   updatingTimeline = true;
   function next(result) {
     if (!result.ok || left-- <= 0) {
       updatingTimeline = false;
-      if (result.ok && resendPins && allLists) {
-        updateTimeline(); // learned meanwhile
-        return;
-      }
-      endHidden();
+      if (result.ok && resendPins && allLists) updateTimeline(); // learned meanwhile
       return;
     }
     var args = resendPins ? { resend: true } : {};
@@ -124,12 +116,16 @@ function updateTimeline() {
   next({ ok: true });
 }
 
-// Nothing is left to do. If the app isn't shown, goes back to the one that was open: the watch would wait
-// longer, and then show the watchface. Needs a permission; without it, that is what happens.
-function endHidden() {
-  if (!maybeHidden) return;
-  maybeHidden = false;
-  Pebble.invokeAction({ plugin: WATCH_STATE, action: 'launch_previous_app', args: {} }).catch(function () {});
+// Goes back to the app that was open before a hidden start. The watch gives an app three seconds to end then,
+// and ours can't notice the request, so it has to come shortly before it ends by itself. Any later, and
+// the previous app would be ours. Needs a permission; without it, the watch goes back where it was.
+function goBackLater() {
+  var started = Date.now();
+  setTimeout(function () {
+    if (!maybeHidden || Date.now() - started > sync.RETURN_LATEST_MS) return;
+    maybeHidden = false;
+    Pebble.invokeAction({ plugin: WATCH_STATE, action: 'launch_previous_app', args: {} }).catch(function () {});
+  }, sync.RETURN_MS);
 }
 
 function sendSettings() {
@@ -173,13 +169,11 @@ function onStatus(instance) {
   if (code === 'OK' || instance.properties.time.numericValue.value < currentSince) return;
   allLists = null; // a changed setting must not bring them back in place of the error
   sendError(code);
-  endHidden();
 }
 
 function onSubscriptionError(error) {
   console.log('Subscription: ' + error.code);
   sendError(error.code === 'PERMISSION_DENIED' ? 'TASK_PERMISSION' : 'UNKNOWN');
-  endHidden();
 }
 
 function subscribe(item, limit, onInstances) {
@@ -363,6 +357,7 @@ Pebble.addEventListener('ready', function () {
   if (watch && watch.platform === 'flint') MAX_TASKS = MAX_TASKS_SMALL;
   if (watch && watch.language) localStorage.setItem(LANGUAGE, watch.language);
   maybeHidden = sync.isTime(Date.now(), settings.syncMinutes(settings.read()));
+  if (maybeHidden) goBackLater();
   sender.send('ready', [{ READY: 1 }]);
   sendSettings();
   followTheme();

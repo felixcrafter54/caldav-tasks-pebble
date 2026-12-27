@@ -8,7 +8,7 @@
 // How far another app's start may push it back. Two can't be within the same minute.
 #define MAX_SHIFT_MIN 5
 #define STARTS 8 // as many as an app may plan, so that it goes on after the watch was off for a while
-#define WAIT_MS 10000
+#define WAIT_MS 8000 // see RETURN_MS in src/pkjs/sync.js
 
 bool sync_is_due(void) {
   return launch_reason() == APP_LAUNCH_WAKEUP;
@@ -16,13 +16,13 @@ bool sync_is_due(void) {
 
 void sync_run(void) {
   if (settings_sync_minutes() && connection_service_peek_pebble_app_connection()) {
-    // Messages would need the event loop, and that a window. So the phone can't say when it is done, but
-    // it ends this early by going back to the app that was open, if the user allows that.
+    // Messages would need the event loop, and that a window. So the phone can't say when it is done, and
+    // this can't notice when the phone opens the app that was open before: the watch waits three seconds
+    // for this one to end then, and takes it for a crash if it doesn't. The phone counts on this time.
     psleep(WAIT_MS);
   }
-  // Without this the watch would go to the launcher. Not any earlier: it would also keep the phone from
-  // opening the previous app.
-  exit_reason_set(APP_EXIT_ACTION_PERFORMED_SUCCESSFULLY);
+  // Now the watch goes to the app the phone wants, or else to the watchface or the launcher, wherever the user
+  // came from. Setting an exit reason would keep it from the former.
 }
 
 void sync_schedule(void) {
