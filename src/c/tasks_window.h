@@ -11,10 +11,10 @@ void tasks_window_set_items(View view, uint32_t list_key, ItemList tasks);
 void tasks_window_show_error(View view, uint32_t list_key, int code);
 void tasks_window_timed_out(View view, uint32_t list_key);
 void tasks_window_apply_theme(void);
-// Completes an open task or reopens a completed one, at once on screen and then on the server.
 // tasks: the list detail_window_push() got
 uint32_t tasks_window_list_key(const ItemList *tasks);
-void tasks_window_toggle(const ItemList *tasks, uint32_t task_key);
+// Turns this around, such as completing an open task, at once on screen and then on the server.
+void tasks_window_toggle(const ItemList *tasks, uint32_t task_key, TaskField field);
 // Whether new tasks can be added here: not among the completed ones
 bool tasks_window_can_add(const ItemList *tasks);
 // new_task_is_saving() changed
@@ -22,4 +22,4 @@ void tasks_window_saving_changed(void);
 // Moves the selection from "New task" to the new task, as soon as it is there
 void tasks_window_select_new(uint32_t list_key, uint32_t task_key);
 // It couldn't be saved: takes it back and says why. code is as for string_for_failed_change().
-void tasks_window_change_failed(uint32_t list_key, uint32_t task_key, bool done, int code);
+void tasks_window_change_failed(uint32_t list_key, uint32_t task_key, TaskField field, bool value, int code);

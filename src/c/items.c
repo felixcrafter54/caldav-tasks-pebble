@@ -3,6 +3,13 @@
 #define HEADER_BYTES 8
 #define FLAG_DONE 1
 #define FLAG_SHORTENED 2
+#define FLAG_FAVORITE 4
+#define FLAG_MY_DAY 8
+#define FLAG_DUE_TODAY 16
+
+bool *item_field(Item *item, TaskField field) {
+  return field == FieldFavorite ? &item->favorite : field == FieldMyDay ? &item->my_day : &item->done;
+}
 
 bool items_init(ItemList *list, uint16_t capacity) {
   *list = (ItemList) { .capacity = capacity };
@@ -27,7 +34,8 @@ bool items_equal(const ItemList *a, const ItemList *b) {
     const Item *x = &a->items[i];
     const Item *y = &b->items[i];
     if (x->key != y->key || x->parent != y->parent || x->done != y->done ||
-        x->shortened != y->shortened ||
+        x->shortened != y->shortened || x->favorite != y->favorite || x->my_day != y->my_day ||
+        x->due_today != y->due_today ||
         strcmp(x->name, y->name) != 0) {
       return false;
     }
@@ -90,6 +98,9 @@ bool items_unpack(ItemList *list, const uint8_t *data, size_t length) {
     item->parent = parent;
     item->done = data[6] & FLAG_DONE;
     item->shortened = data[6] & FLAG_SHORTENED;
+    item->favorite = data[6] & FLAG_FAVORITE;
+    item->my_day = data[6] & FLAG_MY_DAY;
+    item->due_today = data[6] & FLAG_DUE_TODAY;
     memcpy(item->name, data + HEADER_BYTES, name_length);
     item->name[name_length] = '\0';
     data += HEADER_BYTES + name_length;
@@ -105,7 +116,9 @@ size_t item_pack(const Item *item, uint8_t *buffer) {
   }
   buffer[4] = item->parent & 0xff;
   buffer[5] = (item->parent >> 8) & 0xff;
-  buffer[6] = (item->done ? FLAG_DONE : 0) | (item->shortened ? FLAG_SHORTENED : 0);
+  buffer[6] = (item->done ? FLAG_DONE : 0) | (item->shortened ? FLAG_SHORTENED : 0) |
+              (item->favorite ? FLAG_FAVORITE : 0) | (item->my_day ? FLAG_MY_DAY : 0) |
+              (item->due_today ? FLAG_DUE_TODAY : 0);
   buffer[7] = name_length;
   memcpy(buffer + HEADER_BYTES, item->name, name_length);
   return HEADER_BYTES + name_length;

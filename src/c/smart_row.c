@@ -5,7 +5,7 @@
 #define ICON_RADIUS PBL_IF_COLOR_ELSE(11, 9)
 #define ICON_GAP 8 // between the symbol and the name
 
-static void prv_draw_star(GContext *ctx, GPoint center) {
+static void prv_draw_star(GContext *ctx, GPoint center, bool filled) {
   GPoint points[10];
   for (int i = 0; i < 10; i++) {
     const int32_t angle = TRIG_MAX_ANGLE * i / 10;
@@ -14,12 +14,18 @@ static void prv_draw_star(GContext *ctx, GPoint center) {
                        center.y - cos_lookup(angle) * radius / TRIG_MAX_RATIO);
   }
   GPath path = { .num_points = 10, .points = points };
-  gpath_draw_filled(ctx, &path);
+  if (filled) {
+    gpath_draw_filled(ctx, &path);
+  }
   gpath_draw_outline(ctx, &path);
 }
 
-static void prv_draw_sun(GContext *ctx, GPoint center) {
-  graphics_fill_circle(ctx, center, ICON_RADIUS / 2);
+static void prv_draw_sun(GContext *ctx, GPoint center, bool filled) {
+  if (filled) {
+    graphics_fill_circle(ctx, center, ICON_RADIUS / 2);
+  } else {
+    graphics_draw_circle(ctx, center, ICON_RADIUS / 2 - 1);
+  }
   for (int i = 0; i < 8; i++) {
     const int32_t angle = TRIG_MAX_ANGLE * i / 8;
     const int32_t x = sin_lookup(angle);
@@ -30,7 +36,7 @@ static void prv_draw_sun(GContext *ctx, GPoint center) {
   }
 }
 
-void smart_row_draw(GContext *ctx, const Layer *cell, SmartIcon icon, const char *name) {
+void smart_row_draw(GContext *ctx, const Layer *cell, SmartIcon icon, bool filled, const char *name) {
   const GRect bounds = layer_get_bounds(cell);
   const GColor color = menu_cell_layer_is_highlighted(cell) ? theme_on_accent() : theme_foreground();
   const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
@@ -42,12 +48,12 @@ void smart_row_draw(GContext *ctx, const Layer *cell, SmartIcon icon, const char
   const int16_t left = PBL_IF_ROUND_ELSE((bounds.size.w - icon_width - size.w) / 2, LAYOUT_MARGIN);
   graphics_context_set_fill_color(ctx, color);
   graphics_context_set_stroke_color(ctx, color);
-  graphics_context_set_stroke_width(ctx, icon == SmartIconSun ? 2 : 1);
+  graphics_context_set_stroke_width(ctx, icon == SmartIconSun || !filled ? 2 : 1);
   const GPoint center = GPoint(left + ICON_RADIUS, bounds.size.h / 2);
   if (icon == SmartIconStar) {
-    prv_draw_star(ctx, center);
+    prv_draw_star(ctx, center, filled);
   } else {
-    prv_draw_sun(ctx, center);
+    prv_draw_sun(ctx, center, filled);
   }
   area.origin = GPoint(left + icon_width, (bounds.size.h - size.h) / 2 - 4);
   graphics_context_set_text_color(ctx, color);

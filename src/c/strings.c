@@ -25,6 +25,7 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
     [StringNoPhoneShort] = "No connection to the phone.",
     [StringMyDay] = "My Day",
     [StringFavorites] = "Favorites",
+    [StringFavorite] = "Favorite",
   },
   [LanguageGerman] = {
     [StringLoading] = "Lade …",
@@ -47,6 +48,7 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
     [StringNoPhoneShort] = "Keine Verbindung zum Handy.",
     [StringMyDay] = "Mein Tag",
     [StringFavorites] = "Favoriten",
+    [StringFavorite] = "Favorit",
   },
 };
 

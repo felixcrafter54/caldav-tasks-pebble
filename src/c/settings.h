@@ -10,11 +10,16 @@ typedef enum { VibrationAll = 0, VibrationErrors = 1, VibrationOff = 2 } Vibrati
 
 #define NO_LIST 0
 
+// Match SMART_FLAGS in src/pkjs/settings.js
+#define SMART_MY_DAY 1
+#define SMART_FAVORITES 2
+
 typedef struct {
   uint32_t start_list; // key of the list to open at the start, or NO_LIST
   uint8_t touch;       // whether to use the touchscreen
   uint8_t vibration;   // Vibration
   uint8_t sync_minutes; // between two updates of the timeline, 0 for none; an earlier version stored 0 here
+  uint8_t smart_lists; // SMART_* of those that are on; an earlier version stored 0 here
 } Settings;
 
 void settings_init(void);
@@ -25,6 +30,8 @@ uint32_t settings_start_list(void);
 bool settings_touch(void);
 // How many minutes to leave between two updates of the timeline, or 0 for none
 uint8_t settings_sync_minutes(void);
+// Whether these lists are on: SMART_MY_DAY or SMART_FAVORITES
+bool settings_smart_list(uint8_t list);
 // Whether to vibrate for something that worked, and for an error
 bool settings_vibrate_success(void);
 bool settings_vibrate_error(void);

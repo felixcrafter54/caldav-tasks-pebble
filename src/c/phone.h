@@ -20,8 +20,8 @@ typedef struct {
   void (*timed_out)(View view, uint32_t list_key);
   void (*theme_changed)(void);
   void (*settings_changed)(void);
-  // The task couldn't be completed (done) or reopened. code is as for string_for_failed_change().
-  void (*change_failed)(uint32_t list_key, uint32_t task_key, bool done, int code);
+  // The change from phone_change() couldn't be saved. code is as for string_for_failed_change().
+  void (*change_failed)(uint32_t list_key, uint32_t task_key, TaskField field, bool value, int code);
   // The full name of a task phone_request_text() asked for
   void (*text)(uint32_t task_key, const char *text);
   // The task from phone_add_task() was saved and has this key
@@ -43,8 +43,8 @@ void phone_request_tasks(View view, uint32_t list_key);
 void phone_request_text(uint32_t list_key, uint32_t task_key);
 void phone_cancel_text(void);
 
-// Completes or reopens a task. False if too many changes are waiting already.
-bool phone_set_done(uint32_t list_key, uint32_t task_key, bool done);
+// Changes a task, such as completing it. False if too many changes are waiting already.
+bool phone_change(uint32_t list_key, uint32_t task_key, TaskField field, bool value);
 #define NO_PARENT 0
 typedef struct {
   uint32_t list_key;
@@ -56,5 +56,5 @@ typedef struct {
 // Adds a task. It has to stay valid until the phone has answered; only one at a time.
 void phone_add_task(const NewTask *task);
 
-// Whether a change to this task is still being saved, and to what
-bool phone_get_change(uint32_t list_key, uint32_t task_key, bool *done);
+// Applies the changes to this task that are still being saved
+void phone_apply_changes(uint32_t list_key, Item *task);

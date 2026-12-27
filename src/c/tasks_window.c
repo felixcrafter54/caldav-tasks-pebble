@@ -150,7 +150,7 @@ static void prv_toggle(MenuLayer *menu, MenuIndex *index, void *context) {
   TasksWindow *self = context;
   int16_t task;
   if (prv_row(self, index->row, &task) == RowTask) {
-    tasks_window_toggle(&self->tasks, self->tasks.items[task].key);
+    tasks_window_toggle(&self->tasks, self->tasks.items[task].key, FieldDone);
   }
 }
 
@@ -299,7 +299,7 @@ void tasks_window_set_items(View view, uint32_t list_key, ItemList tasks) {
   }
   // Changes the phone doesn't know of yet
   for (uint16_t i = 0; i < tasks.count; i++) {
-    phone_get_change(list_key, tasks.items[i].key, &tasks.items[i].done);
+    phone_apply_changes(list_key, &tasks.items[i]);
   }
   const bool visible = page_menu_visible(&self->page);
   if (self->tasks.items && items_equal(&self->tasks, &tasks)) {
@@ -335,8 +335,8 @@ void tasks_window_set_items(View view, uint32_t list_key, ItemList tasks) {
   self->unsaved = false;
 }
 
-static void prv_set_done(TasksWindow *self, int16_t index, bool done) {
-  self->tasks.items[index].done = done;
+static void prv_set(TasksWindow *self, int16_t index, TaskField field, bool value) {
+  *item_field(&self->tasks.items[index], field) = value;
   self->unsaved = true;
   layer_mark_dirty(menu_layer_get_layer(self->page.menu));
   detail_windows_reload();
@@ -346,30 +346,30 @@ uint32_t tasks_window_list_key(const ItemList *tasks) {
   return prv_window_of(tasks)->list_key;
 }
 
-void tasks_window_toggle(const ItemList *tasks, uint32_t task_key) {
+void tasks_window_toggle(const ItemList *tasks, uint32_t task_key, TaskField field) {
   TasksWindow *self = prv_window_of(tasks);
   const int16_t index = items_find(&self->tasks, task_key);
   if (index < 0) {
     return;
   }
-  const bool done = !self->tasks.items[index].done;
-  if (!phone_set_done(self->list_key, task_key, done)) {
+  const bool value = !*item_field(&self->tasks.items[index], field);
+  if (!phone_change(self->list_key, task_key, field, value)) {
     notice_show(string_for_failed_change(CHANGE_TIMED_OUT));
     return;
   }
-  prv_set_done(self, index, done);
+  prv_set(self, index, field, value);
   if (settings_vibrate_success()) {
     static const uint32_t TICK[] = { 40 };
     vibes_enqueue_custom_pattern((VibePattern) { .durations = TICK, .num_segments = 1 });
   }
 }
 
-void tasks_window_change_failed(uint32_t list_key, uint32_t task_key, bool done, int code) {
+void tasks_window_change_failed(uint32_t list_key, uint32_t task_key, TaskField field, bool value, int code) {
   for (size_t i = 0; i < ARRAY_LENGTH(WINDOWS); i++) {
     TasksWindow *self = WINDOWS[i];
     const int16_t index = prv_is_shown(self, list_key) ? items_find(&self->tasks, task_key) : -1;
     if (index >= 0) {
-      prv_set_done(self, index, !done);
+      prv_set(self, index, field, !value);
     } else if (self->view == ViewTasks) {
       cache_clear_slot(CacheTasks); // it may have the change
     }

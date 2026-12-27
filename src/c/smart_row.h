@@ -2,8 +2,8 @@
 
 #include <pebble.h>
 
-// The row of a list across all others: its symbol tells it apart from the lists of the server.
+// A row for My Day or the favorites with their symbol: the list, or whether a task belongs to it.
 
 typedef enum { SmartIconSun, SmartIconStar } SmartIcon;
 
-void smart_row_draw(GContext *ctx, const Layer *cell, SmartIcon icon, const char *name);
+void smart_row_draw(GContext *ctx, const Layer *cell, SmartIcon icon, bool filled, const char *name);

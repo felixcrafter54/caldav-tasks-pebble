@@ -39,6 +39,7 @@ typedef enum {
   StringNoPhoneShort,
   StringMyDay,
   StringFavorites,
+  StringFavorite,
   StringCount
 } StringId;
 

@@ -288,3 +288,22 @@ test('signing out or in as someone else removes the pins', async (t) => {
   await other.configure({ type: 'save', url: 'https://cal.example.com/', user: 'v', password: 'p' });
   assert.deepStrictEqual(other.titles(), []);
 });
+
+test('marks tasks, and says which are marked', async (t) => {
+  const phone = start(t, marked(), { now: new Date(2026, 6, 5, 12) });
+  await phone.set({ myDay: true });
+  const marks = async (listId) => {
+    await phone.invoke('select_list', { listId });
+    return Object.fromEntries((await phone.read('task')).instances.map((i) =>
+      [i.instanceId, ['favorite', 'myDay', 'dueToday'].filter((name) => i.properties[name]).join()]));
+  };
+  assert.deepStrictEqual(await marks('/u/b/'), { both: 'favorite,myDay', due: 'dueToday', late: '', next: '' });
+  const set = (args) => phone.invoke('set_mark', { listId: '/u/b/', ...args });
+  assert.strictEqual((await set({ uid: 'next', mark: 'myDay', on: true })).ok, true);
+  assert.strictEqual((await set({ uid: 'both', mark: 'favorite', on: false })).ok, true);
+  assert.deepStrictEqual(await marks('/u/b/'), { both: 'myDay', due: 'dueToday', late: '', next: 'myDay' });
+  assert.ok((await marks('my-day')).next.includes('myDay'));
+  for (const wrong of [{ mark: 'done' }, { mark: 'toString' }, { on: 1 }, { uid: '' }]) {
+    assert.strictEqual((await set({ uid: 'next', mark: 'myDay', on: true, ...wrong })).code, 'INVALID_ARGS');
+  }
+});

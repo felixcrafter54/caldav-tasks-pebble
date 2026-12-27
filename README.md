@@ -60,6 +60,9 @@ These are off until you turn them on in the settings.
 - **My Day** lists the tasks from all lists that are due today, or that your task app marked for today
   with the category `MYDAY-` and the date, such as `MYDAY-2026-07-05`.
 
+With Favorites or My Day on, you can also mark a task on the watch: open it and press Up. The star or the sun
+is filled if the task is marked. Subtasks can't be marked, and tasks due today are in My Day anyway.
+
 CalDAV Tasks only reads these markers. You set them in your task app.
 
 ## Privacy
@@ -138,6 +141,7 @@ All need `ReadTasks`.
 If a smart list is selected, the tasks also have `smartList`, its id, and `listId` is the list each one
 belongs to.
 
+`favorite`, `myDay` (marked for today) and `dueToday` (only if My Day is on) are missing where they aren't true.
 `parentId` is empty for a task that isn't a subtask. `order` is missing if the task has none.
 
 ### Actions
@@ -146,6 +150,7 @@ belongs to.
 | --- | --- | --- |
 | `select_list` | `listId` | `ReadTasks` |
 | `set_done` | `uid`, `done`, `listId`? | `WriteTasks` |
+| `set_mark` | `uid`, `mark` (`favorite` or `myDay`), `on`, `listId`? | `WriteTasks` |
 | `update_timeline` | `resend`? | `ReadTasks` |
 | `add_task` | `title`, `listId`?, `parentUid`?, `uid`? | `WriteTasks` |
 

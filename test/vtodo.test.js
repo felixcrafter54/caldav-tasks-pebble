@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('../src/plugin/vtodo');
+const { parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, setMark, newTask, orderOnTop } = require('../src/plugin/vtodo');
 
 const ical = (...lines) => ['BEGIN:VCALENDAR', 'BEGIN:VTODO', ...lines, 'END:VTODO', 'END:VCALENDAR', ''].join('\r\n');
 
@@ -145,4 +145,25 @@ test('completing a task keeps its markers, priority and due date', () => {
   const lines = ['CATEGORIES:Home,FAVORITE,MYDAY-2026-', ' 07-05', 'PRIORITY:1', 'DUE;TZID=Europe/Berlin:20260710T090000', 'X-OTHER;A=b:c'];
   const changed = setDone(ical('UID:a', ...lines), true, NOW);
   assert.ok(changed.includes('\r\n' + lines.join('\r\n') + '\r\n'));
+});
+
+test('marks a favorite and My Day as TickDone does, and leaves the rest alone', () => {
+  const now = new Date(2026, 6, 5, 12);
+  const todo = (...lines) => ['BEGIN:VTODO', 'UID:u', ...lines, 'END:VTODO', ''].join('\r\n');
+  const change = (mark, on, ...lines) => setMark(todo(...lines), mark, on, now).split('\r\n')
+    .filter((line) => line && !/^(BEGIN|END|UID|SEQUENCE|DTSTAMP|LAST-MODIFIED)/.test(line));
+  assert.deepStrictEqual(change('favorite', true, 'PRIORITY:7', 'CATEGORIES:Home'), ['PRIORITY:1', 'CATEGORIES:Home']);
+  assert.deepStrictEqual(change('favorite', false, 'PRIORITY:2', 'CATEGORIES:Home,FAVORITE'), ['CATEGORIES:Home']);
+  assert.deepStrictEqual(change('favorite', false, 'PRIORITY:7', 'CATEGORIES:FAVORITE'), ['PRIORITY:7']);
+  assert.deepStrictEqual(change('myDay', true), ['CATEGORIES:MYDAY-2026-07-05']);
+  assert.deepStrictEqual(change('myDay', true, 'CATEGORIES:a\\,b,MYDAY-2026-07-04', 'CATEGORIES:FELIX-MYDAY-2026-07-01,c'),
+    ['CATEGORIES:a\\,b,c,MYDAY-2026-07-05']);
+  assert.deepStrictEqual(change('myDay', false, 'CATEGORIES:FELIX-MYDAY-2026-07-05'), []);
+  const same = todo('PRIORITY:3', 'CATEGORIES:MYDAY-2026-07-05');
+  for (const mark of ['favorite', 'myDay']) assert.strictEqual(setMark(same, mark, true, now), same);
+  const long = setMark(todo('CATEGORIES:' + 'x'.repeat(60)), 'myDay', true, now);
+  assert.ok(long.split('\r\n').every((line) => line.length <= 75));
+  assert.ok(isMyDay(parseTask(long), now));
+  assert.match(long, /SEQUENCE:1/);
+  assert.strictEqual(setMark('BEGIN:VEVENT', 'myDay', true, now), null);
 });

@@ -20,11 +20,12 @@ static bool s_request_unsent;
 static bool s_from_phone_unsent;
 static AppTimer *s_timeout;
 
-// Tasks completed or reopened on the watch, until the phone says how it went. Oldest first.
+// What was changed about tasks on the watch, until the phone says how it went. Oldest first.
 typedef struct {
   uint32_t list_key;
   uint32_t task_key;
-  bool done;
+  TaskField field;
+  bool value;
   bool sent;
   time_t since;
 } Change;
@@ -87,9 +88,9 @@ static void prv_retry_later(void) {
   }
 }
 
-static int prv_find_change(uint32_t list_key, uint32_t task_key) {
+static int prv_find_change(uint32_t list_key, uint32_t task_key, TaskField field) {
   for (int i = 0; i < s_change_count; i++) {
-    if (s_changes[i].task_key == task_key && s_changes[i].list_key == list_key) {
+    if (s_changes[i].task_key == task_key && s_changes[i].list_key == list_key && s_changes[i].field == field) {
       return i;
     }
   }
@@ -134,7 +135,8 @@ static bool *prv_write_next(DictionaryIterator *message, bool *sent_value) {
     if (message) {
       dict_write_int32(message, MESSAGE_KEY_TASK, (int32_t)change->task_key);
       dict_write_int32(message, MESSAGE_KEY_LIST, (int32_t)change->list_key);
-      dict_write_uint8(message, MESSAGE_KEY_SET_DONE, change->done);
+      dict_write_uint8(message, MESSAGE_KEY_FIELD, change->field);
+      dict_write_uint8(message, MESSAGE_KEY_VALUE, change->value);
     }
     *sent_value = true;
     return &change->sent;
@@ -189,7 +191,8 @@ static void prv_outbox_failed(DictionaryIterator *message, AppMessageResult reas
   s_sending = false;
   const Tuple *task = dict_find(message, MESSAGE_KEY_TASK);
   if (task) {
-    const int index = prv_find_change(dict_find(message, MESSAGE_KEY_LIST)->value->int32, task->value->int32);
+    const int index = prv_find_change(dict_find(message, MESSAGE_KEY_LIST)->value->int32, task->value->int32,
+                                      dict_find(message, MESSAGE_KEY_FIELD)->value->uint8);
     if (index >= 0) {
       s_changes[index].sent = false;
     }
@@ -212,7 +215,7 @@ static void prv_check_changes(void *context) {
   while (s_change_count > 0 && now - s_changes[0].since >= CHANGE_TIMEOUT_S) {
     const Change change = s_changes[0];
     prv_remove_change(0);
-    s_handlers.change_failed(change.list_key, change.task_key, change.done, CHANGE_TIMED_OUT);
+    s_handlers.change_failed(change.list_key, change.task_key, change.field, change.value, CHANGE_TIMED_OUT);
   }
   if (s_new_task && now - s_new_task_since >= CHANGE_TIMEOUT_S) {
     s_new_task = NULL;
@@ -249,27 +252,27 @@ void phone_cancel_text(void) {
   s_text_wanted = false;
 }
 
-bool phone_set_done(uint32_t list_key, uint32_t task_key, bool done) {
-  const int index = prv_find_change(list_key, task_key);
+bool phone_change(uint32_t list_key, uint32_t task_key, TaskField field, bool value) {
+  const int index = prv_find_change(list_key, task_key, field);
   if (index >= 0) {
     prv_remove_change(index); // the new one goes to the end, so that the oldest stays first
   } else if (s_change_count == MAX_CHANGES) {
     return false;
   }
   s_changes[s_change_count++] = (Change) {
-    .list_key = list_key, .task_key = task_key, .done = done, .since = time(NULL),
+    .list_key = list_key, .task_key = task_key, .field = field, .value = value, .since = time(NULL),
   };
   prv_watch_changes();
   prv_send_next();
   return true;
 }
 
-bool phone_get_change(uint32_t list_key, uint32_t task_key, bool *done) {
-  const int index = prv_find_change(list_key, task_key);
-  if (index >= 0) {
-    *done = s_changes[index].done;
+void phone_apply_changes(uint32_t list_key, Item *task) {
+  for (int i = 0; i < s_change_count; i++) {
+    if (s_changes[i].task_key == task->key && s_changes[i].list_key == list_key) {
+      *item_field(task, s_changes[i].field) = s_changes[i].value;
+    }
   }
-  return index >= 0;
 }
 
 static void prv_start_waiting(View view, uint32_t list_key) {
@@ -355,13 +358,14 @@ static void prv_inbox_received(DictionaryIterator *message, void *context) {
   if (dict_find(message, MESSAGE_KEY_TASK)) {
     const uint32_t list_key = prv_int(message, MESSAGE_KEY_LIST);
     const uint32_t task_key = prv_int(message, MESSAGE_KEY_TASK);
-    const bool done = prv_int(message, MESSAGE_KEY_SET_DONE) != 0;
-    const int index = prv_find_change(list_key, task_key);
+    const TaskField field = prv_int(message, MESSAGE_KEY_FIELD);
+    const bool value = prv_int(message, MESSAGE_KEY_VALUE) != 0;
+    const int index = prv_find_change(list_key, task_key, field);
     // Otherwise it was changed again since, and that answer is still to come
-    if (index >= 0 && s_changes[index].done == done) {
+    if (index >= 0 && s_changes[index].value == value) {
       prv_remove_change(index);
       if (dict_find(message, MESSAGE_KEY_ERROR)) {
-        s_handlers.change_failed(list_key, task_key, done, prv_int(message, MESSAGE_KEY_ERROR));
+        s_handlers.change_failed(list_key, task_key, field, value, prv_int(message, MESSAGE_KEY_ERROR));
       }
     }
     return;
@@ -373,6 +377,7 @@ static void prv_inbox_received(DictionaryIterator *message, void *context) {
       .touch = prv_int(message, MESSAGE_KEY_TOUCH) != 0,
       .vibration = prv_int(message, MESSAGE_KEY_VIBRATION),
       .sync_minutes = prv_int(message, MESSAGE_KEY_SYNC_MINUTES),
+      .smart_lists = prv_int(message, MESSAGE_KEY_SMART_LISTS),
     };
     if (settings_set(settings)) {
       s_handlers.settings_changed();

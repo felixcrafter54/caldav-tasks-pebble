@@ -54,6 +54,8 @@ Sources (category `tasks`):
 - `tasks/completed`: the same for the root tasks of the selected list that were completed last (by
   COMPLETED, else LAST-MODIFIED), latest first, at most 50, with their subtasks.
 
+Both also have `favorite`, `myDay` (marked for today) and, if My Day is on, `dueToday`, each only where it is true.
+
 If a smart list is selected (see below), both also have `smartList`, its id, and `listId` is the list
 each task belongs to.
 
@@ -63,6 +65,9 @@ Actions:
 - `select_list { listId }`: a list, or `my-day` or `favorites` if that is turned on.
 - `set_done { uid, done, listId? }` (the selected list if there is no `listId`). If it fails, the message is
   the error code alone. After completing, the result has a `text`, which the watch shows for a pin's action.
+- `set_mark { uid, mark, on, listId? }`: `mark` is `favorite` or `myDay`. Written as TickDone does it: a favorite
+  gets `PRIORITY:1`; taking it back removes a priority of 1 to 4 and the category `FAVORITE`. My Day adds
+  today's category and removes those of other days.
 - `add_task { title, listId?, parentUid?, uid? }` (the selected list if there is no `listId`). With a
   `uid`, a repeated call doesn't add the task twice.
 - `update_timeline {}` brings the pins of one list up to date, the one it has been longest for. Does
@@ -163,10 +168,14 @@ Off by default. Uses only standard properties, so it works with tasks from any a
 
 ## User interface
 1. Start page: lists. My Day has a sun and Favorites a star before the name, because they aren't lists of the server.
+   They are above the others, but the app starts on the first list of the server.
 2. List: only open root tasks, with progress "x/y" if there are subtasks.
    The last row, "Show completed", opens a page with the completed root tasks. They can be marked as
    open there. This page always loads from the server; the watch only caches open tasks.
-3. Select on a task: details with title, "Complete" or "Mark as open", and subtasks.
+3. Select on a task: details with title, "Complete" or "Mark as open", and subtasks. They open on the title.
+   For an open root task, "Favorite" is above it and "My Day" above that, each only if that list is on. The
+   symbol is filled if the task is marked; Select turns it around. A task that is due today is in My Day
+   anyway, so it has no "My Day" there. One that leaves a smart list this way stays until the list is left.
    Select on the title shows the whole text on a page that scrolls with Up and Down or by touch. Lists
    carry at most 100 bytes of each title; the phone sends the rest (up to 1000) for this page.
 4. Long press on Select, or a tap on the circle of the selected row: complete or reopen a task

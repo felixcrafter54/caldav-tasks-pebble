@@ -88,10 +88,14 @@ function isFavorite(task) {
   return (task.priority >= 1 && task.priority <= 4) || task.categories.includes('FAVORITE');
 }
 
-// Marked for the day that now is on the phone. The marker carries its date, so it expires by itself.
-function isMyDay(task, now) {
+// The category for the day that now is on the phone. It carries its date, so it expires by itself.
+function myDayMarker(now) {
   const two = (number) => String(number).padStart(2, '0');
-  const marker = 'MYDAY-' + now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
+  return 'MYDAY-' + now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
+}
+
+function isMyDay(task, now) {
+  const marker = myDayMarker(now);
   return task.categories.includes(marker) || task.categories.includes('FELIX-' + marker);
 }
 
@@ -165,7 +169,7 @@ function patchTask(ical, changes) {
       if (boundary && depth === 0 && !written) {
         // New properties go before the components inside the VTODO
         written = true;
-        for (const name of missing) result.push(name + ':' + changes[name]);
+        for (const name of missing) result.push(fold(name + ':' + changes[name]));
       }
       if (property.name === 'BEGIN') depth++;
       else if (property.name === 'END') depth = depth === 0 ? null : depth - 1;
@@ -173,7 +177,7 @@ function patchTask(ical, changes) {
         const at = missing.indexOf(property.name);
         if (at < 0) continue; // to be removed, or there twice
         missing.splice(at, 1);
-        result.push(property.name + ':' + changes[property.name]);
+        result.push(fold(property.name + ':' + changes[property.name]));
         continue;
       }
     }
@@ -188,16 +192,48 @@ function setDone(ical, done, now) {
   const properties = propertiesOf(ical);
   if (!properties) return null;
   if (parseTask(ical) && parseTask(ical).done === done) return ical;
-  const sequence = properties.find((p) => p.name === 'SEQUENCE');
-  const stamp = utcStamp(now);
-  return patchTask(ical, {
+  return patchTask(ical, Object.assign({
     STATUS: done ? 'COMPLETED' : 'NEEDS-ACTION',
     'PERCENT-COMPLETE': done ? '100' : null,
-    COMPLETED: done ? stamp : null,
+    COMPLETED: done ? utcStamp(now) : null,
+  }, revision(properties, now)));
+}
+
+// What every change to a task comes with
+function revision(properties, now) {
+  const sequence = properties.find((p) => p.name === 'SEQUENCE');
+  return {
     SEQUENCE: String(((sequence && parseInt(sequence.value, 10)) || 0) + 1),
-    'LAST-MODIFIED': stamp,
-    DTSTAMP: stamp,
-  });
+    'LAST-MODIFIED': utcStamp(now),
+    DTSTAMP: utcStamp(now),
+  };
+}
+
+// Marks a task as a favorite or for today, or takes that back, in the way TickDone does it. mark: a key of
+// MARKS. Returns the same as setDone().
+const MARKS = {
+  favorite: {
+    isOn: isFavorite,
+    change: (task, on) => (on ? { PRIORITY: '1' } : Object.assign(
+      { categories: task.categories.filter((category) => category !== 'FAVORITE') },
+      task.priority >= 1 && task.priority <= 4 ? { PRIORITY: null } : {})),
+  },
+  myDay: {
+    isOn: isMyDay,
+    // Those of past days are of no use any more
+    change: (task, on, now) => ({
+      categories: task.categories.filter((category) => !/^(FELIX-)?MYDAY-/.test(category)).concat(on ? myDayMarker(now) : []),
+    }),
+  },
+};
+
+function setMark(ical, mark, on, now) {
+  const task = parseTask(ical);
+  if (!task) return null;
+  if (MARKS[mark].isOn(task, now) === on) return ical;
+  const { categories, ...changes } = MARKS[mark].change(task, on, now);
+  if (categories) changes.CATEGORIES = categories.map(escapeText).join(',') || null;
+  return patchTask(ical, Object.assign(changes, revision(propertiesOf(ical), now)));
 }
 
 function escapeText(text) {
@@ -245,5 +281,5 @@ function orderOnTop(tasks) {
 }
 
 module.exports = {
-  propertiesOf, unfold, parseLine, parseTask, isRepeating, isFavorite, isMyDay, openTasks, completedTasks, setDone, newTask, orderOnTop,
+  propertiesOf, unfold, parseLine, parseTask, isRepeating, isFavorite, isMyDay, openTasks, completedTasks, setDone, MARKS, setMark, newTask, orderOnTop,
 };

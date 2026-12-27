@@ -7,6 +7,7 @@ var VIBRATIONS = { all: 0, errors: 1, off: 2 }; // matches Vibration in src/c/se
 // Lists across all others, off by default: id -> setting. Matches src/plugin/settings.js; the watch
 // knows them by the keys in src/c/phone.h and has their names.
 var SMART_LISTS = { 'my-day': 'myDay', favorites: 'favorites' };
+var SMART_FLAGS = { 'my-day': 1, favorites: 2 }; // match SMART_* in src/c/settings.h
 var NO_LIST = 0; // matches NO_LIST in src/c/settings.h
 
 function read() {
@@ -29,6 +30,7 @@ function message(settings) {
     TOUCH: settings.touch === false ? 0 : 1,
     VIBRATION: VIBRATIONS[settings.vibration] || VIBRATIONS.all,
     SYNC_MINUTES: syncMinutes(settings),
+    SMART_LISTS: smartLists(settings).reduce(function (flags, id) { return flags | SMART_FLAGS[id]; }, 0),
     START_LIST: settings.startList && !hidden ? keyOf(settings.startList) : NO_LIST,
   };
 }

@@ -73,14 +73,21 @@ test('marks names that are shortened, and keeps line breaks in the full ones', (
   assert.ok(byteLength(shorten('ä\n'.repeat(500), 1000)) <= 1000);
 });
 
+const NO_MARKS = { favorite: false, myDay: false, dueToday: false };
+
 test('turns parent ids into indexes', () => {
   const task = (id, parentId, done) => ({
     instanceId: id,
     properties: { name: { longText: { text: id } }, parentId: { longText: { text: parentId } }, done: { boolean: { value: done } } },
   });
   assert.deepStrictEqual(items.withIndexes(items.fromTasks([task('a', '', false), task('b', 'a', true)])), [
-    { id: 'a', name: 'a', parent: -1, done: false }, { id: 'b', name: 'b', parent: 0, done: true },
+    { id: 'a', name: 'a', parent: -1, done: false, ...NO_MARKS }, { id: 'b', name: 'b', parent: 0, done: true, ...NO_MARKS },
   ]);
+});
+
+test('packs what a task is marked with', () => {
+  const flags = (marks) => items.packAll([{ id: 'a', name: 'a', parent: -1, done: false, ...marks }], 100)[0].data[6];
+  assert.deepStrictEqual([{}, { favorite: true }, { myDay: true }, { dueToday: true }].map(flags), [0, 4, 8, 16]);
 });
 
 test('reads dark mode and accent color from the watch settings', () => {
@@ -95,9 +102,11 @@ test('reads dark mode and accent color from the watch settings', () => {
 });
 
 test('tells the watch the settings, and the defaults if there are none', () => {
-  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, START_LIST: 0 });
+  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, SMART_LISTS: 0, START_LIST: 0 });
   assert.deepStrictEqual(settings.message({ touch: false, vibration: 'errors', startList: '/u/a/' }),
-    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, START_LIST: items.keyOf('/u/a/') });
+    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, SMART_LISTS: 0, START_LIST: items.keyOf('/u/a/') });
+  assert.deepStrictEqual([{ myDay: true }, { favorites: true }, { myDay: true, favorites: true }]
+    .map((s) => settings.message(s).SMART_LISTS), [1, 2, 3]);
   // Only with the timeline, then unless turned off
   assert.strictEqual(settings.message({ syncEvery: '15' }).SYNC_MINUTES, 0);
   assert.strictEqual(settings.message({ timeline: true }).SYNC_MINUTES, 60);
@@ -279,12 +288,15 @@ test('a task in a smart list is changed in the list it belongs to', async () => 
   app.message({ OPEN_LIST: list, VIEW: 1 });
   await app.settled();
   assert.strictEqual(app.sent.filter((m) => m.LIST === list && m.COUNT !== undefined)[0].COUNT, 2);
-  app.message({ TASK: items.keyOf('t2'), LIST: list, SET_DONE: 1 });
+  app.message({ TASK: items.keyOf('t2'), LIST: list, FIELD: 0, VALUE: 1 });
+  app.message({ TASK: items.keyOf('t2'), LIST: list, FIELD: 2, VALUE: 0 });
   app.message({ ADD_TASK: 'Sub', LIST: list, PARENT: items.keyOf('t2'), REQUEST: 1, TIME: 2 });
   app.message({ ADD_TASK: 'Root', LIST: list, REQUEST: 2, TIME: 2 });
   await app.settled();
   assert.deepStrictEqual(app.invoked, [['select_list', { listId: 'my-day' }], ['set_done', { uid: 't2', done: true, listId: '/u/b/' }],
+    ['set_mark', { uid: 't2', mark: 'myDay', on: false, listId: '/u/b/' }],
     ['add_task', { title: 'Sub', uid: '2-1@caldav-tasks', listId: '/u/b/', parentUid: 't2' }]]);
+  assert.deepStrictEqual(app.sent.filter((m) => m.FIELD !== undefined).map((m) => [m.FIELD, m.VALUE, m.ERROR]), [[0, 1, undefined], [2, 0, undefined]]);
   assert.strictEqual(app.sent.find((m) => m.REQUEST === 2).ERROR, 8);
 });
 
