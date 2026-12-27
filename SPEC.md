@@ -16,7 +16,9 @@ and the tests in `test/`.
 - The repository is in English: code, comments, documentation, commit messages.
 - The app is in German and English. The watch follows the watch's language, the settings page the
   phone's. Any other language gets English.
-- The plugin and PebbleKit JS pass codes; only the watch and the settings page hold texts.
+- The plugin and PebbleKit JS pass codes; only the watch and the settings page hold texts. The one
+  exception is the action on a pin, which the app has no part in: `texts.js` has it, in the watch's language,
+  which PebbleKit JS notes in `localStorage` (`language`).
 
 ## Structure
 Plugin and watchapp are in one `.pbw` from the start (one UUID, one store entry).
@@ -30,6 +32,7 @@ Guide: https://developer.repebble.com/guides/plugins/preview.md (read it complet
   - `vtodo.js`: parsing and lossless patching, without Pebble APIs, testable with Node.
   - `due.js`: when a task is due, also without Pebble APIs.
   - `pins.js`: the pins in the timeline, and a note of them in `localStorage` (`pins`).
+  - `texts.js`: the few texts the phone puts on the watch for the plugin.
   - No WebView APIs (no DOMParser) and no timers (`setTimeout` fails on the phone, not in the emulator). The plugin starts fresh for every request, so no state in
     variables.
 - `config.html` (`configPage`): server URL, user, app password, and the settings below. No Clay.
@@ -59,7 +62,7 @@ Subscriptions can't pass parameters at present, so the list is selected with an 
 Actions:
 - `select_list { listId }`: a list, or `my-day` or `favorites` if that is turned on.
 - `set_done { uid, done, listId? }` (the selected list if there is no `listId`). If it fails, the message is
-  the error code alone.
+  the error code alone. After completing, the result has a `text`, which the watch shows for a pin's action.
 - `add_task { title, listId?, parentUid?, uid? }` (the selected list if there is no `listId`). With a
   `uid`, a repeated call doesn't add the task twice.
 - `update_timeline {}` brings the pins of one list up to date, the one it has been longest for. Does
@@ -75,6 +78,7 @@ Permissions:
   (the "Permissions" section of the guide).
 - `ReadTasks` and `WriteTasks`, defined by the plugin, guard its sources and actions.
 - `Timeline` (optional): only used once the user turns the timeline on.
+- `LaunchApps` (optional): to go back to the previous app after an hourly update.
 - `ReadWatchSettings` (optional): dark mode and accent color. Without it the app is light with the
   watch's default accent color.
 
@@ -117,16 +121,20 @@ Off by default, because they come from TickDone and other task apps mark tasks d
 Off by default. Uses only standard properties, so it works with tasks from any app.
 - Open tasks with a DUE get a pin with their title and the name of their list, subtasks too. Not those
   with STATUS CANCELLED, in hidden lists, or due more than two days ago (the watch shows no more of the
-  past). At most 50 per list, the ones due next. No notifications or reminders.
+  past). At most 50 per list, the ones due next.
+- A pin with a time has a reminder at that time, unless the user turned that off. All-day pins have none.
+- A pin's action "Complete" is `set_done`, so it saves to the server and removes the pin. If that fails, the
+  watch says so and the pin stays. Repeating tasks don't have it: it would complete the whole series.
 - DUE can be a date, UTC, floating (the phone's time) or have a TZID. For a TZID, first the phone's own
   time zones count, also with a prefix as in `/mozilla.org/…/Europe/Berlin`, then the VTIMEZONE that
   comes with the task (yearly rules and RDATE), then the phone's time.
 - A date, or midnight on the phone, is an all-day pin: the watch takes a pin from midnight that lasts
-  1440 minutes as one.
-- A plugin only runs for a request, so pins can't follow the server in the background. They are updated:
+  1440 minutes as one. It has the calendar's layout, because the generic one shows "0:00" in the details.
+- A plugin only runs for a request, so pins can't follow the server by themselves. They are updated:
   - for all lists when the watchapp starts, and every 15 minutes while it is open. PebbleKit JS invokes
     `update_timeline` once per list, because the plugin does one thing at a time and the user shouldn't
     have to wait for all of them;
+  - in the same way every hour, unless the user turned that off (see below);
   - for a list, whenever any app reads its tasks, without another request;
   - for a task, when it is completed through `set_done`;
   - for all lists, when the timeline is turned on, the hidden lists change or the account is saved.
@@ -135,6 +143,16 @@ Off by default. Uses only standard properties, so it works with tasks from any a
   plugin checks `Pebble.permissions.query('Timeline')` first. If the user hasn't been asked yet, it tries
   one pin, which makes the phone ask, and adds all of them the next time.
 - Unchanged pins aren't sent again, so one the user removed on the watch stays away.
+- The hourly update: neither the phone nor a background worker can start it, only a wakeup of the watchapp.
+  - The watch plans the next eight, at minute 37, whenever the app starts and when the setting changes. It goes on
+    if the watch was off for less than that; else after the next start. While the app is open, nothing happens then.
+  - Such a start pushes no window. So nothing is drawn, the previous picture stays, and it takes no messages.
+    It ends after 10 seconds at the latest, with the watchface. The watch doesn't react meanwhile, and an
+    app that was open is closed.
+  - PebbleKit JS takes a start for one if it is around minute 37 and the watch has acknowledged nothing. When the
+    lists are done, or on an error, it invokes `launch_previous_app` of the Pebble app, which ends it early
+    and opens the app that was open before. Without the permission nothing happens.
+  - What wasn't done in time is first the next time, since `update_timeline` takes the longest waiting list.
 - The emulator doesn't offer `insertTimelinePin` to plugins. `pebble insert-pin` shows how a pin looks.
 
 ## User interface
@@ -174,6 +192,8 @@ watch keeps the last ones for the next start.
 | Appearance | same as the watch, light, dark | PebbleKit JS, in place of the watch's dark mode. The accent color stays. |
 | New tasks | at the top, at the bottom | Plugin, so also for other apps. At the bottom: without an order, like subtasks. |
 | Due tasks in the timeline | off, on | Plugin. |
+| Reminders | on, off | Plugin. Shown only with the timeline on. |
+| Update every hour | on, off | Watch, only with the timeline on. |
 | My Day, Favorites | off, on | PebbleKit JS shows them, the plugin fills them. |
 | Open at start | all lists, one that isn't hidden, or a smart list that is on | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
 | Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |
@@ -209,4 +229,4 @@ Offline changes, creating or deleting lists, deleting tasks, multiple accounts.
 - Completing a task doesn't complete its subtasks, as in TickDone.
 - My Day tasks without a due date get no pins: they have no time, and since the marker is set on the day
   itself, the pins would only appear after the app was opened that day.
-- The timeline is a setting of its own and off by default.
+- The timeline is a setting of its own and off by default. Reminders and the hourly update are on with it.

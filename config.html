@@ -32,6 +32,8 @@
     button:active { filter: brightness(.85); }
     button.secondary { background: rgba(128,128,128,.22); color: inherit; }
     button:disabled { opacity: .5; }
+    #timelineSettings { margin: .8rem 0 0 2rem; }
+    #timelineSettings small + label { margin-top: .6rem; }
     #message, #settingsMessage { margin-top: 1.25rem; }
     #steps { list-style: none; margin: .75rem 0 0; padding: 0; }
     #steps li { padding: .65rem 0; border-top: 1px solid rgba(128,128,128,.35); }
@@ -96,6 +98,12 @@
     <div class="extra">
       <label class="check"><input id="timeline" type="checkbox"><span data-text="timeline"></span></label>
       <small data-text="timelineHint"></small>
+      <div id="timelineSettings" hidden>
+        <label class="check"><input id="reminders" type="checkbox"><span data-text="reminders"></span></label>
+        <small data-text="remindersHint"></small>
+        <label class="check"><input id="hourlySync" type="checkbox"><span data-text="hourlySync"></span></label>
+        <small data-text="hourlySyncHint"></small>
+      </div>
     </div>
     <div class="extra">
       <label class="check"><input id="myDay" type="checkbox"><span data-text="myDay"></span></label>
@@ -155,7 +163,11 @@
         newTasksTop: 'At the top',
         newTasksBottom: 'At the bottom',
         timeline: 'Due tasks in the timeline',
-        timelineHint: 'Shows open tasks with a due date in the watch’s timeline. It is brought up to date when you open the app.',
+        timelineHint: 'Shows open tasks with a due date in the watch’s timeline. You can complete them there, except repeating ones. It is brought up to date when you open the app.',
+        reminders: 'Reminders',
+        remindersHint: 'The watch reminds you when a task is due. Not for tasks without a time.',
+        hourlySync: 'Update every hour',
+        hourlySyncHint: 'Without showing the app, once you have opened it after turning this on. The watch doesn’t react for up to 10 seconds then. Afterwards it shows the watchface, or the app you were using if you allow CalDAV Tasks to open apps on your watch.',
         timelineUpdating: 'Updating the timeline…',
         myDay: 'List “My Day”',
         myDayName: 'My Day',
@@ -223,7 +235,11 @@
         newTasksTop: 'Oben',
         newTasksBottom: 'Unten',
         timeline: 'Fällige Aufgaben in der Timeline',
-        timelineHint: 'Zeigt offene Aufgaben mit Fälligkeit in der Timeline der Uhr. Sie wird aktualisiert, wenn du die App öffnest.',
+        timelineHint: 'Zeigt offene Aufgaben mit Fälligkeit in der Timeline der Uhr. Dort kannst du sie erledigen, außer wiederkehrende. Sie wird aktualisiert, wenn du die App öffnest.',
+        reminders: 'Erinnerungen',
+        remindersHint: 'Die Uhr erinnert dich, wenn eine Aufgabe fällig ist. Nicht bei Aufgaben ohne Uhrzeit.',
+        hourlySync: 'Stündlich aktualisieren',
+        hourlySyncHint: 'Ohne die App zu zeigen, sobald du sie nach dem Einschalten einmal geöffnet hast. Die Uhr reagiert dabei bis zu 10 Sekunden nicht. Danach zeigt sie das Zifferblatt, oder die vorher geöffnete App, wenn du CalDAV Tasks erlaubst, Apps auf deiner Uhr zu starten.',
         timelineUpdating: 'Timeline wird aktualisiert …',
         myDay: 'Liste „Mein Tag“',
         myDayName: 'Mein Tag',
@@ -329,7 +345,7 @@
       }
     }
 
-    var EXTRAS = ['timeline', 'myDay', 'favorites'];
+    var EXTRAS = ['timeline', 'reminders', 'hourlySync', 'myDay', 'favorites'];
     var settings = null;
     var listRequest = 0; // counts them, to ignore answers from before the account changed
 
@@ -339,6 +355,7 @@
       settings = current;
       ['touch'].concat(EXTRAS).forEach(function (id) { $(id).checked = settings[id]; });
       ['vibration', 'theme', 'newTasks'].forEach(function (id) { $(id).value = settings[id]; });
+      $('timelineSettings').hidden = !settings.timeline;
       $('settings').hidden = false;
     }
 
@@ -397,7 +414,7 @@
     async function change(changes) {
       Object.assign(settings, changes);
       // Takes a while, since it loads every list
-      if (settings.timeline && ('timeline' in changes || 'hiddenLists' in changes)) showSetting(texts.timelineUpdating);
+      if (settings.timeline && ('timeline' in changes || 'reminders' in changes || 'hiddenLists' in changes)) showSetting(texts.timelineUpdating);
       var reply = await send({ type: 'settings', settings: changes }, showSetting);
       if (!reply) return;
       showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : texts.settingsSaved);
@@ -415,6 +432,7 @@
         var changes = {};
         changes[id] = $(id).checked;
         settings[id] = $(id).checked;
+        $('timelineSettings').hidden = !settings.timeline;
         // A list that is off can't be opened at the start, the plugin sees to that too
         if (!settings[id] && settings.startList === { myDay: 'my-day', favorites: 'favorites' }[id]) settings.startList = '';
         showStartLists(settings.startList);

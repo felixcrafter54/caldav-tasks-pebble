@@ -46,8 +46,13 @@ the list to open at the start, and the lists to show. They are saved as soon as 
 These are off until you turn them on in the settings.
 
 - **Due tasks in the timeline** shows open tasks with a due date in the watch's timeline. It works with
-  tasks from any app. Allow the timeline for CalDAV Tasks when the Pebble app asks. The timeline is
-  updated when you open CalDAV Tasks or change something with it, not in the background.
+  tasks from any app. Allow the timeline for CalDAV Tasks when the Pebble app asks. "Complete"
+  on an entry saves to your server too; repeating tasks don't have it. Two more settings belong to it:
+  - **Reminders**: the watch reminds you when a task with a time is due.
+  - **Update every hour**: without showing the app, from the first time you open it. The watch doesn't
+    react for up to 10 seconds then, and shows the watchface afterwards. If you allow CalDAV Tasks to open
+    apps on your watch, that is shorter, and the app you were using opens again, from its start. If you
+    turn this off, the timeline is updated when you open CalDAV Tasks or change something with it.
 - **Favorites** lists the tasks from all lists with a high priority (`PRIORITY` 1 to 4) or the category
   `FAVORITE`.
 - **My Day** lists the tasks from all lists that are due today, or that your task app marked for today
