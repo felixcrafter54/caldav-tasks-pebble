@@ -129,7 +129,7 @@ test('pins the open tasks with a due date when turned on, and removes them when 
   assert.deepStrictEqual(phone.titles(), ['day', 'sub', 'timed']);
   const day = [...phone.pins.values()].find((pin) => pin.layout.title === 'Task day');
   assert.ok(day.id.length <= 64);
-  assert.deepStrictEqual([day.time, day.duration, day.layout.subtitle], [new Date(2099, 11, 31).toISOString(), 1440, 'Name of /u/b/']);
+  assert.deepStrictEqual([day.time, day.duration, day.layout.type, day.layout.locationName], [new Date(2099, 11, 31).toISOString(), 1440, 'calendarPin', 'Name of /u/b/']);
   // Unchanged pins aren't sent again
   phone.calls.length = 0;
   await phone.set({ timeline: true });
@@ -138,6 +138,52 @@ test('pins the open tasks with a due date when turned on, and removes them when 
   assert.deepStrictEqual(phone.titles(), ['sub', 'timed']);
   await phone.set({ timeline: false });
   assert.deepStrictEqual(phone.titles(), []);
+});
+
+const pinOf = (phone, uid) => [...phone.pins.values()].find((pin) => pin.layout.title === 'Task ' + uid);
+
+test('reminds of tasks with a time, unless that is turned off or over', async (t) => {
+  const phone = start(t, { '/u/a/': { soon: todo('soon', 'DUE:20260705T100000Z'), day: todo('day', 'DUE;VALUE=DATE:20260706'), over: todo('over', 'DUE:20260705T080000Z') } },
+    { now: Date.UTC(2026, 6, 5, 9) });
+  await phone.set({ timeline: true });
+  assert.deepStrictEqual(pinOf(phone, 'soon').reminders.map((r) => [r.time, r.layout.type, r.layout.title]),
+    [['2026-07-05T10:00:00.000Z', 'genericReminder', 'Task soon']]);
+  assert.strictEqual(pinOf(phone, 'day').reminders, undefined);
+  assert.strictEqual(pinOf(phone, 'over').reminders, undefined);
+  // That the time is over doesn't send the pin again: the user may have removed it
+  phone.calls.length = 0;
+  t.mock.timers.setTime(Date.UTC(2026, 6, 5, 11));
+  await phone.invoke('update_timeline', {});
+  assert.deepStrictEqual(phone.calls, []);
+  t.mock.timers.setTime(Date.UTC(2026, 6, 5, 9));
+  await phone.set({ reminders: false });
+  assert.strictEqual(pinOf(phone, 'soon').reminders, undefined);
+});
+
+test('a pin can complete its task on the server, but not a repeating one', async (t) => {
+  const phone = start(t, { '/u/a/': { one: todo('one', inMinutes(60)), all: todo('all', 'DUE;VALUE=DATE:20991231'), weekly: todo('weekly', inMinutes(60), 'RRULE:FREQ=WEEKLY') } });
+  localStorage.setItem('language', 'de_DE');
+  await phone.set({ timeline: true });
+  assert.strictEqual(pinOf(phone, 'weekly').actions, undefined);
+  assert.strictEqual(pinOf(phone, 'all').actions.length, 1);
+  const [{ title, type, action, args }] = pinOf(phone, 'one').actions;
+  assert.deepStrictEqual([title, type], ['Erledigen', 'pluginAction']);
+  // Another list may be selected by then
+  const result = await phone.invoke(action, args);
+  assert.deepStrictEqual([result.ok, result.text], [true, 'Erledigt']);
+  assert.match(phone.lists['/u/a/'].one, /STATUS:COMPLETED/);
+  assert.deepStrictEqual(phone.titles(), ['all', 'weekly']);
+});
+
+test('the pins follow the language of the watch', async (t) => {
+  const phone = start(t, { '/u/a/': { x: todo('x', inMinutes(60)) } });
+  localStorage.setItem('language', 'en_US');
+  await phone.set({ timeline: true });
+  assert.strictEqual(pinOf(phone, 'x').actions[0].title, 'Complete');
+  localStorage.setItem('language', 'de_DE');
+  await phone.set({ timeline: true });
+  assert.strictEqual(pinOf(phone, 'x').actions[0].title, 'Erledigen');
+  assert.strictEqual(phone.pins.size, 1);
 });
 
 test('keeps the pins up to date while the app is used', async (t) => {

@@ -22,6 +22,14 @@ test('the settings page knows every error code and every data-text', () => {
   for (const [, key] of read('config.html').matchAll(/data-text="(\w+)"/g)) assert.ok(pageTexts.en[key], key);
 });
 
+test('the plugin has its texts in both languages', () => {
+  const { textOf } = require('../src/plugin/texts');
+  for (const name of ['complete', 'completed']) {
+    const [en, de] = ['en_US', 'de_DE'].map((language) => { global.localStorage = { getItem: () => language }; return textOf(name); });
+    assert.ok(en && de && en !== de);
+  }
+});
+
 test('the watch has every text in both languages', () => {
   const [enums, strings] = [read('src/c/strings.h'), read('src/c/strings.c')];
   const ids = [...enums.matchAll(/^  ((?:Error|String)\w+)/gm)].map((m) => m[1]).filter((id) => !id.endsWith('Count'));

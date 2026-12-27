@@ -9,6 +9,7 @@ const CHOICES = { // the first one is the default
 };
 
 const SWITCHES = ['myDay', 'favorites', 'timeline']; // off unless the user turns them on
+const DEFAULT_ON = ['touch', 'reminders', 'hourlySync']; // the last two only matter with the timeline
 
 // Lists across all others: the id to select one by -> its setting. Matches src/pkjs/settings.js.
 const SMART_LISTS = { 'my-day': 'myDay', favorites: 'favorites' };
@@ -24,11 +25,11 @@ function isSmartList(id, settings) {
 function complete(settings) {
   const given = settings && typeof settings === 'object' ? settings : {};
   const result = {
-    touch: given.touch !== false,
     startList: '', // for the page with all lists
     hiddenLists: Array.isArray(given.hiddenLists) ? given.hiddenLists.filter(isListId) : [],
   };
   for (const key of SWITCHES) result[key] = given[key] === true;
+  for (const key of DEFAULT_ON) result[key] = given[key] !== false;
   if ((isListId(given.startList) && !result.hiddenLists.includes(given.startList)) || isSmartList(given.startList, result)) {
     result.startList = given.startList;
   }

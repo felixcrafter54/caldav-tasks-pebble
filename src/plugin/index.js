@@ -5,6 +5,7 @@ const { parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, newT
 const { isListId, isSmartList, withoutHidden, readSettings, changeSettings } = require('./settings');
 const { isDueToday } = require('./due');
 const pins = require('./pins');
+const { textOf } = require('./texts');
 
 const ACCOUNT = 'account'; // secureStorage: { url, user, password, home }
 const STATUS = 'status'; // localStorage: { code, time }, the last error code or OK, no credentials
@@ -151,7 +152,7 @@ async function updatePins(groups) {
   // Turned off or signed out while the tasks were loading
   if (!readSettings().timeline || !await loadAccount()) return true;
   let allowed = true;
-  for (const { list, tasks } of groups) allowed = pins.update(list.id, openTasks(tasks), permission, new Date()) && allowed;
+  for (const { list, tasks } of groups) allowed = pins.update(list.id, openTasks(tasks), permission, readSettings().reminders, new Date()) && allowed;
   return allowed;
 }
 
@@ -210,10 +211,11 @@ async function setTaskDone({ uid, done, listId = localStorage.getItem(SELECTED) 
   if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
   if (typeof uid !== 'string' || !uid) return respond.error('INVALID_ARGS', 'uid');
   if (typeof done !== 'boolean') return respond.error('INVALID_ARGS', 'done');
+  // A pin's action comes here too: then the watch shows the text
   return save(respond, async (client) => {
     await client.changeTask(listId, uid, (ical) => setDone(ical, done, new Date()));
     if (done) pins.remove(listId, uid);
-  });
+  }, TASK_SOURCES, done ? { text: textOf('completed') } : {});
 }
 
 // Updates the pins of one list, the one it has been longest for. A single list each time, because
@@ -241,12 +243,12 @@ async function addTask({ title, uid, parentUid = null, listId = localStorage.get
   });
 }
 
-async function save(respond, work, refreshed = TASK_SOURCES) {
+async function save(respond, work, refreshed = TASK_SOURCES, result = {}) {
   try {
     const account = await loadAccount();
     if (!account) throw new CalDavError('NOT_CONFIGURED');
     await work(clientFor(account));
-    return respond.ok({ refreshed });
+    return respond.ok(Object.assign({ refreshed }, result));
   } catch (e) {
     // The message is the code alone, for the caller to act on
     const { code } = asError(e);
@@ -328,7 +330,7 @@ async function saveSettings(message) {
 async function saveChoices(changes) {
   const settings = changeSettings(changes);
   if (!settings.timeline) pins.clear();
-  else if ('timeline' in changes || 'hiddenLists' in changes) return { settings, timeline: await updateAllPins() };
+  else if (['timeline', 'reminders', 'hiddenLists'].some((key) => key in changes)) return { settings, timeline: await updateAllPins() };
   return { settings };
 }
 

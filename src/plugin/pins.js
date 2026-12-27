@@ -1,6 +1,8 @@
 // Pins in the watch's timeline for open tasks with a due date. The phone neither lists an app's pins
 // nor says whether adding one worked, so what was added is noted in localStorage.
 const { dueOf } = require('./due');
+const { isRepeating } = require('./vtodo');
+const { textOf } = require('./texts');
 
 // localStorage: { generation, lists: { listId: { name, checked } }, pins: { listId: { uid: { id, hash } } } }
 const PINS = 'pins';
@@ -44,31 +46,48 @@ function dropList(state, listId) {
   delete state.pins[listId];
 }
 
-function pinOf(task, due, listName) {
+function pinOf(task, due, list, remind) {
   const title = task.title.replace(/\s+/g, ' ').trim() || '-';
   const characters = Array.from(title);
-  return {
-    time: new Date(due.time).toISOString(),
-    // The watch takes a pin from midnight to midnight as one for the whole day
+  const shortened = characters.length > MAX_TITLE ? characters.slice(0, MAX_TITLE - 1).join('') + '…' : title;
+  const time = new Date(due.time).toISOString();
+  const tinyIcon = 'system://images/SCHEDULED_EVENT';
+  const pin = {
+    time,
+    // The watch takes a pin from midnight to midnight as one for the whole day. Only the calendar's
+    // layout says so in the details, the generic one shows 0:00 there.
     duration: due.allDay ? 24 * 60 : 0,
-    layout: {
-      type: 'genericPin',
-      title: characters.length > MAX_TITLE ? characters.slice(0, MAX_TITLE - 1).join('') + '…' : title,
-      subtitle: listName,
-      tinyIcon: 'system://images/SCHEDULED_EVENT',
-    },
+    layout: due.allDay ? { type: 'calendarPin', title: shortened, locationName: list.name, tinyIcon }
+      : { type: 'genericPin', title: shortened, subtitle: list.name, tinyIcon },
   };
+  // Not for repeating tasks: it would complete the whole series
+  if (!isRepeating(task.ical)) {
+    pin.actions = [{ title: textOf('complete'), type: 'pluginAction', action: 'set_done',
+      args: { uid: task.uid, done: true, listId: list.id } }];
+  }
+  if (remind && !due.allDay) {
+    pin.reminders = [{ time, layout: { type: 'genericReminder', title: shortened, subtitle: list.name,
+      tinyIcon: 'system://images/NOTIFICATION_REMINDER' } }];
+  }
+  return pin;
+}
+
+// What to give the phone. A reminder whose time is over would go off at once.
+function sendable(id, pin, now) {
+  const result = Object.assign({ id }, pin);
+  if (result.reminders && Date.parse(pin.time) <= now.getTime()) delete result.reminders;
+  return result;
 }
 
 // [{ uid, pin }] for what should be in the timeline
-function wanted(tasks, listName, now) {
+function wanted(tasks, list, remind, now) {
   const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - PAST_DAYS).getTime();
   return tasks.filter((task) => !task.done && !task.cancelled)
     .map((task) => ({ task, due: dueOf(task.ical) }))
     .filter(({ due }) => due && due.time >= since)
     .sort((a, b) => a.due.time - b.due.time)
     .slice(0, MAX_PINS)
-    .map(({ task, due }) => ({ uid: task.uid, pin: pinOf(task, due, listName) }));
+    .map(({ task, due }) => ({ uid: task.uid, pin: pinOf(task, due, list, remind) }));
 }
 
 // Whether the user lets us add pins: 'granted', 'prompt' (not asked yet) or 'denied'
@@ -102,22 +121,23 @@ function nextList() {
   return listId;
 }
 
-// Makes the pins of a list match its open tasks. Without await, so nothing gets in between. Returns
-// false if there are pins to add and the phone doesn't let us.
-function update(listId, tasks, permitted, now) {
+// Makes the pins of a list match its open tasks, with reminders if remind is set. Without await, so
+// nothing gets in between. Returns false if there are pins to add and the phone doesn't let us.
+function update(listId, tasks, permitted, remind, now) {
   const state = read();
   if (!state.lists[listId]) return true; // hidden, or not known yet
   const pins = state.pins[listId] = state.pins[listId] || {};
-  const list = wanted(tasks, state.lists[listId].name, now);
+  const list = wanted(tasks, { id: listId, name: state.lists[listId].name }, remind, now);
   let missing = false;
   for (const uid of Object.keys(pins)) if (!list.some((entry) => entry.uid === uid)) drop(state, listId, uid);
   for (const { uid, pin } of list) {
+    // With the reminder even if its time is over, so that this alone doesn't send the pin again
     const hash = hashOf(JSON.stringify(pin));
     if (pins[uid] && pins[uid].hash === hash) continue;
     const id = pins[uid] ? pins[uid].id : newId(state, listId, uid);
     if (permitted === 'granted') pins[uid] = { id, hash };
     // Trying to add one is what makes the phone ask the user. It gets lost, so it isn't noted.
-    if (permitted === 'granted' || (permitted === 'prompt' && !missing)) Pebble.insertTimelinePin(Object.assign({ id }, pin));
+    if (permitted === 'granted' || (permitted === 'prompt' && !missing)) Pebble.insertTimelinePin(sendable(id, pin, now));
     if (permitted !== 'granted') missing = true;
   }
   state.lists[listId].checked = now.getTime();

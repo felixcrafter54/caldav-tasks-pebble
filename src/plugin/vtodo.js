@@ -78,6 +78,11 @@ function parseTask(ical) {
   };
 }
 
+// Whether the task repeats. Completing one completes the whole series.
+function isRepeating(ical) {
+  return (propertiesOf(ical) || []).some((p) => p.name === 'RRULE' || p.name === 'RDATE');
+}
+
 // Starred: TickDone saves that as a high priority, as other apps do, and did as a category before.
 function isFavorite(task) {
   return (task.priority >= 1 && task.priority <= 4) || task.categories.includes('FAVORITE');
@@ -240,5 +245,5 @@ function orderOnTop(tasks) {
 }
 
 module.exports = {
-  propertiesOf, unfold, parseLine, parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, newTask, orderOnTop,
+  propertiesOf, unfold, parseLine, parseTask, isRepeating, isFavorite, isMyDay, openTasks, completedTasks, setDone, newTask, orderOnTop,
 };
