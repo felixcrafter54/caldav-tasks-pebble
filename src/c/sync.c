@@ -2,9 +2,6 @@
 #include <pebble.h>
 #include "settings.h"
 
-// When the watch starts the app: this long after a full hour, and as often as the user wants before and
-// after that. Matches SECOND in src/pkjs/sync.js, by which the phone tells such a start.
-#define SECOND (37 * 60)
 // How far another app's start may push it back. Two can't be within the same minute.
 #define MAX_SHIFT_MIN 5
 #define STARTS 8 // as many as an app may plan, so that it goes on after the watch was off for a while
@@ -31,8 +28,10 @@ void sync_schedule(void) {
   if (!period) {
     return;
   }
+  // In the minute the user chose, and as often as they want before and after that. The phone tells such a
+  // start by the same times, see src/pkjs/sync.js.
   const time_t now = time(NULL);
-  time_t next = now - now % period + SECOND % period;
+  time_t next = now - now % period + settings_sync_at() * SECONDS_PER_MINUTE % period;
   if (next < now + 2 * SECONDS_PER_MINUTE) {
     next += period;
   }

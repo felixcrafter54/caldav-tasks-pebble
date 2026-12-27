@@ -8,6 +8,7 @@ var VIBRATIONS = { all: 0, errors: 1, off: 2 }; // matches Vibration in src/c/se
 // knows them by the keys in src/c/phone.h and has their names.
 var SMART_LISTS = { 'my-day': 'myDay', favorites: 'favorites' };
 var SMART_FLAGS = { 'my-day': 1, favorites: 2 }; // match SMART_* in src/c/settings.h
+var SYNC_MINUTE = 37; // unless the user chose another. Matches src/plugin/settings.js.
 var NO_LIST = 0; // matches NO_LIST in src/c/settings.h
 
 function read() {
@@ -24,12 +25,21 @@ function syncMinutes(settings) {
   return Number(settings.syncEvery) || 60;
 }
 
+// The minute of the hour in which the watch updates the timeline, in UTC: the watch and sync.js count from
+// there, and some time zones are half an hour off
+function syncAt(settings, offset) {
+  var minute = typeof settings.syncMinute === 'number' ? settings.syncMinute : SYNC_MINUTE;
+  if (offset === undefined) offset = new Date().getTimezoneOffset();
+  return (((minute + offset) % 60) + 60) % 60;
+}
+
 function message(settings) {
   var hidden = (settings.hiddenLists || []).indexOf(settings.startList) >= 0;
   return {
     TOUCH: settings.touch === false ? 0 : 1,
     VIBRATION: VIBRATIONS[settings.vibration] || VIBRATIONS.all,
     SYNC_MINUTES: syncMinutes(settings),
+    SYNC_AT: syncAt(settings),
     SMART_LISTS: smartLists(settings).reduce(function (flags, id) { return flags | SMART_FLAGS[id]; }, 0),
     START_LIST: settings.startList && !hidden ? keyOf(settings.startList) : NO_LIST,
   };
@@ -57,5 +67,5 @@ function dropLostStartList(ids) {
 }
 
 module.exports = {
-  read: read, message: message, syncMinutes: syncMinutes, smartLists: smartLists, withoutHidden: withoutHidden, dropLostStartList: dropLostStartList,
+  read: read, message: message, syncMinutes: syncMinutes, syncAt: syncAt, smartLists: smartLists, withoutHidden: withoutHidden, dropLostStartList: dropLostStartList,
 };
