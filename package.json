@@ -1,7 +1,7 @@
 {
   "name": "caldav-tasks",
   "author": "felixcrafter54",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "GPL-3.0-only",
   "keywords": [
     "pebble-app"
@@ -65,6 +65,11 @@
         "name": "Internet",
         "reason": "To load and save your tasks on your own CalDAV server",
         "required": true
+      },
+      {
+        "name": "LocalNetwork",
+        "reason": "To reach your CalDAV server if it is in your home network",
+        "required": false
       },
       {
         "name": "ReadTasks",
