@@ -33,7 +33,7 @@ Check off your tasks right from your wrist. CalDAV Tasks shows the task lists fr
 - In English and German
 
 WHAT YOU NEED
-A CalDAV server that stores tasks (VTODO) and is reachable over HTTPS, for example Radicale. After installing, open the settings in the Pebble app and enter the server address, your user name and an app password.
+A CalDAV server that stores tasks (VTODO), for example Radicale. HTTPS is recommended; servers with only HTTP work too if you agree to it in the settings. After installing, open the settings in the Pebble app and enter the server address, your user name and an app password.
 
 PRIVACY
 Your phone talks directly to your server. Your password is kept in the phone's secure storage and is only sent to the server you enter. Voice input is turned into text by Pebble's own dictation.
@@ -56,7 +56,7 @@ Hake deine Aufgaben direkt am Handgelenk ab. CalDAV Tasks zeigt die Aufgabenlist
 - Auf Deutsch und Englisch
 
 WAS DU BRAUCHST
-Einen CalDAV-Server, der Aufgaben (VTODO) speichert und über HTTPS erreichbar ist, zum Beispiel Radicale. Öffne nach der Installation die Einstellungen in der Pebble-App und gib Server-Adresse, Benutzer und App-Passwort ein.
+Einen CalDAV-Server, der Aufgaben (VTODO) speichert, zum Beispiel Radicale. HTTPS ist empfohlen; Server mit reinem HTTP gehen auch, wenn du in den Einstellungen zustimmst. Öffne nach der Installation die Einstellungen in der Pebble-App und gib Server-Adresse, Benutzer und App-Passwort ein.
 
 DATENSCHUTZ
 Dein Handy spricht direkt mit deinem Server. Dein Passwort liegt im sicheren Speicher des Handys und geht nur an den Server, den du einträgst. Spracheingaben wandelt die Diktierfunktion von Pebble in Text um.
