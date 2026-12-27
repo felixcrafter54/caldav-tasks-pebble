@@ -135,7 +135,8 @@ test('completes a task and passes on why it failed', async () => {
       '<propstat><prop><getetag>"1"</getetag><C:calendar-data>BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:t\nEND:VTODO\nEND:VCALENDAR</C:calendar-data>' +
       '</prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>');
   }, ACCOUNT);
-  assert.deepStrictEqual(await phone.invoke('set_done', { uid: 't', done: true, listId: '/u/a/' }), { ok: true, refreshed: ['tasks/task', 'tasks/completed'] });
+  localStorage.setItem('language', 'en_US');
+  assert.deepStrictEqual(await phone.invoke('set_done', { uid: 't', done: true, listId: '/u/a/' }), { ok: true, refreshed: ['tasks/task', 'tasks/completed'], text: 'Completed' });
   assert.ok(requests[1].body.includes('STATUS:COMPLETED'));
   status = 403;
   assert.strictEqual((await phone.invoke('set_done', { uid: 't', done: true, listId: '/u/a/' })).message, 'FORBIDDEN');
@@ -173,7 +174,8 @@ test('adds root tasks at the end if the user wants that', async () => {
 
 test('keeps the settings, with defaults for what is missing or unknown', async () => {
   const phone = start(accepting('right'), ACCOUNT);
-  const defaults = { touch: true, startList: '', hiddenLists: [], vibration: 'all', theme: 'watch', newTasks: 'top' };
+  const defaults = { touch: true, startList: '', hiddenLists: [], vibration: 'all', theme: 'watch', newTasks: 'top',
+    myDay: false, favorites: false, timeline: false, reminders: true, syncEvery: '60' };
   assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, defaults);
   await phone.settings({ type: 'settings', settings: { touch: false, startList: '/u/a/', theme: 'pink' } });
   const { settings } = await phone.settings({ type: 'settings', settings: { vibration: 'errors', hiddenLists: ['/u/b/', 5] } });

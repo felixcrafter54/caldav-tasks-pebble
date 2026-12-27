@@ -16,7 +16,9 @@ and the tests in `test/`.
 - The repository is in English: code, comments, documentation, commit messages.
 - The app is in German and English. The watch follows the watch's language, the settings page the
   phone's. Any other language gets English.
-- The plugin and PebbleKit JS pass codes; only the watch and the settings page hold texts.
+- The plugin and PebbleKit JS pass codes; only the watch and the settings page hold texts. The one
+  exception is the action on a pin, which the app has no part in: `texts.js` has it, in the watch's language,
+  which PebbleKit JS notes in `localStorage` (`language`).
 
 ## Structure
 Plugin and watchapp are in one `.pbw` from the start (one UUID, one store entry).
@@ -28,6 +30,9 @@ Guide: https://developer.repebble.com/guides/plugins/preview.md (read it complet
   - `caldav.js`: PROPFIND, REPORT, PUT over `fetch`.
   - `xml.js`: reads WebDAV responses.
   - `vtodo.js`: parsing and lossless patching, without Pebble APIs, testable with Node.
+  - `due.js`: when a task is due, also without Pebble APIs.
+  - `pins.js`: the pins in the timeline, and a note of them in `localStorage` (`pins`).
+  - `texts.js`: the few texts the phone puts on the watch for the plugin.
   - No WebView APIs (no DOMParser) and no timers (`setTimeout` fails on the phone, not in the emulator). The plugin starts fresh for every request, so no state in
     variables.
 - `config.html` (`configPage`): server URL, user, app password, and the settings below. No Clay.
@@ -49,14 +54,19 @@ Sources (category `tasks`):
 - `tasks/completed`: the same for the root tasks of the selected list that were completed last (by
   COMPLETED, else LAST-MODIFIED), latest first, at most 50, with their subtasks.
 
+If a smart list is selected (see below), both also have `smartList`, its id, and `listId` is the list
+each task belongs to.
+
 Subscriptions can't pass parameters at present, so the list is selected with an action.
 
 Actions:
-- `select_list { listId }`
+- `select_list { listId }`: a list, or `my-day` or `favorites` if that is turned on.
 - `set_done { uid, done, listId? }` (the selected list if there is no `listId`). If it fails, the message is
-  the error code alone.
+  the error code alone. After completing, the result has a `text`, which the watch shows for a pin's action.
 - `add_task { title, listId?, parentUid?, uid? }` (the selected list if there is no `listId`). With a
   `uid`, a repeated call doesn't add the task twice.
+- `update_timeline {}` brings the pins of one list up to date, the one it has been longest for. Does
+  nothing if the timeline is off.
 
 Every action reports the sources it changed in `refreshed`.
 
@@ -67,6 +77,8 @@ Permissions:
 - Other apps may read or change tasks only with the user's consent
   (the "Permissions" section of the guide).
 - `ReadTasks` and `WriteTasks`, defined by the plugin, guard its sources and actions.
+- `Timeline` (optional): only used once the user turns the timeline on.
+- `LaunchApps` (optional): to go back to the previous app after an update in the background.
 - `ReadWatchSettings` (optional): dark mode and accent color. Without it the app is light with the
   watch's default accent color.
 
@@ -91,8 +103,66 @@ Permissions:
 - Leave unknown properties and components (e.g. VALARM, CATEGORIES) unchanged.
 - Line folding and text escaping as in RFC 5545.
 
+## Smart lists
+Off by default, because they come from TickDone and other task apps mark tasks differently or not at all.
+- They collect open root tasks from all lists that aren't hidden, with their subtasks, in their usual
+  order. "Show completed" works there too. PebbleKit JS puts them above the lists; `tasks/list` doesn't
+  have them. The watch knows them by fixed keys and has their names.
+- My Day: the category `MYDAY-<YYYY-MM-DD>` (or the older `FELIX-MYDAY-…`) with today's date on the
+  phone, and what is due today, as in TickDone. Both are over at midnight. The watch caches the list per
+  day, so yesterday's never shows up.
+- Favorites: `PRIORITY` 1 to 4, which is how TickDone saves its star now, or the older category
+  `FAVORITE`. High priorities from other apps count as well.
+- Every read loads all of these lists. If one fails, the whole smart list reports the error.
+- There is no "New task" in them, as in TickDone. "New subtask" adds to the list of the parent.
+- The app reads the markers but never sets them. Saving leaves them as they are.
+
+## Timeline
+Off by default. Uses only standard properties, so it works with tasks from any app.
+- Open tasks with a DUE get a pin with their title and the name of their list, subtasks too. Not those
+  with STATUS CANCELLED, in hidden lists, or due more than two days ago (the watch shows no more of the
+  past). At most 50 per list, the ones due next.
+- A pin with a time has a reminder at that time, unless the user turned that off. All-day pins have none.
+- A pin's action "Complete" is `set_done`, so it saves to the server and removes the pin. If that fails, the
+  watch says so and the pin stays. Repeating tasks don't have it: it would complete the whole series.
+- DUE can be a date, UTC, floating (the phone's time) or have a TZID. For a TZID, first the phone's own
+  time zones count, also with a prefix as in `/mozilla.org/…/Europe/Berlin`, then the VTIMEZONE that
+  comes with the task (yearly rules and RDATE), then the phone's time.
+- A date, or midnight on the phone, is an all-day pin: the watch takes a pin from midnight that lasts
+  1440 minutes as one. It has the calendar's layout, because the generic one shows "0:00" in the details.
+- A plugin only runs for a request, so pins can't follow the server by themselves. They are updated:
+  - for all lists when the watchapp starts, and every 15 minutes while it is open. PebbleKit JS invokes
+    `update_timeline` once per list, because the plugin does one thing at a time and the user shouldn't
+    have to wait for all of them;
+  - in the same way every hour, or as often as the user chose (see below);
+  - for a list, whenever any app reads its tasks, without another request;
+  - for a task, when it is completed through `set_done`;
+  - for all lists, when the timeline is turned on, the hidden lists change or the account is saved.
+- They are removed when the timeline is turned off, the user signs out or the account changes.
+- The phone doesn't report whether adding a pin worked. Without the permission it drops the pin, so the
+  plugin checks `Pebble.permissions.query('Timeline')` first. If the user hasn't been asked yet, it tries
+  one pin, which makes the phone ask, and adds all of them the next time.
+- Unchanged pins aren't sent again, so one the user removed on the watch stays away. The exception is a start
+  from the phone, which also follows every installation: removing the app deletes its pins, but if it is
+  back within seconds, the phone keeps the localStorage in which they are noted.
+- The update in the background: neither the phone nor a background worker can start it, only a wakeup of the watchapp.
+  - The watch plans the next eight, at minute 37 and in the chosen steps from there, whenever the app starts
+    and when the setting changes. A hidden start takes no messages, so after a change the app has to be
+    opened once; the settings page says so. It goes on if the watch was off for less than eight steps; else
+    after the next start. While the app is open, nothing happens then.
+  - Such a start pushes no window. So nothing is drawn, the previous picture stays, and it takes no messages.
+    It ends after 8 seconds, at the watchface or in the launcher, wherever the user came from. The watch
+    doesn't react meanwhile, and an app that was open is closed.
+  - PebbleKit JS takes a start for one if it is around one of these times and the watch has acknowledged
+    nothing. Then it invokes `launch_previous_app` of the Pebble app in the last three seconds, and the app that
+    was open before opens. Not earlier: a watch waits three seconds for the running app to end, then kills it as
+    crashed and shows the launcher. The emulator doesn't, it ends apps at once. Not later either: then the
+    previous app would be this one. Without the permission nothing happens.
+  - What wasn't done in time is first the next time, since `update_timeline` takes the longest waiting list.
+- The emulator doesn't offer `insertTimelinePin` to plugins. `pebble insert-pin` shows how a pin looks.
+
 ## User interface
-1. Start page: lists.
+1. Start page: lists. My Day has a sun and Favorites a star before the name, because they aren't lists of the server.
 2. List: only open root tasks, with progress "x/y" if there are subtasks.
    The last row, "Show completed", opens a page with the completed root tasks. They can be marked as
    open there. This page always loads from the server; the watch only caches open tasks.
@@ -127,10 +197,14 @@ watch keeps the last ones for the next start.
 | Vibration | on, only for errors, off | Watch. Dictation is the system's and not affected. |
 | Appearance | same as the watch, light, dark | PebbleKit JS, in place of the watch's dark mode. The accent color stays. |
 | New tasks | at the top, at the bottom | Plugin, so also for other apps. At the bottom: without an order, like subtasks. |
-| Open at start | all lists, or one that isn't hidden | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
+| Due tasks in the timeline | off, on | Plugin. |
+| Reminders | on, off | Plugin. Shown only with the timeline on. |
+| Update in the background | every hour, 15 or 30 minutes, 2 or 4 hours, never | Watch, only with the timeline on. |
+| My Day, Favorites | off, on | PebbleKit JS shows them, the plugin fills them. |
+| Open at start | all lists, one that isn't hidden, or a smart list that is on | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
 | Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |
 
-Signing out resets the last two, since they belong to the account.
+Signing out resets the start list and the hidden lists, since they belong to the account.
 
 ## Differences between the watches
 Sizes, margins and fonts are in `src/c/layout.h`.
@@ -159,3 +233,6 @@ Offline changes, creating or deleting lists, deleting tasks, multiple accounts.
 
 ## Decided
 - Completing a task doesn't complete its subtasks, as in TickDone.
+- My Day tasks without a due date get no pins: they have no time, and since the marker is set on the day
+  itself, the pins would only appear after the app was opened that day.
+- The timeline is a setting of its own and off by default. Reminders and an update every hour are on with it.

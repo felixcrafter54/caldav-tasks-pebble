@@ -1,6 +1,6 @@
 // The open or the completed tasks of a list as the watch shows them: what the plugin delivers, plus what the user
 // just changed on the watch and the plugin may not know yet.
-// Tasks are { id, name, parentId, done }, each after its parent; root tasks have parentId null.
+// Tasks are { id, name, listId, parentId, done }, each after its parent; root tasks have parentId null.
 
 // How long a saved change still outweighs what the plugin delivers. It may be from a request that
 // was already running.
@@ -75,7 +75,9 @@ Tasks.prototype.update = function (delivered, now) {
 
 Tasks.prototype._changed = function (task) {
   var change = this.changes[task.id];
-  return { id: task.id, name: task.name, parentId: task.parentId, done: change ? change.done : task.done };
+  return {
+    id: task.id, name: task.name, listId: task.listId, parentId: task.parentId, done: change ? change.done : task.done,
+  };
 };
 
 // Puts kept root tasks the plugin left out back in, after the one they used to follow.

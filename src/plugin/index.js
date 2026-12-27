@@ -1,12 +1,15 @@
 // Plugin entry point: connects the Pebble plugin API to the CalDAV code.
 // It is started fresh for every request, so all state lives in the phone's storage.
 const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
-const { parseTask, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('./vtodo');
-const { isListId, readSettings, changeSettings } = require('./settings');
+const { parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('./vtodo');
+const { isListId, isSmartList, withoutHidden, readSettings, changeSettings } = require('./settings');
+const { isDueToday } = require('./due');
+const pins = require('./pins');
+const { textOf } = require('./texts');
 
 const ACCOUNT = 'account'; // secureStorage: { url, user, password, home }
 const STATUS = 'status'; // localStorage: { code, time }, the last error code or OK, no credentials
-const SELECTED = 'selectedList'; // localStorage: instanceId of the list tasks/task serves
+const SELECTED = 'selectedList'; // localStorage: id of the list tasks/task serves
 const MAX_LISTS = 50;
 const MAX_COMPLETED = 50; // root tasks; matches MAX_COMPLETED in src/pkjs/index.js
 const TASK_SOURCES = ['tasks/task', 'tasks/completed'];
@@ -81,36 +84,91 @@ const asText = (text) => ({ shortText: { text }, longText: { text } });
 
 async function listInstances(limit) {
   const lists = await withAccount(loadLists);
+  if (readSettings().timeline) pins.setLists(shownLists(lists));
   return lists.slice(0, limit || MAX_LISTS).map(({ id, name }) => ({
     instanceId: id,
     properties: { name: asText(name) },
   }));
 }
 
-// select: which of a list's tasks to serve, in which order
+const shownLists = (lists) => withoutHidden(lists.slice(0, MAX_LISTS), readSettings());
+
+async function loadTasks(client, listId) {
+  return (await client.loadRawTasks(listId)).map(({ ical }) => {
+    const task = parseTask(ical);
+    return task && Object.assign(task, { ical, listId });
+  }).filter(Boolean);
+}
+
+// Every list the user didn't hide: [{ list, tasks }]
+async function loadAllTasks(account) {
+  const lists = shownLists(await loadLists(account));
+  const client = clientFor(account);
+  return Promise.all(lists.map(async (list) => ({ list, tasks: await loadTasks(client, list.id) })));
+}
+
+// The list tasks/task serves: a list, a smart list that is turned on, or null
+function selectedList() {
+  const id = localStorage.getItem(SELECTED);
+  return isListId(id) || isSmartList(id, readSettings()) ? id : null;
+}
+
+function matcherOf(id) {
+  const now = new Date();
+  return { 'my-day': (task) => isMyDay(task, now) || isDueToday(task.ical, now), favorites: isFavorite }[id];
+}
+
+// select(tasks, matches): which tasks to serve, in which order
 async function taskInstances(select, limit) {
-  const listId = localStorage.getItem(SELECTED);
-  if (!listId) {
+  const selected = selectedList();
+  if (!selected) {
     // Signing out also forgets the list: that isn't the same as a list without tasks
     if (!await loadAccount()) throw new CalDavError('NOT_CONFIGURED');
     return [];
   }
-  const raw = await withAccount((account) => clientFor(account).loadRawTasks(listId));
-  const tasks = select(raw.map((task) => parseTask(task.ical)).filter(Boolean));
+  const smart = !isListId(selected);
+  const groups = await withAccount(async (account) => (smart ? loadAllTasks(account)
+    : [{ list: { id: selected }, tasks: await loadTasks(clientFor(account), selected) }]));
+  // These are at hand, so their pins cost no request
+  await updatePins(groups);
+  const tasks = select(groups.flatMap((group) => group.tasks), smart ? matcherOf(selected) : undefined);
   return tasks.slice(0, limit || MAX_TASKS).map((task) => {
     const properties = {
       name: asText(task.title),
       done: { boolean: { value: task.done } },
       parentId: { longText: { text: task.parentUid || '' } },
-      listId: { longText: { text: listId } },
+      listId: { longText: { text: task.listId } },
     };
+    if (smart) properties.smartList = { longText: { text: selected } };
     if (task.order !== null) properties.order = { numericValue: { value: task.order } };
     return { instanceId: task.uid, properties };
   });
 }
 
+// Brings the pins of these lists up to date, if the user wants pins. Returns whether the phone lets us.
+async function updatePins(groups) {
+  if (!readSettings().timeline) return true;
+  const permission = await pins.permission();
+  // Turned off or signed out while the tasks were loading
+  if (!readSettings().timeline || !await loadAccount()) return true;
+  let allowed = true;
+  for (const { list, tasks } of groups) allowed = pins.update(list.id, openTasks(tasks), permission, readSettings().reminders, new Date()) && allowed;
+  return allowed;
+}
+
+// All pins at once, for the settings page. Returns a code: OK, TIMELINE_PERMISSION or an error's.
+async function updateAllPins() {
+  try {
+    const groups = await withAccount(loadAllTasks);
+    pins.setLists(groups.map((group) => group.list));
+    return await updatePins(groups) ? 'OK' : 'TIMELINE_PERMISSION';
+  } catch (e) {
+    return asError(e).code;
+  }
+}
+
 const openInstances = (limit) => taskInstances(openTasks, limit);
-const completedInstances = (limit) => taskInstances((tasks) => completedTasks(tasks, MAX_COMPLETED), limit);
+const completedInstances = (limit) => taskInstances((tasks, matches) => completedTasks(tasks, MAX_COMPLETED, matches), limit);
 
 async function serve(loadInstances, request, respond) {
   try {
@@ -144,7 +202,7 @@ Pebble.registerSourceHandler((request, respond) => {
 });
 
 function selectList({ listId }, respond) {
-  if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
+  if (!isListId(listId) && !isSmartList(listId, readSettings())) return respond.error('INVALID_ARGS', 'listId');
   localStorage.setItem(SELECTED, listId);
   return respond.ok({ refreshed: TASK_SOURCES });
 }
@@ -153,7 +211,23 @@ async function setTaskDone({ uid, done, listId = localStorage.getItem(SELECTED) 
   if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
   if (typeof uid !== 'string' || !uid) return respond.error('INVALID_ARGS', 'uid');
   if (typeof done !== 'boolean') return respond.error('INVALID_ARGS', 'done');
-  return save(respond, (client) => client.changeTask(listId, uid, (ical) => setDone(ical, done, new Date())));
+  // A pin's action comes here too: then the watch shows the text
+  return save(respond, async (client) => {
+    await client.changeTask(listId, uid, (ical) => setDone(ical, done, new Date()));
+    if (done) pins.remove(listId, uid);
+  }, TASK_SOURCES, done ? { text: textOf('completed') } : {});
+}
+
+// Updates the pins of one list, the one it has been longest for. A single list each time, because
+// everything else the user does has to wait for it. resend: send all pins again, those of the other lists
+// when it is their turn.
+async function updateTimeline({ resend }, respond) {
+  if (resend === true && readSettings().timeline) pins.resend();
+  const listId = readSettings().timeline ? pins.nextList() : null;
+  if (!listId) return respond.ok();
+  return save(respond, async (client) => {
+    await updatePins([{ list: { id: listId }, tasks: await loadTasks(client, listId) }]);
+  }, []);
 }
 
 // Invoking it again with the same uid doesn't add the task twice.
@@ -171,12 +245,12 @@ async function addTask({ title, uid, parentUid = null, listId = localStorage.get
   });
 }
 
-async function save(respond, work) {
+async function save(respond, work, refreshed = TASK_SOURCES, result = {}) {
   try {
     const account = await loadAccount();
     if (!account) throw new CalDavError('NOT_CONFIGURED');
     await work(clientFor(account));
-    return respond.ok({ refreshed: TASK_SOURCES });
+    return respond.ok(Object.assign({ refreshed }, result));
   } catch (e) {
     // The message is the code alone, for the caller to act on
     const { code } = asError(e);
@@ -189,6 +263,7 @@ Pebble.registerActionHandler((request, respond) => {
   if (request.action === 'select_list') return selectList(args, respond);
   if (request.action === 'set_done') return setTaskDone(args, respond);
   if (request.action === 'add_task') return addTask(args, respond);
+  if (request.action === 'update_timeline') return updateTimeline(args, respond);
   return respond.error('INVALID_REQUEST');
 });
 
@@ -251,6 +326,14 @@ async function saveSettings(message) {
   const account = { url, user, password };
   if (old && old.url === url && old.user === user && old.home) account.home = old.home;
   await saveAccount(account);
+  if (old && (old.url !== url || old.user !== user)) pins.clear(); // they were of another account
+}
+
+async function saveChoices(changes) {
+  const settings = changeSettings(changes);
+  if (!settings.timeline) pins.clear();
+  else if (['timeline', 'reminders', 'hiddenLists'].some((key) => key in changes)) return { settings, timeline: await updateAllPins() };
+  return { settings };
 }
 
 function viewOf(account) {
@@ -267,16 +350,18 @@ async function handleSettings(message) {
     case 'lists':
       return { lists: await withAccount(loadLists) };
     case 'settings':
-      return { settings: changeSettings(message.settings) };
+      return saveChoices(message.settings || {});
     case 'save': {
       await saveSettings(message);
       const result = await testConnection(await loadAccount());
+      if (readSettings().timeline && result.lists.length) result.timeline = await updateAllPins();
       Pebble.refreshSources(['tasks/list', ...TASK_SOURCES]);
       return Object.assign(viewOf(await loadAccount()), result);
     }
     case 'signOut':
       await Pebble.secureStorage.removeItem(ACCOUNT);
       localStorage.removeItem(SELECTED);
+      pins.clear();
       changeSettings({ startList: '', hiddenLists: [] }); // they were of this account
       Pebble.refreshSources(['tasks/list', ...TASK_SOURCES]);
       return Object.assign(viewOf(null), { settings: readSettings() });

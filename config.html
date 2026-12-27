@@ -23,7 +23,7 @@
     label.check { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; margin: 0;
                   font-size: 1rem; font-weight: 400; }
     label.check input { flex: none; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; accent-color: #1f6f4a; }
-    #touchRow, #httpRow { margin-top: .8rem; }
+    #touchRow, #httpRow, .extra { margin-top: .8rem; }
     small { display: block; margin-top: .4rem; opacity: .75; }
     /* Side by side where both fit, below each other where they don't */
     .buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; }
@@ -32,6 +32,8 @@
     button:active { filter: brightness(.85); }
     button.secondary { background: rgba(128,128,128,.22); color: inherit; }
     button:disabled { opacity: .5; }
+    #timelineSettings { margin: .8rem 0 0 2rem; }
+    #timelineSettings small + label { margin-top: .6rem; }
     #message, #settingsMessage { margin-top: 1.25rem; }
     #steps { list-style: none; margin: .75rem 0 0; padding: 0; }
     #steps li { padding: .65rem 0; border-top: 1px solid rgba(128,128,128,.35); }
@@ -93,6 +95,33 @@
       <option value="bottom" data-text="newTasksBottom"></option>
     </select>
 
+    <div class="extra">
+      <label class="check"><input id="timeline" type="checkbox"><span data-text="timeline"></span></label>
+      <small data-text="timelineHint"></small>
+      <div id="timelineSettings" hidden>
+        <label class="check"><input id="reminders" type="checkbox"><span data-text="reminders"></span></label>
+        <small data-text="remindersHint"></small>
+        <label for="syncEvery" data-text="syncEvery"></label>
+        <select id="syncEvery">
+          <option value="15" data-text="syncEvery15"></option>
+          <option value="30" data-text="syncEvery30"></option>
+          <option value="60" data-text="syncEvery60"></option>
+          <option value="120" data-text="syncEvery120"></option>
+          <option value="240" data-text="syncEvery240"></option>
+          <option value="off" data-text="syncEveryOff"></option>
+        </select>
+        <small data-text="syncEveryHint"></small>
+      </div>
+    </div>
+    <div class="extra">
+      <label class="check"><input id="myDay" type="checkbox"><span data-text="myDay"></span></label>
+      <small data-text="myDayHint"></small>
+    </div>
+    <div class="extra">
+      <label class="check"><input id="favorites" type="checkbox"><span data-text="favorites"></span></label>
+      <small data-text="favoritesHint"></small>
+    </div>
+
     <div id="listSettings" hidden>
       <label for="startList" data-text="startList"></label>
       <select id="startList"></select>
@@ -141,6 +170,26 @@
         newTasks: 'Add new tasks',
         newTasksTop: 'At the top',
         newTasksBottom: 'At the bottom',
+        timeline: 'Due tasks in the timeline',
+        timelineHint: 'Shows open tasks with a due date in the watch’s timeline. You can complete them there, except repeating ones. It is brought up to date when you open the app.',
+        reminders: 'Reminders',
+        remindersHint: 'The watch reminds you when a task is due. Not for tasks without a time.',
+        syncEvery: 'Update in the background',
+        syncEvery15: 'Every 15 minutes',
+        syncEvery30: 'Every 30 minutes',
+        syncEvery60: 'Every hour',
+        syncEvery120: 'Every 2 hours',
+        syncEvery240: 'Every 4 hours',
+        syncEveryOff: 'Never',
+        syncEveryHint: 'Without showing the app. The watch doesn’t react for about 8 seconds then. If an app was open, it opens again afterwards if you allow CalDAV Tasks to open apps on your watch. Open CalDAV Tasks once on the watch after changing this.',
+        syncEveryChanged: 'Saved. Now open CalDAV Tasks once on the watch, so that it knows how often to update.',
+        timelineUpdating: 'Updating the timeline…',
+        myDay: 'List “My Day”',
+        myDayName: 'My Day',
+        myDayHint: 'Tasks from all lists that are due today, or that your task app marked for today with the category MYDAY-YYYY-MM-DD.',
+        favorites: 'List “Favorites”',
+        favoritesName: 'Favorites',
+        favoritesHint: 'Tasks from all lists with a high priority (1 to 4) or the category FAVORITE.',
         startList: 'Open at start',
         allLists: 'All lists',
         shownLists: 'Lists shown on the watch',
@@ -160,6 +209,7 @@
         MISSING_PASSWORD: 'Please enter the app password.',
         AUTH: 'Sign-in failed: wrong user or password.',
         PERMISSION: 'Not allowed yet. Please allow internet or local network access for CalDAV Tasks in the Pebble app, then try again.',
+        TIMELINE_PERMISSION: 'Saved. Please allow the timeline for CalDAV Tasks in the Pebble app, then open the app on the watch.',
         UNREACHABLE: 'Server not reachable.',
         NOT_CALDAV: 'No CalDAV server found at this address.',
         SERVER: 'The server reports an error.',
@@ -199,6 +249,26 @@
         newTasks: 'Neue Aufgaben einfügen',
         newTasksTop: 'Oben',
         newTasksBottom: 'Unten',
+        timeline: 'Fällige Aufgaben in der Timeline',
+        timelineHint: 'Zeigt offene Aufgaben mit Fälligkeit in der Timeline der Uhr. Dort kannst du sie erledigen, außer wiederkehrende. Sie wird aktualisiert, wenn du die App öffnest.',
+        reminders: 'Erinnerungen',
+        remindersHint: 'Die Uhr erinnert dich, wenn eine Aufgabe fällig ist. Nicht bei Aufgaben ohne Uhrzeit.',
+        syncEvery: 'Im Hintergrund aktualisieren',
+        syncEvery15: 'Alle 15 Minuten',
+        syncEvery30: 'Alle 30 Minuten',
+        syncEvery60: 'Jede Stunde',
+        syncEvery120: 'Alle 2 Stunden',
+        syncEvery240: 'Alle 4 Stunden',
+        syncEveryOff: 'Nie',
+        syncEveryHint: 'Ohne die App zu zeigen. Die Uhr reagiert dabei etwa 8 Sekunden nicht. War eine App offen, öffnet sie sich danach wieder, wenn du CalDAV Tasks erlaubst, Apps auf deiner Uhr zu starten. Öffne CalDAV Tasks nach einer Änderung einmal auf der Uhr.',
+        syncEveryChanged: 'Gespeichert. Öffne CalDAV Tasks jetzt einmal auf der Uhr, damit sie weiß, wie oft sie aktualisieren soll.',
+        timelineUpdating: 'Timeline wird aktualisiert …',
+        myDay: 'Liste „Mein Tag“',
+        myDayName: 'Mein Tag',
+        myDayHint: 'Aufgaben aus allen Listen, die heute fällig sind oder die deine Aufgaben-App mit der Kategorie MYDAY-JJJJ-MM-TT für heute markiert hat.',
+        favorites: 'Liste „Favoriten“',
+        favoritesName: 'Favoriten',
+        favoritesHint: 'Aufgaben aus allen Listen mit hoher Priorität (1 bis 4) oder der Kategorie FAVORITE.',
         startList: 'Beim Start öffnen',
         allLists: 'Alle Listen',
         shownLists: 'Listen auf der Uhr',
@@ -218,6 +288,7 @@
         MISSING_PASSWORD: 'Bitte das App-Passwort eingeben.',
         AUTH: 'Anmeldung fehlgeschlagen: Benutzer oder Passwort ist falsch.',
         PERMISSION: 'Noch nicht erlaubt. Bitte in der Pebble-App den Zugriff auf Internet oder lokales Netzwerk für CalDAV Tasks erlauben und es erneut versuchen.',
+        TIMELINE_PERMISSION: 'Gespeichert. Bitte in der Pebble-App die Timeline für CalDAV Tasks erlauben und dann die App auf der Uhr öffnen.',
         UNREACHABLE: 'Server nicht erreichbar.',
         NOT_CALDAV: 'Unter dieser Adresse wurde kein CalDAV-Server gefunden.',
         SERVER: 'Der Server meldet einen Fehler.',
@@ -296,6 +367,7 @@
       }
     }
 
+    var EXTRAS = ['timeline', 'reminders', 'myDay', 'favorites'];
     var settings = null;
     var listRequest = 0; // counts them, to ignore answers from before the account changed
 
@@ -303,8 +375,9 @@
 
     function showSettings(current) {
       settings = current;
-      $('touch').checked = settings.touch;
-      ['vibration', 'theme', 'newTasks'].forEach(function (id) { $(id).value = settings[id]; });
+      ['touch'].concat(EXTRAS).forEach(function (id) { $(id).checked = settings[id]; });
+      ['vibration', 'theme', 'newTasks', 'syncEvery'].forEach(function (id) { $(id).value = settings[id]; });
+      $('timelineSettings').hidden = !settings.timeline;
       $('settings').hidden = false;
     }
 
@@ -339,6 +412,8 @@
     // Offers only the lists that are shown on the watch
     function showStartLists(selected) {
       $('startList').replaceChildren(option('', texts.allLists));
+      if (settings.myDay) $('startList').append(option('my-day', texts.myDayName));
+      if (settings.favorites) $('startList').append(option('favorites', texts.favoritesName));
       $('shownLists').querySelectorAll('input').forEach(function (box) {
         if (box.checked) $('startList').append(option(box.value, box.parentNode.textContent));
       });
@@ -360,18 +435,42 @@
     // Saves at once. The watch gets it now if the app is open there, else when it is next.
     async function change(changes) {
       Object.assign(settings, changes);
-      if (!await send({ type: 'settings', settings: changes }, showSetting)) return;
-      showSetting(texts.settingsSaved);
-      tellWatch();
+      // Takes a while, since it loads every list
+      if (settings.timeline && ('timeline' in changes || 'reminders' in changes || 'hiddenLists' in changes)) showSetting(texts.timelineUpdating);
+      var reply = await send({ type: 'settings', settings: changes }, showSetting);
+      if (!reply) return;
+      showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : texts.settingsSaved);
+      var told = await tellWatch();
+      // The watch plans the updates by itself, so it has to learn how often they are to be
+      var planChanged = 'syncEvery' in changes || ('timeline' in changes && settings.syncEvery !== 'off');
+      if (!told && planChanged && (!reply.timeline || reply.timeline === 'OK')) showSetting(texts.syncEveryChanged);
     }
 
+    // Whether the app is open on the watch, so that it gets the settings now
     async function tellWatch() {
-      try { await Pebble.sendMessage('pkjs', { type: 'settings' }); } catch (e) { /* not running */ }
+      try {
+        await Pebble.sendMessage('pkjs', { type: 'settings' });
+        return true;
+      } catch (e) {
+        return false;
+      }
     }
 
     $('url').addEventListener('input', showHttpRow);
     $('touch').addEventListener('change', function () { change({ touch: $('touch').checked }); });
-    ['vibration', 'theme', 'newTasks', 'startList'].forEach(function (id) {
+    EXTRAS.forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        var changes = {};
+        changes[id] = $(id).checked;
+        settings[id] = $(id).checked;
+        $('timelineSettings').hidden = !settings.timeline;
+        // A list that is off can't be opened at the start, the plugin sees to that too
+        if (!settings[id] && settings.startList === { myDay: 'my-day', favorites: 'favorites' }[id]) settings.startList = '';
+        showStartLists(settings.startList);
+        change(changes);
+      });
+    });
+    ['vibration', 'theme', 'newTasks', 'syncEvery', 'startList'].forEach(function (id) {
       $(id).addEventListener('change', function () {
         var changes = {};
         changes[id] = $(id).value;
@@ -407,7 +506,7 @@
       showAccount(reply);
       showSteps(reply.steps);
       showLists(reply.lists);
-      showSetting('');
+      showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : '');
       if (!reply.steps.every(function (step) { return step.ok; })) show(texts.incomplete);
       else show(reply.lists.length ? texts.connected + reply.lists.map(function (list) { return list.name; }).join(', ') : texts.connectedNoLists);
     });

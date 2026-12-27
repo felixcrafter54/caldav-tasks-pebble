@@ -3,6 +3,7 @@
 #include "page.h"
 #include "phone.h"
 #include "settings.h"
+#include "smart_row.h"
 #include "strings.h"
 #include "tasks_window.h"
 
@@ -17,8 +18,17 @@ static uint16_t prv_get_num_rows(MenuLayer *menu, uint16_t section, void *contex
 }
 
 static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, void *context) {
-  if (index->row < s_lists.count) {
-    menu_cell_basic_draw(ctx, cell, s_lists.items[index->row].name, NULL, NULL);
+  if (index->row >= s_lists.count) {
+    return;
+  }
+  const Item *list = &s_lists.items[index->row];
+  // The phone has no names for the smart lists
+  if (list->key == LIST_MY_DAY) {
+    smart_row_draw(ctx, cell, SmartIconSun, string_get(StringMyDay));
+  } else if (list->key == LIST_FAVORITES) {
+    smart_row_draw(ctx, cell, SmartIconStar, string_get(StringFavorites));
+  } else {
+    menu_cell_basic_draw(ctx, cell, list->name, NULL, NULL);
   }
 }
 

@@ -18,10 +18,11 @@ watchapp for the Pebble Round 2, Pebble Time 2 and Pebble 2 Duo, in English and 
 - Look up what you completed last
 - Use the buttons, or touch where the watch has it
 - Follows the watch's dark mode and accent color
+- If you want: due tasks in the watch's timeline, and lists of your favorites and of today's tasks
 - Choose what it opens at the start, which lists it shows, and whether it uses touch and vibration
 - Comes with a [plugin](#use-your-tasks-in-another-app) that other Pebble apps can use
 
-Not included: due dates, deleting tasks, changes while offline, more than one account.
+Not included: changing due dates, deleting tasks, changes while offline, more than one account.
 
 ## Setting it up
 
@@ -39,6 +40,27 @@ network you trust.
 
 The same page has the settings for the watch: touch, vibration, light or dark, where new tasks go,
 the list to open at the start, and the lists to show. They are saved as soon as you change them.
+
+### Timeline, My Day and Favorites
+
+These are off until you turn them on in the settings.
+
+- **Due tasks in the timeline** shows open tasks with a due date in the watch's timeline. It works with
+  tasks from any app. Allow the timeline for CalDAV Tasks when the Pebble app asks. "Complete"
+  on an entry saves to your server too; repeating tasks don't have it. Two more settings belong to it:
+  - **Reminders**: the watch reminds you when a task with a time is due.
+  - **Update in the background**: every 15 or 30 minutes, every hour (the default), every 2 or 4 hours, or
+    never. The app isn't shown, but the watch doesn't react for about 8 seconds then. If you allow CalDAV
+    Tasks to open apps on your watch, the app you were using opens again afterwards, from its start; else
+    you are back at the watchface or in the menu. Open CalDAV Tasks once on the watch after changing
+    this: it learns of it only then. The timeline is also updated when you open CalDAV Tasks or change
+    something with it.
+- **Favorites** lists the tasks from all lists with a high priority (`PRIORITY` 1 to 4) or the category
+  `FAVORITE`.
+- **My Day** lists the tasks from all lists that are due today, or that your task app marked for today
+  with the category `MYDAY-` and the date, such as `MYDAY-2026-07-05`.
+
+CalDAV Tasks only reads these markers. You set them in your task app.
 
 ## Privacy
 
@@ -113,6 +135,9 @@ All need `ReadTasks`.
 | `tasks/completed` | task completed last in the selected list, and each of its subtasks | as `tasks/task` |
 | `tasks/status` | (only one) | `state`: `OK` or the last error code, `time`: when it was set, in ms |
 
+If a smart list is selected, the tasks also have `smartList`, its id, and `listId` is the list each one
+belongs to.
+
 `parentId` is empty for a task that isn't a subtask. `order` is missing if the task has none.
 
 ### Actions
@@ -121,7 +146,12 @@ All need `ReadTasks`.
 | --- | --- | --- |
 | `select_list` | `listId` | `ReadTasks` |
 | `set_done` | `uid`, `done`, `listId`? | `WriteTasks` |
+| `update_timeline` | `resend`? | `ReadTasks` |
 | `add_task` | `title`, `listId`?, `parentUid`?, `uid`? | `WriteTasks` |
+
+`select_list` also takes `my-day` and `favorites`, if the user has turned them on. `update_timeline`
+updates the timeline pins of one list, a different one each time, if the user has turned that on. With
+`resend: true` it sends unchanged pins again too.
 
 `listId`, `uid` and `parentUid` are the `instanceId`s from the sources. If a change fails, `message`
 is an error code, such as `GONE` or `CONFLICT`.

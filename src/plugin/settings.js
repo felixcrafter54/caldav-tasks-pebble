@@ -6,19 +6,34 @@ const CHOICES = { // the first one is the default
   vibration: ['all', 'errors', 'off'],
   theme: ['watch', 'light', 'dark'],
   newTasks: ['top', 'bottom'],
+  syncEvery: ['60', '15', '30', '120', '240', 'off'], // minutes; only matters with the timeline
 };
 
+const SWITCHES = ['myDay', 'favorites', 'timeline']; // off unless the user turns them on
+const DEFAULT_ON = ['touch', 'reminders']; // the last one only matters with the timeline
+
+// Lists across all others: the id to select one by -> its setting. Matches src/pkjs/settings.js.
+const SMART_LISTS = { 'my-day': 'myDay', favorites: 'favorites' };
+
 const isListId = (id) => typeof id === 'string' && id.startsWith('/');
+
+// Whether this is the id of a smart list the user has turned on
+function isSmartList(id, settings) {
+  return Object.keys(SMART_LISTS).includes(id) && settings[SMART_LISTS[id]];
+}
 
 // Fills in what is missing or unknown with the defaults.
 function complete(settings) {
   const given = settings && typeof settings === 'object' ? settings : {};
   const result = {
-    touch: given.touch !== false,
-    startList: isListId(given.startList) ? given.startList : '', // '' for the page with all lists
+    startList: '', // for the page with all lists
     hiddenLists: Array.isArray(given.hiddenLists) ? given.hiddenLists.filter(isListId) : [],
   };
-  if (result.hiddenLists.includes(result.startList)) result.startList = '';
+  for (const key of SWITCHES) result[key] = given[key] === true;
+  for (const key of DEFAULT_ON) result[key] = given[key] !== false;
+  if ((isListId(given.startList) && !result.hiddenLists.includes(given.startList)) || isSmartList(given.startList, result)) {
+    result.startList = given.startList;
+  }
   for (const key of Object.keys(CHOICES)) {
     result[key] = CHOICES[key].includes(given[key]) ? given[key] : CHOICES[key][0];
   }
@@ -40,4 +55,10 @@ function changeSettings(changes) {
   return settings;
 }
 
-module.exports = { isListId, readSettings, changeSettings };
+// The lists the user didn't hide. All of them if none would be left, as on the watch.
+function withoutHidden(lists, settings) {
+  const shown = lists.filter((list) => !settings.hiddenLists.includes(list.id));
+  return shown.length ? shown : lists;
+}
+
+module.exports = { isListId, isSmartList, withoutHidden, readSettings, changeSettings };

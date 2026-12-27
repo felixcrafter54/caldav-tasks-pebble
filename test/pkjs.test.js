@@ -8,6 +8,7 @@ const items = require('../src/pkjs/items');
 const themeMessage = require('../src/pkjs/theme');
 const Tasks = require('../src/pkjs/tasks');
 const settings = require('../src/pkjs/settings');
+const sync = require('../src/pkjs/sync');
 
 test('truncates without breaking UTF-8', () => {
   assert.strictEqual(truncate('Shopping', 63), 'Shopping');
@@ -94,9 +95,14 @@ test('reads dark mode and accent color from the watch settings', () => {
 });
 
 test('tells the watch the settings, and the defaults if there are none', () => {
-  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, START_LIST: 0 });
+  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, START_LIST: 0 });
   assert.deepStrictEqual(settings.message({ touch: false, vibration: 'errors', startList: '/u/a/' }),
-    { TOUCH: 0, VIBRATION: 1, START_LIST: items.keyOf('/u/a/') });
+    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, START_LIST: items.keyOf('/u/a/') });
+  // Only with the timeline, then unless turned off
+  assert.strictEqual(settings.message({ syncEvery: '15' }).SYNC_MINUTES, 0);
+  assert.strictEqual(settings.message({ timeline: true }).SYNC_MINUTES, 60);
+  assert.strictEqual(settings.message({ timeline: true, syncEvery: '15' }).SYNC_MINUTES, 15);
+  assert.strictEqual(settings.message({ timeline: true, syncEvery: 'off' }).SYNC_MINUTES, 0);
   assert.strictEqual(settings.message({ startList: '/u/a/', hiddenLists: ['/u/a/'] }).START_LIST, 0);
 });
 
@@ -120,4 +126,172 @@ test('the UUID in PebbleKit JS matches package.json', () => {
   const root = path.join(__dirname, '..');
   const { uuid } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).pebble;
   assert.ok(fs.readFileSync(path.join(root, 'src/pkjs/index.js'), 'utf8').includes(uuid));
+});
+
+test('shows the smart lists only if they are turned on', () => {
+  assert.deepStrictEqual(settings.smartLists({}), []);
+  assert.deepStrictEqual(settings.smartLists({ myDay: true, favorites: true }), ['my-day', 'favorites']);
+  assert.deepStrictEqual(items.fromSmartLists(['my-day']), [{ id: 'my-day', name: '', parent: -1, done: false }]);
+  assert.strictEqual(items.packAll(items.fromSmartLists(['my-day']), 1000).length, 1);
+  // The server never has them, but they aren't lost
+  global.localStorage = { getItem: () => '{"startList":"my-day","myDay":true}', setItem: () => assert.fail() };
+  assert.strictEqual(settings.dropLostStartList(['/u/a/']), false);
+});
+
+test('the watch and the plugin know the same smart lists', () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const listsIn = (file) => /var SMART_LISTS = (.*);|const SMART_LISTS = (.*);/.exec(read(file)).slice(1).join('');
+  assert.strictEqual(listsIn('src/pkjs/settings.js'), listsIn('src/plugin/settings.js'));
+  const keys = [...read('src/c/phone.h').matchAll(/#define LIST_\w+ (0x\w+)/g)].map((m) => Number(m[1]) | 0);
+  assert.deepStrictEqual(keys, ['my-day', 'favorites'].map(items.keyOf));
+});
+
+// Runs src/pkjs/index.js with stand-ins for the phone and the watch
+function startPkjs(stored, sources, { hidden = false, failing = false } = {}) {
+  const local = { listIds: '["/u/a/","/u/b/"]', ...stored };
+  const listeners = {};
+  const invoked = [];
+  const sent = [];
+  const subscribed = {};
+  global.localStorage = { getItem: (k) => (k in local ? local[k] : null), setItem: (k, v) => { local[k] = v; } };
+  global.Pebble = {
+    addEventListener: (name, f) => { listeners[name] = f; },
+    // A watch that doesn't show the app doesn't answer
+    sendAppMessage: (message, ok) => { sent.push(message); if (!hidden) setImmediate(ok); },
+    getActiveWatchInfo: () => ({ platform: 'emery', language: 'de_DE' }),
+    subscribeToSource: (options) => {
+      subscribed[options.item] = options;
+      if (sources[options.item]) setImmediate(() => options.onData({ instances: sources[options.item] }));
+      return { unsubscribe() {} };
+    },
+    invokeAction: async ({ action, args }) => { invoked.push([action, args]); return { ok: !failing }; },
+  };
+  delete require.cache[require.resolve('../src/pkjs/index.js')];
+  require('../src/pkjs/index.js');
+  // The return from a hidden start is up to the test
+  const timer = global.setTimeout;
+  let back = () => {};
+  global.setTimeout = (f, ms) => { if (ms === sync.RETURN_MS) back = f; else timer(f, ms); };
+  listeners.ready();
+  global.setTimeout = timer;
+  return { back: () => back(), invoked, sent, local, subscribed, message: (payload) => listeners.appmessage({ payload }), settled: () => new Promise((r) => setTimeout(r, 60)) };
+}
+const listInstance = (id) => ({ instanceId: id, properties: { name: { longText: { text: id } } } });
+const taskIn = (id, listId, smartList) => ({
+  instanceId: id,
+  properties: { name: { longText: { text: id } }, listId: { longText: { text: listId } }, parentId: { longText: { text: '' } },
+    done: { boolean: { value: false } }, ...(smartList && { smartList: { longText: { text: smartList } } }) },
+});
+const LISTS = [listInstance('/u/a/'), listInstance('/u/b/')];
+
+test('with everything off the watch gets only the lists, and the plugin no extra calls', async () => {
+  const app = startPkjs({}, { list: LISTS });
+  await app.settled();
+  assert.deepStrictEqual(app.invoked, []);
+  assert.strictEqual(app.sent.find((m) => m.COUNT !== undefined).COUNT, 2);
+});
+
+test('updates the timeline once per list that is shown', async () => {
+  const app = startPkjs({ settings: '{"timeline":true,"hiddenLists":["/u/b/"]}' }, { list: [...LISTS, listInstance('/u/c/')] });
+  await app.settled();
+  assert.deepStrictEqual(app.invoked, [['update_timeline', {}], ['update_timeline', {}]]);
+});
+
+test('has the pins sent again after a start from the phone, whenever the watch says so', async () => {
+  const on = { settings: '{"timeline":true,"hiddenLists":["/u/b/"]}' };
+  const [plain, resend] = [['update_timeline', {}], ['update_timeline', { resend: true }]];
+  const lists = [...LISTS, listInstance('/u/c/')];
+  const early = startPkjs(on, { list: lists });
+  early.message({ FROM_PHONE: 1 });
+  await early.settled();
+  assert.deepStrictEqual(early.invoked, [resend, plain]);
+  const late = startPkjs(on, { list: lists });
+  await late.settled();
+  late.message({ FROM_PHONE: 1 });
+  await late.settled();
+  assert.deepStrictEqual(late.invoked, [plain, plain, resend, plain]);
+  const off = startPkjs({}, { list: lists });
+  off.message({ FROM_PHONE: 1 });
+  await off.settled();
+  assert.deepStrictEqual(off.invoked, []);
+});
+
+const AT = 37 * 60000; // the minute the watch starts the app in, on 1 January 1970
+const RETURN = ['launch_previous_app', {}];
+const UPDATE = ['update_timeline', {}];
+
+test('knows when the watch starts the app by itself', () => {
+  const every = (minutes) => (m) => sync.isTime(AT + 8 * 3600000 + m * 60000, minutes);
+  assert.deepStrictEqual([-2, -1, 0, 5, 7, 8, 30].map(every(60)), [false, true, true, true, true, false, false]);
+  assert.deepStrictEqual([0, 8, 15, 30, 60].map(every(15)), [true, false, true, true, true]);
+  assert.deepStrictEqual([0, 60, 120, 240].map(every(240)), [true, false, false, true]);
+  // Turned off, but the watch may not know yet
+  assert.deepStrictEqual([0, 8, 15].map(every(0)), [true, false, true]);
+  const read = (file) => /SECOND =? ?\(?(\d+ \* 60)/.exec(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'))[1];
+  assert.strictEqual(read('src/c/sync.c'), read('src/pkjs/sync.js'));
+});
+
+test('goes back to the previous app shortly before a hidden start ends', async (t) => {
+  const now = t.mock.method(Date, 'now', () => AT);
+  const on = { settings: '{"timeline":true}' };
+  const run = async (stored, sources, options, after = sync.RETURN_MS) => {
+    now.mock.mockImplementation(() => AT);
+    const app = startPkjs(stored, sources, { hidden: true, ...options });
+    await app.settled();
+    assert.ok(!app.invoked.some(([action]) => action === RETURN[0])); // the watch would take it for a crash
+    now.mock.mockImplementation(() => AT + after);
+    app.back();
+    return app.invoked;
+  };
+  assert.deepStrictEqual(await run(on, { list: LISTS }), [UPDATE, UPDATE, RETURN]);
+  // After a failure too, or if it was turned off meanwhile
+  assert.deepStrictEqual(await run(on, { list: LISTS }, { failing: true }), [UPDATE, RETURN]);
+  assert.deepStrictEqual(await run({}, { list: LISTS }), [RETURN]);
+  // Too late: the previous app would be this one
+  assert.deepStrictEqual(await run(on, { list: LISTS }, {}, sync.RETURN_LATEST_MS + 1), [UPDATE, UPDATE]);
+  const wait = Number(/WAIT_MS (\d+)/.exec(fs.readFileSync(path.join(__dirname, '../src/c/sync.c'), 'utf8'))[1]);
+  assert.ok(sync.RETURN_MS > wait - 3000 && sync.RETURN_LATEST_MS <= wait - 2000);
+});
+
+test('never leaves an app the user has opened', async (t) => {
+  const on = { settings: '{"timeline":true}' };
+  const now = t.mock.method(Date, 'now', () => AT);
+  const shown = startPkjs(on, { list: LISTS });
+  await shown.settled();
+  shown.back();
+  assert.deepStrictEqual(shown.invoked, [UPDATE, UPDATE]);
+  // Bad reception, but not at the time
+  now.mock.mockImplementation(() => AT + 20 * 60000);
+  const unreachable = startPkjs(on, { list: LISTS }, { hidden: true });
+  await unreachable.settled();
+  unreachable.back();
+  assert.deepStrictEqual(unreachable.invoked, [UPDATE, UPDATE]);
+});
+
+test('notes the language of the watch for the plugin', () => {
+  assert.strictEqual(startPkjs({}, {}).local.language, 'de_DE');
+});
+
+test('a task in a smart list is changed in the list it belongs to', async () => {
+  const app = startPkjs({ settings: '{"myDay":true}' }, { list: LISTS, task: [taskIn('t1', '/u/a/', 'my-day'), taskIn('t2', '/u/b/', 'my-day')] });
+  await app.settled();
+  const list = items.keyOf('my-day');
+  app.message({ OPEN_LIST: list, VIEW: 1 });
+  await app.settled();
+  assert.strictEqual(app.sent.filter((m) => m.LIST === list && m.COUNT !== undefined)[0].COUNT, 2);
+  app.message({ TASK: items.keyOf('t2'), LIST: list, SET_DONE: 1 });
+  app.message({ ADD_TASK: 'Sub', LIST: list, PARENT: items.keyOf('t2'), REQUEST: 1, TIME: 2 });
+  app.message({ ADD_TASK: 'Root', LIST: list, REQUEST: 2, TIME: 2 });
+  await app.settled();
+  assert.deepStrictEqual(app.invoked, [['select_list', { listId: 'my-day' }], ['set_done', { uid: 't2', done: true, listId: '/u/b/' }],
+    ['add_task', { title: 'Sub', uid: '2-1@caldav-tasks', listId: '/u/b/', parentUid: 't2' }]]);
+  assert.strictEqual(app.sent.find((m) => m.REQUEST === 2).ERROR, 8);
+});
+
+test('ignores the tasks of another list that another app selected', async () => {
+  const app = startPkjs({ settings: '{"myDay":true}' }, { list: LISTS, task: [taskIn('t1', '/u/a/', 'my-day')] });
+  await app.settled();
+  app.message({ OPEN_LIST: items.keyOf('/u/a/'), VIEW: 1 });
+  await app.settled();
+  assert.ok(!app.sent.some((m) => m.VIEW === 1 && m.COUNT !== undefined));
 });
