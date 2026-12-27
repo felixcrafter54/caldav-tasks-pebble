@@ -48,7 +48,7 @@ void smart_row_draw(GContext *ctx, const Layer *cell, SmartIcon icon, bool fille
   const int16_t left = PBL_IF_ROUND_ELSE((bounds.size.w - icon_width - size.w) / 2, LAYOUT_MARGIN);
   graphics_context_set_fill_color(ctx, color);
   graphics_context_set_stroke_color(ctx, color);
-  graphics_context_set_stroke_width(ctx, icon == SmartIconSun || !filled ? 2 : 1);
+  graphics_context_set_stroke_width(ctx, 2); // with 1, the tips of the filled star have gaps
   const GPoint center = GPoint(left + ICON_RADIUS, bounds.size.h / 2);
   if (icon == SmartIconStar) {
     prv_draw_star(ctx, center, filled);
