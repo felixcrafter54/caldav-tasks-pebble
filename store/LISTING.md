@@ -6,7 +6,7 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | --- | --- |
 | App name | CalDAV Tasks |
 | Category | Tools & Utilities |
-| Version | 1.3.0 |
+| Version | 1.4.0 |
 | Platforms | gabbro (Pebble Round 2), emery (Pebble Time 2), flint (Pebble 2 Duo) |
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
@@ -67,6 +67,16 @@ Dein Handy spricht direkt mit deinem Server. Dein Passwort liegt im sicheren Spe
 
 NICHT ENTHALTEN
 Fälligkeitsdaten ändern, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
+```
+
+## Release notes for 1.4.0
+
+```text
+- New settings page: grouped by topic, with switches. It always shows whether a change was saved.
+- For updates of the timeline in the background, you can now choose the minute of the hour. After changing it, open CalDAV Tasks once on the watch.
+
+- Neue Einstellungsseite: nach Themen geordnet, mit Schaltern. Sie zeigt immer, ob eine Änderung gespeichert wurde.
+- Für die Aktualisierung der Timeline im Hintergrund kannst du jetzt die Minute der Stunde wählen. Öffne CalDAV Tasks nach einer Änderung einmal auf der Uhr.
 ```
 
 ## Release notes for 1.3.0
