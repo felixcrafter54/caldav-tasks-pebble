@@ -42,7 +42,15 @@ function propertiesOf(ical) {
   return null; // no VTODO, or an incomplete one
 }
 
-// iCalendar text -> { uid, title, done, parentUid, order, created, completed }; null if there is no VTODO in it.
+// The values of all CATEGORIES, which may be several properties with several values each.
+function categoriesOf(properties) {
+  return properties.filter((p) => p.name === 'CATEGORIES')
+    .flatMap((p) => p.value.match(/(?:\\[\s\S]|[^,\\])+/g) || [])
+    .map((category) => unescapeText(category).trim());
+}
+
+// iCalendar text -> { uid, title, done, cancelled, parentUid, order, created, completed, categories,
+// priority }; null if there is no VTODO in it.
 function parseTask(ical) {
   const properties = propertiesOf(ical);
   if (!properties) return null;
@@ -60,11 +68,26 @@ function parseTask(ical) {
     uid,
     title: unescapeText(value('SUMMARY')),
     done: value('STATUS').toUpperCase() === 'COMPLETED', // no STATUS means open
+    cancelled: value('STATUS').toUpperCase() === 'CANCELLED',
     parentUid: parent ? unescapeText(parent.value.trim()) : null,
     order: Number.isFinite(order) ? order : null,
     created: value('CREATED'),
     completed: value('COMPLETED') || value('LAST-MODIFIED'), // not every app writes COMPLETED
+    categories: categoriesOf(properties),
+    priority: parseInt(value('PRIORITY'), 10) || 0, // 1 is the highest, 0 means none
   };
+}
+
+// Starred: TickDone saves that as a high priority, as other apps do, and did as a category before.
+function isFavorite(task) {
+  return (task.priority >= 1 && task.priority <= 4) || task.categories.includes('FAVORITE');
+}
+
+// Marked for the day that now is on the phone. The marker carries its date, so it expires by itself.
+function isMyDay(task, now) {
+  const two = (number) => String(number).padStart(2, '0');
+  const marker = 'MYDAY-' + now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
+  return task.categories.includes(marker) || task.categories.includes('FELIX-' + marker);
 }
 
 function compareTasks(a, b) {
@@ -104,14 +127,14 @@ function trees(tasks, select) {
   return result;
 }
 
-// Open root tasks in their order, with their subtasks.
-function openTasks(tasks) {
-  return trees(tasks, (roots) => roots.filter((task) => !task.done).sort(compareTasks));
+// Open root tasks in their order, with their subtasks. matches(task): which root tasks, all by default.
+function openTasks(tasks, matches = () => true) {
+  return trees(tasks, (roots) => roots.filter((task) => !task.done && matches(task)).sort(compareTasks));
 }
 
 // The root tasks completed last, at most limit of them, with their subtasks.
-function completedTasks(tasks, limit) {
-  return trees(tasks, (roots) => roots.filter((task) => task.done).sort(compareCompletion).slice(0, limit));
+function completedTasks(tasks, limit, matches = () => true) {
+  return trees(tasks, (roots) => roots.filter((task) => task.done && matches(task)).sort(compareCompletion).slice(0, limit));
 }
 
 // 20260705T143000Z
@@ -216,4 +239,6 @@ function orderOnTop(tasks) {
   return (orders.length ? Math.round(Math.min(...orders)) : ORDER_STEP) - ORDER_STEP;
 }
 
-module.exports = { parseTask, openTasks, completedTasks, setDone, newTask, orderOnTop };
+module.exports = {
+  propertiesOf, unfold, parseLine, parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, newTask, orderOnTop,
+};

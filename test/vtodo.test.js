@@ -1,13 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseTask, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('../src/plugin/vtodo');
+const { parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, newTask, orderOnTop } = require('../src/plugin/vtodo');
 
 const ical = (...lines) => ['BEGIN:VCALENDAR', 'BEGIN:VTODO', ...lines, 'END:VTODO', 'END:VCALENDAR', ''].join('\r\n');
 
 test('reads the fields of a task', () => {
   assert.deepStrictEqual(parseTask(ical('UID:a', 'SUMMARY;LANGUAGE=en:Milk\\, eggs\\; \\\\ and\\nmore', 'STATUS:COMPLETED',
     'RELATED-TO;RELTYPE=PARENT:p', 'X-APPLE-SORT-ORDER:3072.0', 'CREATED:20260101T000000Z')), {
-    uid: 'a', title: 'Milk, eggs; \\ and\nmore', done: true, parentUid: 'p', order: 3072, created: '20260101T000000Z', completed: '',
+    uid: 'a', title: 'Milk, eggs; \\ and\nmore', done: true, cancelled: false, parentUid: 'p', order: 3072, created: '20260101T000000Z',
+    completed: '', categories: [], priority: 0,
   });
 });
 
@@ -120,4 +121,28 @@ test('puts new root tasks above the others', () => {
   assert.strictEqual(orderOnTop([t(3072), t(1024.4), t(null), t(-9999, 'p')]), 0);
   assert.strictEqual(orderOnTop([t(null)]), 0);
   assert.strictEqual(orderOnTop([t(-1024)]), -2048);
+});
+
+test('finds the favorites, as a high priority or by the old category', () => {
+  const favorite = (...lines) => isFavorite(parseTask(ical('UID:a', ...lines)));
+  assert.deepStrictEqual([1, 4, 5, 9, 0].map((priority) => favorite('PRIORITY:' + priority)), [true, true, false, false, false]);
+  assert.strictEqual(favorite('CATEGORIES:Home,FAVORITE'), true);
+  assert.strictEqual(favorite('CATEGORIES:Home', 'CATEGORIES:x\\,y,FAVO', ' RITE'), true);
+  assert.strictEqual(favorite('CATEGORIES:NOT FAVORITE,a\\,FAVORITE'), false);
+  assert.strictEqual(favorite(), false);
+});
+
+test('My Day is over at midnight on the phone', () => {
+  const myDay = (category, now) => isMyDay(parseTask(ical('UID:a', 'CATEGORIES:Home,' + category)), now);
+  assert.strictEqual(myDay('MYDAY-2026-07-05', new Date(2026, 6, 5, 0, 0, 0)), true);
+  assert.strictEqual(myDay('FELIX-MYDAY-2026-07-05', new Date(2026, 6, 5, 23, 59, 59)), true);
+  assert.strictEqual(myDay('MYDAY-2026-07-05', new Date(2026, 6, 6, 0, 0, 0)), false);
+  assert.strictEqual(myDay('MYDAY-2026-07-05', new Date(2026, 6, 4, 23, 59, 59)), false);
+  assert.strictEqual(myDay('MYDAY', new Date(2026, 6, 5)), false);
+});
+
+test('completing a task keeps its markers, priority and due date', () => {
+  const lines = ['CATEGORIES:Home,FAVORITE,MYDAY-2026-', ' 07-05', 'PRIORITY:1', 'DUE;TZID=Europe/Berlin:20260710T090000', 'X-OTHER;A=b:c'];
+  const changed = setDone(ical('UID:a', ...lines), true, NOW);
+  assert.ok(changed.includes('\r\n' + lines.join('\r\n') + '\r\n'));
 });
