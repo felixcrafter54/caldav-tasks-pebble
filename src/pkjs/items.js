@@ -62,10 +62,21 @@ function fromTasks(instances) {
     return {
       id: instance.instanceId,
       name: nameOf(instance),
+      listId: p.listId ? p.listId.longText.text : null,
       parentId: (p.parentId && p.parentId.longText.text) || null,
       done: !!(p.done && p.done.boolean.value),
     };
   });
+}
+
+// The ids of the smart lists that are on, as rows above the lists. The watch has their names.
+function fromSmartLists(ids) {
+  return ids.map(function (id) { return { id: id, name: '', parent: -1, done: false }; });
+}
+
+// Which list or smart list was selected when the plugin delivered this task
+function selectionOf(instance) {
+  return (instance.properties.smartList || instance.properties.listId).longText.text;
 }
 
 // Replaces parentId by the index of the parent, as pack() needs it.
@@ -80,4 +91,5 @@ function withIndexes(tasks) {
 
 module.exports = {
   keyOf: keyOf, packAll: packAll, fromLists: fromLists, fromTasks: fromTasks, withIndexes: withIndexes,
+  fromSmartLists: fromSmartLists, selectionOf: selectionOf,
 };

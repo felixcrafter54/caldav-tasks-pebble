@@ -93,6 +93,11 @@
         "name": "ReadWatchSettings",
         "reason": "To follow the watch's dark mode and accent color",
         "required": false
+      },
+      {
+        "name": "Timeline",
+        "reason": "To show tasks with a due date in the timeline, if you turn that on",
+        "required": false
       }
     ],
     "plugin": {
@@ -149,6 +154,9 @@
             ],
             "order": [
               "numericValue"
+            ],
+            "smartList": [
+              "longText"
             ]
           },
           "supportsMultiple": true,
@@ -178,6 +186,9 @@
             ],
             "order": [
               "numericValue"
+            ],
+            "smartList": [
+              "longText"
             ]
           },
           "supportsMultiple": true,
@@ -208,13 +219,13 @@
       "actions": [
         {
           "name": "select_list",
-          "description": "Choose the list whose tasks tasks/task and tasks/completed serve. Use an instanceId from tasks/list.",
+          "description": "Choose the list whose tasks tasks/task and tasks/completed serve: an instanceId from tasks/list, or my-day or favorites for the tasks of all lists marked like that, if the user has turned that on.",
           "parameters": {
             "type": "object",
             "properties": {
               "listId": {
                 "type": "string",
-                "description": "instanceId from tasks/list."
+                "description": "instanceId from tasks/list, my-day or favorites."
               }
             },
             "required": [
@@ -293,6 +304,18 @@
           ],
           "callerPermissions": [
             "WriteTasks"
+          ]
+        },
+        {
+          "name": "update_timeline",
+          "description": "Bring the timeline pins of the list that has waited longest up to date. Does nothing unless the user has turned the timeline on.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          },
+          "callerPermissions": [
+            "ReadTasks"
           ]
         }
       ]

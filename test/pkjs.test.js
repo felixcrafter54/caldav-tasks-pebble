@@ -121,3 +121,89 @@ test('the UUID in PebbleKit JS matches package.json', () => {
   const { uuid } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).pebble;
   assert.ok(fs.readFileSync(path.join(root, 'src/pkjs/index.js'), 'utf8').includes(uuid));
 });
+
+test('shows the smart lists only if they are turned on', () => {
+  assert.deepStrictEqual(settings.smartLists({}), []);
+  assert.deepStrictEqual(settings.smartLists({ myDay: true, favorites: true }), ['my-day', 'favorites']);
+  assert.deepStrictEqual(items.fromSmartLists(['my-day']), [{ id: 'my-day', name: '', parent: -1, done: false }]);
+  assert.strictEqual(items.packAll(items.fromSmartLists(['my-day']), 1000).length, 1);
+  // The server never has them, but they aren't lost
+  global.localStorage = { getItem: () => '{"startList":"my-day","myDay":true}', setItem: () => assert.fail() };
+  assert.strictEqual(settings.dropLostStartList(['/u/a/']), false);
+});
+
+test('the watch and the plugin know the same smart lists', () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const listsIn = (file) => /var SMART_LISTS = (.*);|const SMART_LISTS = (.*);/.exec(read(file)).slice(1).join('');
+  assert.strictEqual(listsIn('src/pkjs/settings.js'), listsIn('src/plugin/settings.js'));
+  const keys = [...read('src/c/phone.h').matchAll(/#define LIST_\w+ (0x\w+)/g)].map((m) => Number(m[1]) | 0);
+  assert.deepStrictEqual(keys, ['my-day', 'favorites'].map(items.keyOf));
+});
+
+// Runs src/pkjs/index.js with stand-ins for the phone and the watch
+function startPkjs(stored, sources) {
+  const local = { listIds: '["/u/a/","/u/b/"]', ...stored };
+  const listeners = {};
+  const invoked = [];
+  const sent = [];
+  const subscribed = {};
+  global.localStorage = { getItem: (k) => (k in local ? local[k] : null), setItem: (k, v) => { local[k] = v; } };
+  global.Pebble = {
+    addEventListener: (name, f) => { listeners[name] = f; },
+    sendAppMessage: (message, ok) => { sent.push(message); setImmediate(ok); },
+    subscribeToSource: (options) => {
+      subscribed[options.item] = options;
+      if (sources[options.item]) setImmediate(() => options.onData({ instances: sources[options.item] }));
+      return { unsubscribe() {} };
+    },
+    invokeAction: async ({ action, args }) => { invoked.push([action, args]); return { ok: true }; },
+  };
+  delete require.cache[require.resolve('../src/pkjs/index.js')];
+  require('../src/pkjs/index.js');
+  listeners.ready();
+  return { invoked, sent, message: (payload) => listeners.appmessage({ payload }), settled: () => new Promise((r) => setTimeout(r, 60)) };
+}
+const listInstance = (id) => ({ instanceId: id, properties: { name: { longText: { text: id } } } });
+const taskIn = (id, listId, smartList) => ({
+  instanceId: id,
+  properties: { name: { longText: { text: id } }, listId: { longText: { text: listId } }, parentId: { longText: { text: '' } },
+    done: { boolean: { value: false } }, ...(smartList && { smartList: { longText: { text: smartList } } }) },
+});
+const LISTS = [listInstance('/u/a/'), listInstance('/u/b/')];
+
+test('with everything off the watch gets only the lists, and the plugin no extra calls', async () => {
+  const app = startPkjs({}, { list: LISTS });
+  await app.settled();
+  assert.deepStrictEqual(app.invoked, []);
+  assert.strictEqual(app.sent.find((m) => m.COUNT !== undefined).COUNT, 2);
+});
+
+test('updates the timeline once per list that is shown', async () => {
+  const app = startPkjs({ settings: '{"timeline":true,"hiddenLists":["/u/b/"]}' }, { list: [...LISTS, listInstance('/u/c/')] });
+  await app.settled();
+  assert.deepStrictEqual(app.invoked, [['update_timeline', {}], ['update_timeline', {}]]);
+});
+
+test('a task in a smart list is changed in the list it belongs to', async () => {
+  const app = startPkjs({ settings: '{"myDay":true}' }, { list: LISTS, task: [taskIn('t1', '/u/a/', 'my-day'), taskIn('t2', '/u/b/', 'my-day')] });
+  await app.settled();
+  const list = items.keyOf('my-day');
+  app.message({ OPEN_LIST: list, VIEW: 1 });
+  await app.settled();
+  assert.strictEqual(app.sent.filter((m) => m.LIST === list && m.COUNT !== undefined)[0].COUNT, 2);
+  app.message({ TASK: items.keyOf('t2'), LIST: list, SET_DONE: 1 });
+  app.message({ ADD_TASK: 'Sub', LIST: list, PARENT: items.keyOf('t2'), REQUEST: 1, TIME: 2 });
+  app.message({ ADD_TASK: 'Root', LIST: list, REQUEST: 2, TIME: 2 });
+  await app.settled();
+  assert.deepStrictEqual(app.invoked, [['select_list', { listId: 'my-day' }], ['set_done', { uid: 't2', done: true, listId: '/u/b/' }],
+    ['add_task', { title: 'Sub', uid: '2-1@caldav-tasks', listId: '/u/b/', parentUid: 't2' }]]);
+  assert.strictEqual(app.sent.find((m) => m.REQUEST === 2).ERROR, 8);
+});
+
+test('ignores the tasks of another list that another app selected', async () => {
+  const app = startPkjs({ settings: '{"myDay":true}' }, { list: LISTS, task: [taskIn('t1', '/u/a/', 'my-day')] });
+  await app.settled();
+  app.message({ OPEN_LIST: items.keyOf('/u/a/'), VIEW: 1 });
+  await app.settled();
+  assert.ok(!app.sent.some((m) => m.VIEW === 1 && m.COUNT !== undefined));
+});

@@ -35,9 +35,24 @@ static TasksWindow *prv_window_of(const ItemList *tasks) {
 // What a row shows, from top to bottom
 typedef enum { RowNew, RowTask, RowNoTasks, RowMore, RowShowCompleted } RowKind;
 
-// The row of the first root task
+// Whether the tasks are from several lists
+static bool prv_is_smart(const TasksWindow *self) {
+  return self->list_key == LIST_MY_DAY || self->list_key == LIST_FAVORITES;
+}
+
+// The row of the first root task. Above it is "New task", unless there is no one list to add it to.
 static uint16_t prv_first_row(const TasksWindow *self) {
-  return self->view == ViewTasks ? 1 : 0;
+  return self->view == ViewTasks && !prv_is_smart(self) ? 1 : 0;
+}
+
+// What the open tasks are cached under. My Day is another list every day: yesterday's must not show up.
+static uint32_t prv_cache_key(const TasksWindow *self) {
+  if (self->list_key != LIST_MY_DAY) {
+    return self->list_key;
+  }
+  const time_t now = time(NULL);
+  const struct tm *today = localtime(&now);
+  return self->list_key + 1 + today->tm_year * 366 + today->tm_yday;
 }
 
 // task: index of the task, for RowTask
@@ -178,7 +193,7 @@ static void prv_window_load(Window *window) {
     .select_click = prv_tapped,
   });
   // The open tasks from last time first, if it was the same list
-  if (self->view == ViewTasks && cache_load(CacheTasks, self->list_key, &self->tasks)) {
+  if (self->view == ViewTasks && cache_load(CacheTasks, prv_cache_key(self), &self->tasks)) {
     // Those completed back then only stayed until the list was left
     items_drop_completed(&self->tasks);
   }
@@ -204,7 +219,7 @@ static void prv_window_unload(Window *window) {
   TasksWindow *self = window_get_user_data(window);
   detail_windows_close(&self->tasks);
   if (self->unsaved && self->view == ViewTasks) {
-    cache_save(CacheTasks, self->list_key, &self->tasks);
+    cache_save(CacheTasks, prv_cache_key(self), &self->tasks);
   }
   self->unsaved = false;
   page_deinit(&self->page);
@@ -315,7 +330,7 @@ void tasks_window_set_items(View view, uint32_t list_key, ItemList tasks) {
   prv_select_new(self);
   detail_windows_reload();
   if (view == ViewTasks) {
-    cache_save(CacheTasks, list_key, &self->tasks);
+    cache_save(CacheTasks, prv_cache_key(self), &self->tasks);
   }
   self->unsaved = false;
 }

@@ -7,6 +7,10 @@
 // Matches LISTS, TASKS and COMPLETED in src/pkjs/index.js
 typedef enum { ViewLists = 0, ViewTasks = 1, ViewCompleted = 2 } View;
 
+// Keys of the lists across all others, for SMART_LISTS in src/pkjs/settings.js
+#define LIST_MY_DAY 0x38377048
+#define LIST_FAVORITES 0xffc79a1a
+
 typedef struct {
   // A complete set of items. The handler takes over the list and has to free it.
   void (*items)(View view, uint32_t list_key, ItemList list);

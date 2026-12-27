@@ -23,6 +23,8 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
     [StringNoPhone] = "No connection to the phone. Select: try again",
     [StringNoAnswerShort] = "The phone does not answer.",
     [StringNoPhoneShort] = "No connection to the phone.",
+    [StringMyDay] = "My Day",
+    [StringFavorites] = "Favorites",
   },
   [LanguageGerman] = {
     [StringLoading] = "Lade …",
@@ -43,6 +45,8 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
     [StringNoPhone] = "Keine Verbindung zum Handy. Select: erneut versuchen",
     [StringNoAnswerShort] = "Das Handy antwortet nicht.",
     [StringNoPhoneShort] = "Keine Verbindung zum Handy.",
+    [StringMyDay] = "Mein Tag",
+    [StringFavorites] = "Favoriten",
   },
 };
 

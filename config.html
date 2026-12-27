@@ -23,7 +23,7 @@
     label.check { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; margin: 0;
                   font-size: 1rem; font-weight: 400; }
     label.check input { flex: none; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; accent-color: #1f6f4a; }
-    #touchRow, #httpRow { margin-top: .8rem; }
+    #touchRow, #httpRow, .extra { margin-top: .8rem; }
     small { display: block; margin-top: .4rem; opacity: .75; }
     /* Side by side where both fit, below each other where they don't */
     .buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; }
@@ -93,6 +93,19 @@
       <option value="bottom" data-text="newTasksBottom"></option>
     </select>
 
+    <div class="extra">
+      <label class="check"><input id="timeline" type="checkbox"><span data-text="timeline"></span></label>
+      <small data-text="timelineHint"></small>
+    </div>
+    <div class="extra">
+      <label class="check"><input id="myDay" type="checkbox"><span data-text="myDay"></span></label>
+      <small data-text="myDayHint"></small>
+    </div>
+    <div class="extra">
+      <label class="check"><input id="favorites" type="checkbox"><span data-text="favorites"></span></label>
+      <small data-text="favoritesHint"></small>
+    </div>
+
     <div id="listSettings" hidden>
       <label for="startList" data-text="startList"></label>
       <select id="startList"></select>
@@ -141,6 +154,15 @@
         newTasks: 'Add new tasks',
         newTasksTop: 'At the top',
         newTasksBottom: 'At the bottom',
+        timeline: 'Due tasks in the timeline',
+        timelineHint: 'Shows open tasks with a due date in the watch’s timeline. It is brought up to date when you open the app.',
+        timelineUpdating: 'Updating the timeline…',
+        myDay: 'List “My Day”',
+        myDayName: 'My Day',
+        myDayHint: 'Tasks from all lists that your task app marked for today with the category MYDAY-YYYY-MM-DD. Few apps do that.',
+        favorites: 'List “Favorites”',
+        favoritesName: 'Favorites',
+        favoritesHint: 'Tasks from all lists with a high priority (1 to 4) or the category FAVORITE.',
         startList: 'Open at start',
         allLists: 'All lists',
         shownLists: 'Lists shown on the watch',
@@ -160,6 +182,7 @@
         MISSING_PASSWORD: 'Please enter the app password.',
         AUTH: 'Sign-in failed: wrong user or password.',
         PERMISSION: 'Not allowed yet. Please allow internet or local network access for CalDAV Tasks in the Pebble app, then try again.',
+        TIMELINE_PERMISSION: 'Saved. Please allow the timeline for CalDAV Tasks in the Pebble app, then open the app on the watch.',
         UNREACHABLE: 'Server not reachable.',
         NOT_CALDAV: 'No CalDAV server found at this address.',
         SERVER: 'The server reports an error.',
@@ -199,6 +222,15 @@
         newTasks: 'Neue Aufgaben einfügen',
         newTasksTop: 'Oben',
         newTasksBottom: 'Unten',
+        timeline: 'Fällige Aufgaben in der Timeline',
+        timelineHint: 'Zeigt offene Aufgaben mit Fälligkeit in der Timeline der Uhr. Sie wird aktualisiert, wenn du die App öffnest.',
+        timelineUpdating: 'Timeline wird aktualisiert …',
+        myDay: 'Liste „Mein Tag“',
+        myDayName: 'Mein Tag',
+        myDayHint: 'Aufgaben aus allen Listen, die deine Aufgaben-App mit der Kategorie MYDAY-JJJJ-MM-TT für heute markiert hat. Das machen nur wenige Apps.',
+        favorites: 'Liste „Favoriten“',
+        favoritesName: 'Favoriten',
+        favoritesHint: 'Aufgaben aus allen Listen mit hoher Priorität (1 bis 4) oder der Kategorie FAVORITE.',
         startList: 'Beim Start öffnen',
         allLists: 'Alle Listen',
         shownLists: 'Listen auf der Uhr',
@@ -218,6 +250,7 @@
         MISSING_PASSWORD: 'Bitte das App-Passwort eingeben.',
         AUTH: 'Anmeldung fehlgeschlagen: Benutzer oder Passwort ist falsch.',
         PERMISSION: 'Noch nicht erlaubt. Bitte in der Pebble-App den Zugriff auf Internet oder lokales Netzwerk für CalDAV Tasks erlauben und es erneut versuchen.',
+        TIMELINE_PERMISSION: 'Gespeichert. Bitte in der Pebble-App die Timeline für CalDAV Tasks erlauben und dann die App auf der Uhr öffnen.',
         UNREACHABLE: 'Server nicht erreichbar.',
         NOT_CALDAV: 'Unter dieser Adresse wurde kein CalDAV-Server gefunden.',
         SERVER: 'Der Server meldet einen Fehler.',
@@ -296,6 +329,7 @@
       }
     }
 
+    var EXTRAS = ['timeline', 'myDay', 'favorites'];
     var settings = null;
     var listRequest = 0; // counts them, to ignore answers from before the account changed
 
@@ -303,7 +337,7 @@
 
     function showSettings(current) {
       settings = current;
-      $('touch').checked = settings.touch;
+      ['touch'].concat(EXTRAS).forEach(function (id) { $(id).checked = settings[id]; });
       ['vibration', 'theme', 'newTasks'].forEach(function (id) { $(id).value = settings[id]; });
       $('settings').hidden = false;
     }
@@ -339,6 +373,8 @@
     // Offers only the lists that are shown on the watch
     function showStartLists(selected) {
       $('startList').replaceChildren(option('', texts.allLists));
+      if (settings.myDay) $('startList').append(option('my-day', texts.myDayName));
+      if (settings.favorites) $('startList').append(option('favorites', texts.favoritesName));
       $('shownLists').querySelectorAll('input').forEach(function (box) {
         if (box.checked) $('startList').append(option(box.value, box.parentNode.textContent));
       });
@@ -360,8 +396,11 @@
     // Saves at once. The watch gets it now if the app is open there, else when it is next.
     async function change(changes) {
       Object.assign(settings, changes);
-      if (!await send({ type: 'settings', settings: changes }, showSetting)) return;
-      showSetting(texts.settingsSaved);
+      // Takes a while, since it loads every list
+      if (settings.timeline && ('timeline' in changes || 'hiddenLists' in changes)) showSetting(texts.timelineUpdating);
+      var reply = await send({ type: 'settings', settings: changes }, showSetting);
+      if (!reply) return;
+      showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : texts.settingsSaved);
       tellWatch();
     }
 
@@ -371,6 +410,17 @@
 
     $('url').addEventListener('input', showHttpRow);
     $('touch').addEventListener('change', function () { change({ touch: $('touch').checked }); });
+    EXTRAS.forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        var changes = {};
+        changes[id] = $(id).checked;
+        settings[id] = $(id).checked;
+        // A list that is off can't be opened at the start, the plugin sees to that too
+        if (!settings[id] && settings.startList === { myDay: 'my-day', favorites: 'favorites' }[id]) settings.startList = '';
+        showStartLists(settings.startList);
+        change(changes);
+      });
+    });
     ['vibration', 'theme', 'newTasks', 'startList'].forEach(function (id) {
       $(id).addEventListener('change', function () {
         var changes = {};
@@ -407,7 +457,7 @@
       showAccount(reply);
       showSteps(reply.steps);
       showLists(reply.lists);
-      showSetting('');
+      showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : '');
       if (!reply.steps.every(function (step) { return step.ok; })) show(texts.incomplete);
       else show(reply.lists.length ? texts.connected + reply.lists.map(function (list) { return list.name; }).join(', ') : texts.connectedNoLists);
     });

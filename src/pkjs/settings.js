@@ -4,6 +4,9 @@ var keyOf = require('./items').keyOf;
 
 var SETTINGS = 'settings';
 var VIBRATIONS = { all: 0, errors: 1, off: 2 }; // matches Vibration in src/c/settings.h
+// Lists across all others, off by default: id -> setting. Matches src/plugin/settings.js; the watch
+// knows them by the keys in src/c/phone.h and has their names.
+var SMART_LISTS = { 'my-day': 'myDay', favorites: 'favorites' };
 var NO_LIST = 0; // matches NO_LIST in src/c/settings.h
 
 function read() {
@@ -23,6 +26,11 @@ function message(settings) {
   };
 }
 
+// The ids of the smart lists the user has turned on
+function smartLists(settings) {
+  return Object.keys(SMART_LISTS).filter(function (id) { return settings[SMART_LISTS[id]] === true; });
+}
+
 // All of them if none would be left: the ones still shown may be gone from the server.
 function withoutHidden(lists, settings) {
   var hidden = settings.hiddenLists || [];
@@ -33,12 +41,12 @@ function withoutHidden(lists, settings) {
 // Forgets the start list if the server no longer has it. True if it did.
 function dropLostStartList(ids) {
   var settings = read();
-  if (!settings.startList || !ids.length || ids.indexOf(settings.startList) >= 0) return false;
+  if (!settings.startList || SMART_LISTS[settings.startList] || !ids.length || ids.indexOf(settings.startList) >= 0) return false;
   settings.startList = '';
   localStorage.setItem(SETTINGS, JSON.stringify(settings));
   return true;
 }
 
 module.exports = {
-  read: read, message: message, withoutHidden: withoutHidden, dropLostStartList: dropLostStartList,
+  read: read, message: message, smartLists: smartLists, withoutHidden: withoutHidden, dropLostStartList: dropLostStartList,
 };

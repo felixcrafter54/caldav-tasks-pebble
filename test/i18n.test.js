@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const codes = new Set([...(read('src/plugin/caldav.js') + read('src/plugin/index.js'))
-  .matchAll(/'((?:NOT|BAD|INSECURE|MISSING|FOREIGN)_[A-Z]+|AUTH|PERMISSION|UNREACHABLE|SERVER|UNKNOWN)'/g)].map((m) => m[1]));
+  .matchAll(/'((?:NOT|BAD|INSECURE|MISSING|FOREIGN|TIMELINE)_[A-Z]+|AUTH|PERMISSION|UNREACHABLE|SERVER|UNKNOWN)'/g)].map((m) => m[1]));
 const pageTexts = new Function('return ' + /var TEXTS = (\{[\s\S]*?\n    \});/.exec(read('config.html'))[1])();
 
 test('the settings page has the same texts in both languages', () => {
