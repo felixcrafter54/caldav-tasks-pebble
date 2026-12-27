@@ -2,7 +2,7 @@
 
 ## Goal
 A watchapp for the Pebble Round 2 (`gabbro`), Pebble Time 2 (`emery`) and Pebble 2 Duo (`flint`) that shows and edits CalDAV task lists (VTODO) with
-subtasks. Server: Radicale, reachable over HTTPS with a valid certificate.
+subtasks. Server: Radicale, reachable over HTTPS with a valid certificate, or over HTTP if the user agrees to it.
 Phone: Android (Pebble app). To be published in the Pebble appstore.
 
 The name is "CalDAV Tasks": the app and its plugin are for any CalDAV server and any task app, not
@@ -62,6 +62,8 @@ Every action reports the sources it changed in `refreshed`.
 
 Permissions:
 - `Internet` without a fixed domain (every user has their own server), with a `reason`.
+- `LocalNetwork` (optional): the Pebble app asks for it instead of `Internet` for servers at a private
+  address or a name like `.local`.
 - Other apps may read or change tasks only with the user's consent
   (the "Permissions" section of the guide).
 - `ReadTasks` and `WriteTasks`, defined by the plugin, guard its sources and actions.
@@ -71,6 +73,8 @@ Permissions:
 ## CalDAV rules (from TickDone)
 - Discovery: stored URL, entered URL, `.well-known/caldav`, `/caldav/`, `/radicale/`.
   Don't remove trailing slashes. Stop at once on a 401.
+- Plain HTTP only after the user agreed on the settings page (it exposes the password), never by default
+  or through a redirect.
 - Follow redirects only within the same server, so credentials never go to another one.
 - Show only collections with VTODO. If the server reports no components, show all of them.
 - All tasks of a list in one REPORT (calendar-query, comp-filter VTODO, calendar-data and getetag).

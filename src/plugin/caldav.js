@@ -26,7 +26,7 @@ function base64Utf8(text) {
 // "https://host:port" of a URL in lower case; null if it isn't an http(s) URL.
 function originOf(url) {
   const match = /^(https?:\/\/[^/?#\s@]+)(?=[/?#]|$)/i.exec(url);
-  return match ? match[1].toLowerCase().replace(/^(https:.*):443$/, '$1') : null;
+  return match ? match[1].toLowerCase().replace(/^(https:.*):443$|^(http:.*):80$/, '$1$2') : null;
 }
 
 function isLocalhost(url) {
@@ -34,13 +34,15 @@ function isLocalhost(url) {
 }
 
 // Adds https:// if missing and leaves everything else (including a trailing slash) alone.
-function checkAddress(input) {
+// allowHttp: the user agreed on the settings page to connect without encryption.
+function checkAddress(input, allowHttp = false) {
   let url = String(input || '').trim();
   if (!url) throw new CalDavError('BAD_ADDRESS');
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url;
   if (!originOf(url)) throw new CalDavError('BAD_ADDRESS');
-  // Plain HTTP would expose the password. Exception: a test server on the development machine.
-  if (!/^https:/i.test(url) && !isLocalhost(url)) throw new CalDavError('INSECURE_ADDRESS');
+  // Plain HTTP exposes the password, so the user has to agree to it. Exception: a test server on
+  // the development machine.
+  if (!/^https:/i.test(url) && allowHttp !== true && !isLocalhost(url)) throw new CalDavError('INSECURE_ADDRESS');
   return url;
 }
 

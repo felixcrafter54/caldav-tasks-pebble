@@ -6,7 +6,7 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | --- | --- |
 | App name | CalDAV Tasks |
 | Category | Tools & Utilities |
-| Version | 1.1.0 |
+| Version | 1.2.0 |
 | Platforms | gabbro (Pebble Round 2), emery (Pebble Time 2), flint (Pebble 2 Duo) |
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
@@ -65,6 +65,16 @@ NICHT ENTHALTEN
 Fälligkeitsdaten, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
 ```
 
+## Release notes for 1.2.0
+
+```text
+Servers without HTTPS: enter the address with http:// and agree to connect without encryption. Your password and tasks can then be read in the network, so use it only in a network you trust.
+For a server in your home network, the Pebble app asks for access to the local network.
+
+Server ohne HTTPS: Gib die Adresse mit http:// ein und stimme der unverschlüsselten Verbindung zu. Dein Passwort und deine Aufgaben sind dann im Netzwerk lesbar, nutze es also nur in einem Netzwerk, dem du vertraust.
+Bei einem Server im Heimnetz fragt die Pebble-App nach dem Zugriff auf das lokale Netzwerk.
+```
+
 ## Release notes for 1.1.0
 
 ```text
@@ -106,6 +116,7 @@ First release. / Erste Version.
 | Permission | Required | Why |
 | --- | --- | --- |
 | `Internet` | yes | Load and save tasks. Without a domain, because every user has their own server. |
+| `LocalNetwork` | no | Load and save tasks on a server in the home network. |
 | `ReadTasks`, `WriteTasks` | yes | Defined by the app's own plugin. They keep other apps from the tasks unless the user agrees. |
 | `InvokeAction` | yes | The watchapp opens lists and saves changes through the plugin's actions. |
 | `ReadWatchSettings` | no | Dark mode and accent color. Without it the app is light with the default accent color. |

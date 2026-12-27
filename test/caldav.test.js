@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { CalDavClient, checkAddress, resolve } = require('../src/plugin/caldav');
+const { CalDavClient, checkAddress, resolve, originOf } = require('../src/plugin/caldav');
 
 const ACCOUNT = { url: 'https://cal.example.com', user: 'test', password: 'secret-ä' };
 
@@ -123,6 +123,25 @@ test('address: adds the scheme, keeps the slash, refuses http', () => {
   assert.throws(() => checkAddress('https://name:pw@example.com'), code('BAD_ADDRESS'));
   assert.throws(() => checkAddress(''), code('BAD_ADDRESS'));
   assert.strictEqual(checkAddress('http://localhost:5232/'), 'http://localhost:5232/');
+});
+
+test('address: allows http only if the user agreed', () => {
+  assert.strictEqual(checkAddress('http://192.168.1.5:5232/', true), 'http://192.168.1.5:5232/');
+  assert.throws(() => checkAddress('http://192.168.1.5:5232/', 'yes'), code('INSECURE_ADDRESS'));
+  assert.strictEqual(checkAddress('cal.example.com', true), 'https://cal.example.com');
+  assert.throws(() => checkAddress('ftp://cal.example.com', true), code('BAD_ADDRESS'));
+});
+
+test('never follows a redirect from https to http', async () => {
+  const s = server({ 'PROPFIND ': [302, '', { location: 'http://cal.example.com/' }] });
+  await assert.rejects(s.client().homeFrom(ACCOUNT.url), code('FOREIGN_REDIRECT'));
+  assert.strictEqual(s.calls.length, 1);
+});
+
+test('ignores the default port when comparing servers', () => {
+  assert.strictEqual(originOf('http://a.de:80/x'), 'http://a.de');
+  assert.strictEqual(originOf('https://a.de:443/x'), 'https://a.de');
+  assert.strictEqual(originOf('http://a.de:443/x'), 'http://a.de:443');
 });
 
 test('resolves relative addresses', () => {
