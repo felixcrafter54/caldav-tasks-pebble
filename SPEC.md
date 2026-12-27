@@ -120,7 +120,7 @@ Off by default, because they come from TickDone and other task apps mark tasks d
   `FAVORITE`. High priorities from other apps count as well.
 - Every read loads all of these lists. If one fails, the whole smart list reports the error.
 - There is no "New task" in them, as in TickDone. "New subtask" adds to the list of the parent.
-- The app reads the markers but never sets them. Saving leaves them as they are.
+- The app only changes the markers through `set_mark`. Any other saving leaves them as they are.
 
 ## Timeline
 Off by default. Uses only standard properties, so it works with tasks from any app.
