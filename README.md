@@ -52,7 +52,8 @@ These are off until you turn them on in the settings.
   - **Update every hour**: without showing the app, from the first time you open it. The watch doesn't
     react for up to 10 seconds then, and shows the watchface afterwards. If you allow CalDAV Tasks to open
     apps on your watch, that is shorter, and the app you were using opens again, from its start. If you
-    turn this off, the timeline is updated when you open CalDAV Tasks or change something with it.
+    turn this off, open the app once on the watch, so that it stops too. The timeline is then updated when
+    you open CalDAV Tasks or change something with it.
 - **Favorites** lists the tasks from all lists with a high priority (`PRIORITY` 1 to 4) or the category
   `FAVORITE`.
 - **My Day** lists the tasks from all lists that are due today, or that your task app marked for today

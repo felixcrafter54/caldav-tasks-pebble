@@ -144,7 +144,8 @@ Off by default. Uses only standard properties, so it works with tasks from any a
   one pin, which makes the phone ask, and adds all of them the next time.
 - Unchanged pins aren't sent again, so one the user removed on the watch stays away.
 - The hourly update: neither the phone nor a background worker can start it, only a wakeup of the watchapp.
-  - The watch plans the next eight, at minute 37, whenever the app starts and when the setting changes. It goes on
+  - The watch plans the next eight, at minute 37, whenever the app starts and when the setting changes. A hidden
+    start takes no messages, so after turning it off the app has to be opened once; the settings page says so. It goes on
     if the watch was off for less than that; else after the next start. While the app is open, nothing happens then.
   - Such a start pushes no window. So nothing is drawn, the previous picture stays, and it takes no messages.
     It ends after 10 seconds at the latest, with the watchface. The watch doesn't react meanwhile, and an
