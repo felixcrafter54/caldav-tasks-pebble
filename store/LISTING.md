@@ -150,6 +150,6 @@ Dictation needs no permission: `WatchMicrophone` is only for apps that record au
 ## Making the images again
 
 1. `python3 tools/demo_server.py` serves made-up tasks on this machine. Never use real lists.
-2. `tools/record_images.py` records the GIFs and the screenshot of completed tasks from the emulators.
-   What it needs is described at its top. The other screenshots were taken with `pebble screenshot`.
+2. `tools/record_images.py` records the GIFs and the screenshots of the lists and of marking a task from the
+   emulators. What it needs is described at its top. The dark ones were taken with `pebble screenshot`.
 3. `python3 tools/draw_images.py` draws the icons, and the banners with a picture from the GIFs.
