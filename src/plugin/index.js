@@ -237,7 +237,7 @@ async function testConnection(account) {
 
 async function saveSettings(message) {
   const old = await loadAccount();
-  const url = checkAddress(message.url);
+  const url = checkAddress(message.url, message.allowHttp);
   const user = String(message.user || '').trim();
   if (!user) throw new CalDavError('MISSING_USER');
   let password = String(message.password || '');

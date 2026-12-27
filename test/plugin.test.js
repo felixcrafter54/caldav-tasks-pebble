@@ -85,6 +85,16 @@ test('reuses the stored password only for the same user and server', async () =>
   assert.deepStrictEqual(phone.account(), { ...ACCOUNT, home: 'https://cal.example.com/u/' });
 });
 
+test('connects over http only after the user agreed, and asks for the password again', async () => {
+  const phone = start(accepting('right'), ACCOUNT);
+  const save = (extra) => phone.settings({ type: 'save', url: 'http://cal.example.com/', user: 'u', password: 'right', ...extra });
+  assert.strictEqual((await save({})).code, 'INSECURE_ADDRESS');
+  assert.deepStrictEqual(phone.account(), ACCOUNT);
+  assert.strictEqual((await save({ allowHttp: true, password: '' })).code, 'MISSING_PASSWORD');
+  assert.ok((await save({ allowHttp: true })).steps.every((step) => step.ok));
+  assert.strictEqual(phone.account().home, 'http://cal.example.com/u/');
+});
+
 test('signing out deletes the credentials', async () => {
   const phone = start(accepting('right'), ACCOUNT);
   assert.strictEqual((await phone.settings({ type: 'signOut' })).configured, false);

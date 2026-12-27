@@ -23,7 +23,7 @@
     label.check { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; margin: 0;
                   font-size: 1rem; font-weight: 400; }
     label.check input { flex: none; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; accent-color: #1f6f4a; }
-    #touchRow { margin-top: .8rem; }
+    #touchRow, #httpRow { margin-top: .8rem; }
     small { display: block; margin-top: .4rem; opacity: .75; }
     /* Side by side where both fit, below each other where they don't */
     .buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; }
@@ -47,6 +47,10 @@
     <label for="url" data-text="address"></label>
     <input id="url" type="text" inputmode="url" autocapitalize="none" autocomplete="off"
            spellcheck="false" placeholder="https://cal.example.com">
+    <div id="httpRow" hidden>
+      <label class="check"><input id="allowHttp" type="checkbox"><span data-text="allowHttp"></span></label>
+      <small data-text="allowHttpHint"></small>
+    </div>
 
     <label for="user" data-text="user"></label>
     <input id="user" type="text" autocapitalize="none" autocomplete="off" spellcheck="false">
@@ -107,6 +111,8 @@
       en: {
         intro: 'Connect your watch to your CalDAV server.',
         address: 'Server address',
+        allowHttp: 'Connect without encryption',
+        allowHttpHint: 'With http://, others in the same network or on the way to the server can read your password and tasks. Use it only in a network you trust.',
         user: 'User',
         password: 'App password',
         passwordStored: 'A password is stored. Leave empty to keep it.',
@@ -149,11 +155,11 @@
         noTasks: 'Allowed, but no tasks were found.',
         NOT_CONFIGURED: 'CalDAV Tasks is not set up yet.',
         BAD_ADDRESS: 'Please enter a valid server address.',
-        INSECURE_ADDRESS: 'The server address must start with https://.',
+        INSECURE_ADDRESS: 'This address is not encrypted. Use https://, or turn on “Connect without encryption”.',
         MISSING_USER: 'Please enter the user.',
         MISSING_PASSWORD: 'Please enter the app password.',
         AUTH: 'Sign-in failed: wrong user or password.',
-        PERMISSION: 'Not allowed yet. Please allow internet access for CalDAV Tasks in the Pebble app.',
+        PERMISSION: 'Not allowed yet. Please allow internet or local network access for CalDAV Tasks in the Pebble app, then try again.',
         UNREACHABLE: 'Server not reachable.',
         NOT_CALDAV: 'No CalDAV server found at this address.',
         SERVER: 'The server reports an error.',
@@ -163,6 +169,8 @@
       de: {
         intro: 'Verbinde die Uhr mit deinem CalDAV-Server.',
         address: 'Server-Adresse',
+        allowHttp: 'Unverschlüsselt verbinden',
+        allowHttpHint: 'Mit http:// können andere im selben Netzwerk oder auf dem Weg zum Server dein Passwort und deine Aufgaben mitlesen. Nutze es nur in einem Netzwerk, dem du vertraust.',
         user: 'Benutzer',
         password: 'App-Passwort',
         passwordStored: 'Ein Passwort ist gespeichert. Leer lassen, um es zu behalten.',
@@ -205,11 +213,11 @@
         noTasks: 'Erlaubt, aber keine Aufgaben gefunden.',
         NOT_CONFIGURED: 'CalDAV Tasks ist noch nicht eingerichtet.',
         BAD_ADDRESS: 'Bitte eine gültige Server-Adresse eingeben.',
-        INSECURE_ADDRESS: 'Die Server-Adresse muss mit https:// beginnen.',
+        INSECURE_ADDRESS: 'Diese Adresse ist nicht verschlüsselt. Nutze https:// oder schalte „Unverschlüsselt verbinden“ ein.',
         MISSING_USER: 'Bitte den Benutzer eingeben.',
         MISSING_PASSWORD: 'Bitte das App-Passwort eingeben.',
         AUTH: 'Anmeldung fehlgeschlagen: Benutzer oder Passwort ist falsch.',
-        PERMISSION: 'Noch nicht erlaubt. Bitte in der Pebble-App den Internetzugriff für CalDAV Tasks erlauben.',
+        PERMISSION: 'Noch nicht erlaubt. Bitte in der Pebble-App den Zugriff auf Internet oder lokales Netzwerk für CalDAV Tasks erlauben und es erneut versuchen.',
         UNREACHABLE: 'Server nicht erreichbar.',
         NOT_CALDAV: 'Unter dieser Adresse wurde kein CalDAV-Server gefunden.',
         SERVER: 'Der Server meldet einen Fehler.',
@@ -249,8 +257,16 @@
       }));
     }
 
+    // The consent to http:// is only asked for with such an address
+    function showHttpRow() {
+      $('httpRow').hidden = !/^\s*http:/i.test($('url').value);
+      if ($('httpRow').hidden) $('allowHttp').checked = false;
+    }
+
     function showAccount(account) {
       $('url').value = account.url;
+      $('allowHttp').checked = account.configured; // agreed to when it was saved
+      showHttpRow();
       $('user').value = account.user;
       $('password').value = '';
       $('hint').hidden = $('signOut').hidden = !account.configured;
@@ -353,6 +369,7 @@
       try { await Pebble.sendMessage('pkjs', { type: 'settings' }); } catch (e) { /* not running */ }
     }
 
+    $('url').addEventListener('input', showHttpRow);
     $('touch').addEventListener('change', function () { change({ touch: $('touch').checked }); });
     ['vibration', 'theme', 'newTasks', 'startList'].forEach(function (id) {
       $(id).addEventListener('change', function () {
@@ -384,7 +401,7 @@
     $('form').addEventListener('submit', async function (event) {
       event.preventDefault();
       var reply = await ask({
-        type: 'save', url: $('url').value, user: $('user').value, password: $('password').value,
+        type: 'save', url: $('url').value, allowHttp: $('allowHttp').checked, user: $('user').value, password: $('password').value,
       }, texts.testing);
       if (!reply) return;
       showAccount(reply);

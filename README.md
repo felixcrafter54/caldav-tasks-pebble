@@ -29,6 +29,10 @@ You need the Pebble mobile app 2.0.0 or later and a CalDAV server that stores ta
 reachable over HTTPS with a valid certificate. It is developed with
 [Radicale](https://radicale.org).
 
+A server that only has HTTP works too: enter the address with `http://` and turn on "Connect without
+encryption". Your password and tasks can then be read by others in the network, so use it only in a
+network you trust.
+
 1. Install CalDAV Tasks and allow the permissions it asks for.
 2. Open its settings in the Pebble app.
 3. Enter the server address, your user name and an app password, then tap "Save and test".
