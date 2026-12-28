@@ -65,7 +65,7 @@ const marked = () => ({
     fav: todo('fav', 'PRIORITY:1'), old: todo('old', 'CATEGORIES:FAVORITE', 'STATUS:COMPLETED'), sub: todo('sub', 'RELATED-TO:fav', 'STATUS:COMPLETED'),
     plain: todo('plain'), day: todo('day', 'CATEGORIES:MYDAY-2026-07-05'),
   },
-  '/u/b/': { both: todo('both', 'CATEGORIES:FAVORITE,FELIX-MYDAY-2026-07-05'), late: todo('late', 'CATEGORIES:MYDAY-2026-07-04', 'DUE;VALUE=DATE:20260704'),
+  '/u/b/': { both: todo('both', 'CATEGORIES:FAVORITE,MYDAY-2026-07-05'), late: todo('late', 'CATEGORIES:MYDAY-2026-07-04', 'DUE;VALUE=DATE:20260704'),
     due: todo('due', 'DUE;VALUE=DATE:20260705'), next: todo('next', 'DUE;VALUE=DATE:20260706') },
 });
 

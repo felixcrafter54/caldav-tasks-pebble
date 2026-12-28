@@ -135,7 +135,7 @@ test('finds the favorites, as a high priority or by the old category', () => {
 test('My Day is over at midnight on the phone', () => {
   const myDay = (category, now) => isMyDay(parseTask(ical('UID:a', 'CATEGORIES:Home,' + category)), now);
   assert.strictEqual(myDay('MYDAY-2026-07-05', new Date(2026, 6, 5, 0, 0, 0)), true);
-  assert.strictEqual(myDay('FELIX-MYDAY-2026-07-05', new Date(2026, 6, 5, 23, 59, 59)), true);
+  assert.strictEqual(myDay('MYDAY-2026-07-05', new Date(2026, 6, 5, 23, 59, 59)), true);
   assert.strictEqual(myDay('MYDAY-2026-07-05', new Date(2026, 6, 6, 0, 0, 0)), false);
   assert.strictEqual(myDay('MYDAY-2026-07-05', new Date(2026, 6, 4, 23, 59, 59)), false);
   assert.strictEqual(myDay('MYDAY', new Date(2026, 6, 5)), false);
@@ -156,9 +156,9 @@ test('marks a favorite and My Day as TickDone does, and leaves the rest alone', 
   assert.deepStrictEqual(change('favorite', false, 'PRIORITY:2', 'CATEGORIES:Home,FAVORITE'), ['CATEGORIES:Home']);
   assert.deepStrictEqual(change('favorite', false, 'PRIORITY:7', 'CATEGORIES:FAVORITE'), ['PRIORITY:7']);
   assert.deepStrictEqual(change('myDay', true), ['CATEGORIES:MYDAY-2026-07-05']);
-  assert.deepStrictEqual(change('myDay', true, 'CATEGORIES:a\\,b,MYDAY-2026-07-04', 'CATEGORIES:FELIX-MYDAY-2026-07-01,c'),
+  assert.deepStrictEqual(change('myDay', true, 'CATEGORIES:a\\,b,MYDAY-2026-07-04', 'CATEGORIES:MYDAY-2026-07-01,c'),
     ['CATEGORIES:a\\,b,c,MYDAY-2026-07-05']);
-  assert.deepStrictEqual(change('myDay', false, 'CATEGORIES:FELIX-MYDAY-2026-07-05'), []);
+  assert.deepStrictEqual(change('myDay', false, 'CATEGORIES:MYDAY-2026-07-05'), []);
   const same = todo('PRIORITY:3', 'CATEGORIES:MYDAY-2026-07-05');
   for (const mark of ['favorite', 'myDay']) assert.strictEqual(setMark(same, mark, true, now), same);
   const long = setMark(todo('CATEGORIES:' + 'x'.repeat(60)), 'myDay', true, now);
