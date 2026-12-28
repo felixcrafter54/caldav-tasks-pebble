@@ -113,9 +113,8 @@ Off by default, because they come from TickDone and other task apps mark tasks d
 - They collect open root tasks from all lists that aren't hidden, with their subtasks, in their usual
   order. "Show completed" works there too. PebbleKit JS puts them above the lists; `tasks/list` doesn't
   have them. The watch knows them by fixed keys and has their names.
-- My Day: the category `MYDAY-<YYYY-MM-DD>` (or the older `FELIX-MYDAY-…`) with today's date on the
-  phone, and what is due today, as in TickDone. Both are over at midnight. The watch caches the list per
-  day, so yesterday's never shows up.
+- My Day: the category `MYDAY-<YYYY-MM-DD>` with today's date on the phone, and what is due today, as in
+  TickDone. Both are over at midnight. The watch caches the list per day, so yesterday's never shows up.
 - Favorites: `PRIORITY` 1 to 4, which is how TickDone saves its star now, or the older category
   `FAVORITE`. High priorities from other apps count as well.
 - Every read loads all of these lists. If one fails, the whole smart list reports the error.

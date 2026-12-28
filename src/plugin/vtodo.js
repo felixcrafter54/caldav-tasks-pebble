@@ -95,8 +95,7 @@ function myDayMarker(now) {
 }
 
 function isMyDay(task, now) {
-  const marker = myDayMarker(now);
-  return task.categories.includes(marker) || task.categories.includes('FELIX-' + marker);
+  return task.categories.includes(myDayMarker(now));
 }
 
 function compareTasks(a, b) {
@@ -222,7 +221,7 @@ const MARKS = {
     isOn: isMyDay,
     // Those of past days are of no use any more
     change: (task, on, now) => ({
-      categories: task.categories.filter((category) => !/^(FELIX-)?MYDAY-/.test(category)).concat(on ? myDayMarker(now) : []),
+      categories: task.categories.filter((category) => !category.startsWith('MYDAY-')).concat(on ? myDayMarker(now) : []),
     }),
   },
 };
