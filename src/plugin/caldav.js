@@ -29,6 +29,16 @@ function originOf(url) {
   return match ? match[1].toLowerCase().replace(/^(https:.*):443$|^(http:.*):80$/, '$1$2') : null;
 }
 
+// Without the port
+function hostOf(url) {
+  return (originOf(url) || '').replace(/^https?:\/\/|:\d+$/g, '');
+}
+
+// Whether the address itself shows that the server is in the local network
+function isLocalAddress(url) {
+  return /^((10|127)(\.\d+){3}|(192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))(\.\d+){2}|\[(::1|f[cde][^\]]*)\]|[^.:]+|.*\.local)$/.test(hostOf(url));
+}
+
 function isLocalhost(url) {
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(originOf(url) || '');
 }
@@ -286,4 +296,4 @@ class CalDavClient {
   }
 }
 
-module.exports = { CalDavClient, CalDavError, checkAddress, resolve, originOf };
+module.exports = { CalDavClient, CalDavError, checkAddress, resolve, originOf, hostOf, isLocalAddress };

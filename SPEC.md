@@ -80,7 +80,9 @@ Every action reports the sources it changed in `refreshed`.
 Permissions:
 - `Internet` without a fixed domain (every user has their own server), with a `reason`.
 - `LocalNetwork` (optional): the Pebble app asks for it instead of `Internet` for servers at a private
-  address or a name like `.local`.
+  address or a name like `.local`. It only asks once the app uses it, and that first use fails. The settings page then
+  names the permission that is missing (`Pebble.permissions.query`, through the plugin), checks every two seconds and
+  tests the connection again once it is allowed.
 - Other apps may read or change tasks only with the user's consent
   (the "Permissions" section of the guide).
 - `ReadTasks` and `WriteTasks`, defined by the plugin, guard its sources and actions.

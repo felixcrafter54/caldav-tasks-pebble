@@ -78,11 +78,13 @@ New, off until you turn it on in the settings:
 - Group by category: when you open a list, you choose a category first and see only its tasks. Lists without categories open as before.
 - Choose which categories the watch shows, and whether it shows tasks without one. If only one is left, its tasks open at once. New tasks get the category you add them in.
 If the watch shows only one list, it now opens at once.
+Setup: if a permission is missing, the settings page says which one and goes on by itself once you allow it.
 
 Neu, aus, bis du es in den Einstellungen einschaltest:
 - Nach Kategorie gruppieren: Wenn du eine Liste öffnest, wählst du zuerst eine Kategorie und siehst nur deren Aufgaben. Listen ohne Kategorien öffnen sich wie bisher.
 - Wähle, welche Kategorien die Uhr zeigt und ob sie Aufgaben ohne Kategorie zeigt. Bleibt nur eine übrig, öffnen sich gleich deren Aufgaben. Neue Aufgaben bekommen die Kategorie, in der du sie hinzufügst.
 Zeigt die Uhr nur eine Liste, öffnet sie sich jetzt sofort.
+Einrichtung: Fehlt eine Berechtigung, nennt die Einstellungsseite sie und macht nach dem Erlauben von selbst weiter.
 ```
 
 ## Release notes for 1.4.0

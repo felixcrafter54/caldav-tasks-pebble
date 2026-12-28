@@ -214,3 +214,39 @@ test('uses no timers, which the phone refuses to plugins', () => {
     assert.doesNotMatch(fs.readFileSync(path.join(folder, file), 'utf8'), /\b(set|clear)(Timeout|Interval)\(/, file);
   }
 });
+
+test('names the permission that is missing, and tests the saved account again', async () => {
+  let granted = [];
+  const denied = Object.assign(new Error('blocked'), { name: 'NotAllowedError' });
+  const phone = start(async (url, options) => {
+    if (!granted.includes('LocalNetwork')) throw denied;
+    return accepting('right')(url, options);
+  });
+  const allow = (...permissions) => { granted = permissions; };
+  global.Pebble.permissions = { query: async (name) => (granted.includes(name) ? 'granted' : 'prompt') };
+  const missing = async () => (await phone.settings({ type: 'permission' })).missing;
+  assert.strictEqual(await missing(), null); // there is no account
+  assert.strictEqual((await phone.settings({ type: 'test' })).code, 'NOT_CONFIGURED');
+  const saved = await phone.settings({ type: 'save', url: 'http://192.168.1.5:5232', allowHttp: true, user: 'u', password: 'right' });
+  assert.deepStrictEqual(saved.steps.map((step) => step.code), ['PERMISSION', 'PERMISSION']);
+  assert.strictEqual(await missing(), 'LOCAL_NETWORK');
+  allow('LocalNetwork');
+  assert.strictEqual(await missing(), null);
+  const again = await phone.settings({ type: 'test' });
+  assert.ok(again.steps.slice(0, 2).every((step) => step.ok));
+  assert.strictEqual(again.lists.length, 1);
+  // A public name needs the internet, and the local network if it stands for a server at home
+  await phone.settings({ type: 'save', url: 'https://cal.example.com', user: 'u', password: 'right' });
+  allow();
+  assert.strictEqual(await missing(), 'INTERNET');
+  allow('Internet/cal.example.com');
+  assert.strictEqual(await missing(), 'LOCAL_NETWORK');
+  global.Pebble.permissions.query = async () => { throw new Error('unknown'); };
+  assert.strictEqual(await missing(), null);
+});
+
+test('tells addresses in the local network', () => {
+  const { isLocalAddress } = require('../src/plugin/caldav');
+  for (const host of ['10.0.0.2', '192.168.1.5:5232', '172.16.0.1', '[fe80::1]:80', 'nas', 'nas.local']) assert.ok(isLocalAddress('http://' + host + '/'), host);
+  for (const host of ['cal.example.com', '172.32.0.1', '8.8.8.8', '10.example.com', '[2001:db8::1]']) assert.ok(!isLocalAddress('https://' + host + '/'), host);
+});

@@ -1,6 +1,6 @@
 // Plugin entry point: connects the Pebble plugin API to the CalDAV code.
 // It is started fresh for every request, so all state lives in the phone's storage.
-const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
+const { CalDavClient, CalDavError, checkAddress, originOf, hostOf, isLocalAddress } = require('./caldav');
 const { parseTask, userCategories, isFavorite, isMyDay, openTasks, completedTasks, setDone, MARKS, setMark, newTask, orderOnTop } = require('./vtodo');
 const { isListId, isSmartList, withoutHidden, readSettings, changeSettings } = require('./settings');
 const { isDueToday } = require('./due');
@@ -353,6 +353,30 @@ async function saveSettings(message) {
   if (old && (old.url !== url || old.user !== user)) pins.clear(); // they were of another account
 }
 
+// The permission still needed to reach the server, by what the settings page calls it. null if there is none, or if
+// it can't be told.
+async function missingPermission(account) {
+  if (!account) return null;
+  const isGranted = async (permission) => {
+    try {
+      return await Pebble.permissions.query(permission) === 'granted';
+    } catch (e) {
+      return true;
+    }
+  };
+  if (!isLocalAddress(account.url) && !await isGranted('Internet/' + hostOf(account.url))) return 'INTERNET';
+  // A public name may stand for a server at home as well
+  return await isGranted('LocalNetwork') ? null : 'LOCAL_NETWORK';
+}
+
+// Tests the account that is saved, and updates what depends on it.
+async function testAccount() {
+  const result = await testConnection(await loadAccount());
+  if (readSettings().timeline && result.lists.length) result.timeline = await updateAllPins();
+  Pebble.refreshSources(['tasks/list', ...TASK_SOURCES]);
+  return Object.assign(viewOf(await loadAccount()), result);
+}
+
 async function saveChoices(changes) {
   const settings = changeSettings(changes);
   if (!settings.timeline) pins.clear();
@@ -377,13 +401,14 @@ async function handleSettings(message) {
       return { categories: await categoryNames() };
     case 'settings':
       return saveChoices(message.settings || {});
-    case 'save': {
+    case 'save':
       await saveSettings(message);
-      const result = await testConnection(await loadAccount());
-      if (readSettings().timeline && result.lists.length) result.timeline = await updateAllPins();
-      Pebble.refreshSources(['tasks/list', ...TASK_SOURCES]);
-      return Object.assign(viewOf(await loadAccount()), result);
-    }
+      return testAccount();
+    case 'test':
+      if (!await loadAccount()) throw new CalDavError('NOT_CONFIGURED');
+      return testAccount();
+    case 'permission':
+      return { missing: await missingPermission(await loadAccount()) };
     case 'signOut':
       await Pebble.secureStorage.removeItem(ACCOUNT);
       localStorage.removeItem(SELECTED);
