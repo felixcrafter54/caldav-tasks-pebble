@@ -331,6 +331,6 @@ test('adds a task with a category', async (t) => {
 test('signing out forgets the hidden categories', async (t) => {
   const phone = start(t, { '/u/a/': {} });
   await phone.set({ groupByCategory: true, hiddenCategories: ['Work', 3, ''] });
-  assert.deepStrictEqual((await phone.configure({ type: 'load' })).settings.hiddenCategories, ['Work']);
+  assert.deepStrictEqual((await phone.configure({ type: 'load' })).settings.hiddenCategories, ['Work', '']); // '' stands for no category
   assert.deepStrictEqual((await phone.configure({ type: 'signOut' })).settings.hiddenCategories, []);
 });

@@ -129,7 +129,19 @@ static void prv_down(ClickRecognizerRef recognizer, void *context) {
   prv_step(context, false);
 }
 
+static void prv_back(ClickRecognizerRef recognizer, void *context) {
+  Page *page = context;
+  if (page->is_first(page->context)) {
+    window_stack_pop_all(true);
+  } else {
+    window_stack_pop(true);
+  }
+}
+
 static void prv_click_config(void *context) {
+  if (((Page *)context)->is_first) {
+    window_single_click_subscribe(BUTTON_ID_BACK, prv_back);
+  }
   window_single_click_subscribe(BUTTON_ID_SELECT, prv_select);
   window_long_click_subscribe(BUTTON_ID_SELECT, LONG_PRESS_MS, prv_long_select, NULL);
   window_single_repeating_click_subscribe(BUTTON_ID_UP, REPEAT_MS, prv_up);

@@ -89,8 +89,21 @@ static void prv_window_load(Window *window) {
   phone_expect_lists();
 }
 
+bool lists_window_has_only(uint32_t list_key) {
+  return s_lists.count == 1 && s_lists.items[0].key == list_key;
+}
+
+static void prv_leave(void *context) {
+  window_stack_pop_all(false);
+}
+
 static void prv_window_appear(Window *window) {
   page_appear(&s_page);
+  // Back from the only list in another way than the Back button, such as a swipe
+  if (s_was_covered && page_menu_visible(&s_page) && lists_window_has_only(settings_start_list())) {
+    app_timer_register(0, prv_leave, NULL);
+    return;
+  }
   // The start list was opened before there were any lists to show here
   if (s_was_covered && !page_menu_visible(&s_page)) {
     prv_retry(NULL);

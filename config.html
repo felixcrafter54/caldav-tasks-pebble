@@ -256,7 +256,9 @@
         groupByCategory: 'Group by category',
         groupByCategoryHint: 'When you open a list on the watch, you choose a category first. Lists without categories open as before.',
         shownCategories: 'Categories shown on the watch',
-        shownCategoriesHint: 'Tasks that only have hidden categories are left out of their list.',
+        shownCategoriesHint: 'Tasks that only have hidden categories are left out of their list. If just one category is left, the list opens with its tasks at once.',
+        noCategory: 'No category',
+        noCategoryHint: 'If this is off, new tasks you add under “All” don’t show up on the watch. Lists without any categories stay as they are.',
         noCategories: 'Your tasks have no categories yet.',
         loadingCategories: 'Loading your categories…',
         startList: 'Open at start',
@@ -279,6 +281,8 @@
         MISSING_PASSWORD: 'Please enter the app password.',
         AUTH: 'Sign-in failed: wrong user or password.',
         PERMISSION: 'Not allowed yet. Please allow internet or local network access for CalDAV Tasks in the Pebble app, then try again.',
+        INTERNET: 'Not allowed yet: please allow CalDAV Tasks to connect to websites in the Pebble app. The test then goes on by itself.',
+        LOCAL_NETWORK: 'Not allowed yet: your server is in your local network. Please allow CalDAV Tasks to access the local network in the Pebble app. The test then goes on by itself.',
         TIMELINE_PERMISSION: 'Saved. Please allow the timeline for CalDAV Tasks in the Pebble app, then open the app on the watch.',
         UNREACHABLE: 'Server not reachable.',
         NOT_CALDAV: 'No CalDAV server found at this address.',
@@ -348,7 +352,9 @@
         groupByCategory: 'Nach Kategorie gruppieren',
         groupByCategoryHint: 'Wenn du auf der Uhr eine Liste öffnest, wählst du zuerst eine Kategorie. Listen ohne Kategorien öffnen sich wie bisher.',
         shownCategories: 'Kategorien auf der Uhr',
-        shownCategoriesHint: 'Aufgaben, die nur ausgeblendete Kategorien haben, fehlen dann in ihrer Liste.',
+        shownCategoriesHint: 'Aufgaben, die nur ausgeblendete Kategorien haben, fehlen dann in ihrer Liste. Bleibt nur eine Kategorie übrig, öffnet die Liste gleich deren Aufgaben.',
+        noCategory: 'Ohne Kategorie',
+        noCategoryHint: 'Ist das aus, erscheinen neue Aufgaben, die du unter „Alle“ hinzufügst, nicht auf der Uhr. Listen ganz ohne Kategorien bleiben, wie sie sind.',
         noCategories: 'Deine Aufgaben haben noch keine Kategorien.',
         loadingCategories: 'Deine Kategorien werden geladen …',
         startList: 'Beim Start öffnen',
@@ -371,6 +377,8 @@
         MISSING_PASSWORD: 'Bitte das App-Passwort eingeben.',
         AUTH: 'Anmeldung fehlgeschlagen: Benutzer oder Passwort ist falsch.',
         PERMISSION: 'Noch nicht erlaubt. Bitte in der Pebble-App den Zugriff auf Internet oder lokales Netzwerk für CalDAV Tasks erlauben und es erneut versuchen.',
+        INTERNET: 'Noch nicht erlaubt: Bitte erlaube CalDAV Tasks in der Pebble-App, sich mit Websites zu verbinden. Danach geht der Test von selbst weiter.',
+        LOCAL_NETWORK: 'Noch nicht erlaubt: Dein Server steht im lokalen Netzwerk. Bitte erlaube CalDAV Tasks in der Pebble-App den Zugriff darauf. Danach geht der Test von selbst weiter.',
         TIMELINE_PERMISSION: 'Gespeichert. Bitte in der Pebble-App die Timeline für CalDAV Tasks erlauben und dann die App auf der Uhr öffnen.',
         UNREACHABLE: 'Server nicht erreichbar.',
         NOT_CALDAV: 'Unter dieser Adresse wurde kein CalDAV-Server gefunden.',
@@ -436,6 +444,7 @@
       try {
         var reply = await Pebble.sendMessage('plugin', message);
         if (!reply || reply.error) { showError(texts.noAnswer); return null; }
+        if (reply.code === 'PERMISSION') waitForPermission();
         if (reply.code) { showError(errorText(reply)); return null; }
         return reply;
       } catch (e) {
@@ -445,6 +454,7 @@
     }
 
     async function ask(message, waiting) {
+      stopWaiting();
       $('save').disabled = $('signOut').disabled = true;
       showSteps([]);
       show(waiting);
@@ -453,6 +463,43 @@
       } finally {
         $('save').disabled = $('signOut').disabled = false;
       }
+    }
+
+    var PERMISSION_CHECK_MS = 2000;
+    var PERMISSION_CHECKS = 150; // five minutes
+    var permissionWait = 0; // counts them, to end the earlier ones
+
+    function stopWaiting() { permissionWait++; }
+
+    // What the user still has to allow, null if nothing, undefined if there was no answer
+    async function missingPermission() {
+      try {
+        return (await Pebble.sendMessage('plugin', { type: 'permission' })).missing;
+      } catch (e) {
+        return undefined;
+      }
+    }
+
+    // The Pebble app asks for a permission when it is first used, and that first use fails. So this names what is
+    // missing and tests the connection again once it is allowed.
+    async function waitForPermission() {
+      var wait = ++permissionWait;
+      var missing = await missingPermission();
+      if (wait !== permissionWait || !missing) return;
+      $('account').open = true;
+      showSteps([]);
+      show(texts[missing]);
+      for (var i = 0; i < PERMISSION_CHECKS; i++) {
+        await new Promise(function (resolve) { setTimeout(resolve, PERMISSION_CHECK_MS); });
+        if (wait !== permissionWait) return;
+        var now = await missingPermission();
+        if (wait !== permissionWait) return;
+        if (now !== undefined && now !== missing) {
+          showTested(await ask({ type: 'test' }, texts.testing));
+          return;
+        }
+      }
+      show(texts.PERMISSION);
     }
 
     var EXTRAS = ['timeline', 'reminders', 'myDay', 'favorites', 'groupByCategory'];
@@ -482,7 +529,7 @@
       showStartLists();
     }
 
-    function switchRow(value, text) {
+    function switchRow(value, text, hint) {
       var row = document.createElement('label');
       var box = document.createElement('input');
       var name = document.createElement('span');
@@ -491,6 +538,11 @@
       box.setAttribute('role', 'switch');
       box.value = value;
       name.textContent = text;
+      if (hint) {
+        var small = document.createElement('small');
+        small.textContent = hint;
+        name.append(small);
+      }
       row.append(name, box);
       return row;
     }
@@ -505,7 +557,8 @@
     // null while the lists aren't known
     function showLists(lists) {
       listRequest++;
-      $('listSettings').hidden = $('startRow').hidden = !lists || !lists.length;
+      $('listSettings').hidden = !lists || lists.length < 2; // with a single one there is nothing to choose
+      $('startRow').hidden = true; // until showStartLists()
       if (!lists) return;
       $('shownLists').replaceChildren.apply($('shownLists'), lists.map(function (list) { return switchRow(list.id, list.name); }));
       showSettings(settings);
@@ -521,6 +574,8 @@
       });
       $('startList').value = settings.startList;
       if ($('startList').selectedIndex < 0) $('startList').value = ''; // hidden, or it no longer exists
+      // The watch opens the only list by itself: the choice needs at least two besides "All lists"
+      $('startRow').hidden = !$('shownLists').children.length || $('startList').options.length < 3;
     }
 
     async function loadLists() {
@@ -544,8 +599,10 @@
       var reply = await send({ type: 'categories' }, current);
       if (!reply || request !== categoryRequest) return;
       // A hidden one stays in reach even if no task has it now
-      var names = reply.categories.concat(settings.hiddenCategories.filter(function (name) { return !reply.categories.includes(name); }));
-      $('shownCategories').replaceChildren.apply($('shownCategories'), names.map(function (name) { return switchRow(name, name); }));
+      var names = reply.categories.concat(settings.hiddenCategories.filter(function (name) { return name && !reply.categories.includes(name); }));
+      var rows = names.map(function (name) { return switchRow(name, name); });
+      if (names.length || settings.hiddenCategories.includes('')) rows.push(switchRow('', texts.noCategory, texts.noCategoryHint));
+      $('shownCategories').replaceChildren.apply($('shownCategories'), rows);
       current(names.length ? texts.shownCategoriesHint : texts.noCategories);
       showSettings(settings);
     }
@@ -571,6 +628,24 @@
       // The watch plans the updates by itself, so it has to learn when they are to be
       var planChanged = 'syncEvery' in changes || 'syncMinute' in changes || ('timeline' in changes && settings.syncEvery !== 'off');
       if (!told && planChanged && (!reply.timeline || reply.timeline === 'OK')) showSetting(texts.syncEveryChanged);
+    }
+
+    // The result of a test of the connection
+    function showTested(reply) {
+      if (!reply) return;
+      showAccount(reply);
+      showSteps(reply.steps);
+      showLists(reply.lists);
+      showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : '');
+      if (reply.steps.every(function (step) { return step.ok; })) {
+        show(reply.lists.length ? texts.connected + reply.lists.map(function (list) { return list.name; }).join(', ') : texts.connectedNoLists);
+        loadCategories();
+        return;
+      }
+      $('account').open = true;
+      show(texts.incomplete);
+      if (reply.steps.some(function (step) { return step.code === 'PERMISSION'; })) waitForPermission();
+      else loadCategories();
     }
 
     // Whether the app is open on the watch, so that it gets the settings now
@@ -630,17 +705,10 @@
       var reply = await ask({
         type: 'save', url: $('url').value, allowHttp: $('allowHttp').checked, user: $('user').value, password: $('password').value,
       }, texts.testing);
-      if (!reply) return;
-      showAccount(reply);
-      showSteps(reply.steps);
-      showLists(reply.lists);
-      loadCategories();
-      showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : '');
-      if (!reply.steps.every(function (step) { return step.ok; })) {
-        $('account').open = true;
-        show(texts.incomplete);
-      } else show(reply.lists.length ? texts.connected + reply.lists.map(function (list) { return list.name; }).join(', ') : texts.connectedNoLists);
+      showTested(reply);
     });
+    // What is typed now must not be overwritten by a test
+    $('form').addEventListener('input', stopWaiting);
 
     $('signOut').addEventListener('click', async function () {
       var reply = await ask({ type: 'signOut' }, texts.signingOut);

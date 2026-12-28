@@ -40,7 +40,7 @@ network you trust.
 3. Enter the server address, your user name and an app password, then tap "Save and test".
 
 After that, the same page has the settings for the watch: touch, vibration, light or dark, where new tasks go,
-the list to open at the start, and the lists to show. They are saved as soon as you change them.
+the list to open at the start, and the lists to show. If you show only one, it opens at once. They are saved as soon as you change them.
 
 ### Timeline, My Day and Favorites
 
@@ -76,6 +76,8 @@ category, and "No category". Choose one to see only its tasks. A list without ca
 - A task you add in a category gets that category.
 - You can hide categories. A task that only has hidden ones is left out of its list too, but not of My Day,
   Favorites and the timeline.
+- You can hide "No category" too, in lists that have categories. If only one category is left, the list opens with
+  its tasks at once, and new tasks get that category.
 
 ## Privacy
 

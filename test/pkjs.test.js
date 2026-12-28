@@ -350,6 +350,11 @@ test('sorts the tasks of a list by category', () => {
   assert.deepStrictEqual(rows(['Work']), [['/u/a/', null], ['/u/a/\nHome', 'Home'], ['/u/a/\nShopping', 'Shopping'], ['/u/a/\n', null]]);
   assert.deepStrictEqual(rows(['Shopping', 'Work', 'Home']), []);
   assert.deepStrictEqual(rows([], tasks.slice(3)), []);
+  // Without the tasks that have no category
+  assert.deepStrictEqual(names('/u/a/', ['']), ['milk', 'oat', 'slides']);
+  assert.deepStrictEqual(rows(['Work', '']).map(([id]) => id), ['/u/a/', '/u/a/\nHome', '/u/a/\nShopping']);
+  assert.deepStrictEqual(rows(['Work', 'Home', '']), []); // a single one is no choice
+  assert.deepStrictEqual(rows([], tasks.slice(0, 2)), []);
 });
 
 test('offers the categories of a list and opens one of them without loading it again', async () => {
@@ -398,4 +403,48 @@ test('sends no categories for a list without any, and hides none while they are 
   off.message({ OPEN_LIST: LIST, VIEW: 1 });
   await off.settled();
   assert.deepStrictEqual(received(off, 1), ['milk', 'oat', 'slides', 'call']);
+});
+
+test('opens the only list at the start', async () => {
+  const start = (chosen, ids = ['/u/a/', '/u/b/']) => settings.message(chosen, ids).START_LIST;
+  assert.strictEqual(start({}), 0);
+  assert.strictEqual(start({}, ['/u/a/']), LIST);
+  assert.strictEqual(start({ hiddenLists: ['/u/b/'] }), LIST);
+  assert.strictEqual(start({ hiddenLists: ['/u/b/'], startList: '/u/b/' }), LIST);
+  assert.strictEqual(start({ hiddenLists: ['/u/a/', '/u/b/'] }), 0); // then all are shown
+  assert.strictEqual(start({ hiddenLists: ['/u/b/'], myDay: true }), 0); // My Day is there to choose too
+  // The watch learns of it once the lists are known
+  const app = startPkjs({ listIds: '[]' }, { list: LISTS.slice(0, 1) });
+  await app.settled();
+  assert.deepStrictEqual(app.sent.filter((m) => m.START_LIST !== undefined).map((m) => m.START_LIST), [0, LIST]);
+});
+
+test('shows only one category, and gives it to new tasks', async () => {
+  const chosen = { settings: '{"groupByCategory":true,"hiddenCategories":["Home","Work",""]}' };
+  const app = startPkjs(chosen, { list: LISTS, task: TASKS });
+  await app.settled();
+  app.message({ OPEN_LIST: LIST, VIEW: 3 });
+  await app.settled();
+  assert.deepStrictEqual(received(app, 3), []); // so the watch opens the tasks
+  app.message({ OPEN_LIST: LIST, VIEW: 1 });
+  await app.settled();
+  assert.deepStrictEqual(received(app, 1), ['milk', 'oat']);
+  app.message({ ADD_TASK: 'Tea', LIST: LIST, REQUEST: 1, TIME: 2 });
+  await app.settled();
+  assert.strictEqual(app.invoked.at(-1)[1].category, 'Shopping');
+  // The same once everything there is done
+  app.subscribed.task.onData({ instances: [inCategories('call', [])] });
+  app.message({ ADD_TASK: 'Rice', LIST: LIST, REQUEST: 2, TIME: 2 });
+  await app.settled();
+  assert.deepStrictEqual(received(app, 1), []);
+  assert.strictEqual(app.invoked.at(-1)[1].category, 'Shopping');
+  // A list that never had a category isn't empty
+  const plain = startPkjs(chosen, { list: LISTS, task: [inCategories('call', [])] });
+  await plain.settled();
+  plain.message({ OPEN_LIST: LIST, VIEW: 1 });
+  await plain.settled();
+  assert.deepStrictEqual(received(plain, 1), ['call']);
+  plain.message({ ADD_TASK: 'Tea', LIST: LIST, REQUEST: 1, TIME: 2 });
+  await plain.settled();
+  assert.ok(!('category' in plain.invoked.at(-1)[1]));
 });
