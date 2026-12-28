@@ -19,6 +19,7 @@ watchapp for the Pebble Round 2, Pebble Time 2 and Pebble 2 Duo, in English and 
 - Use the buttons, or touch where the watch has it
 - Follows the watch's dark mode and accent color
 - If you want: due tasks in the watch's timeline, and lists of your favorites and of today's tasks
+- If you want: the tasks of a list by category, such as groceries and paperwork
 - Choose what it opens at the start, which lists it shows, and whether it uses touch and vibration
 - Comes with a [plugin](#use-your-tasks-in-another-app) that other Pebble apps can use
 
@@ -64,6 +65,17 @@ With Favorites or My Day on, you can also mark a task on the watch: open it and 
 is filled if the task is marked. Subtasks can't be marked, and tasks due today are in My Day anyway.
 
 A favorite marked on the watch gets the priority 1; taking it back removes a high priority and the category.
+
+### Categories
+
+With **Group by category** on in the settings, a list on the watch opens with its categories: "All", each
+category, and "No category". Choose one to see only its tasks. A list without categories opens as before.
+
+- The categories are the standard ones (`CATEGORIES`) that your task app saves; some apps call them tags.
+- A task with several categories is in each of them. Subtasks go with their task.
+- A task you add in a category gets that category.
+- You can hide categories. A task that only has hidden ones is left out of its list too, but not of My Day,
+  Favorites and the timeline.
 
 ## Privacy
 
@@ -134,7 +146,7 @@ All need `ReadTasks`.
 | Source | One instance per | Properties |
 | --- | --- | --- |
 | `tasks/list` | list | `name` |
-| `tasks/task` | open task of the selected list, and each of its subtasks | `name`, `done`, `parentId`, `listId`, `order` |
+| `tasks/task` | open task of the selected list, and each of its subtasks | `name`, `done`, `parentId`, `listId`, `order`, `categories` |
 | `tasks/completed` | task completed last in the selected list, and each of its subtasks | as `tasks/task` |
 | `tasks/status` | (only one) | `state`: `OK` or the last error code, `time`: when it was set, in ms |
 
@@ -142,7 +154,8 @@ If a smart list is selected, the tasks also have `smartList`, its id, and `listI
 belongs to.
 
 `favorite`, `myDay` (marked for today) and `dueToday` (only if My Day is on) are missing where they aren't true.
-`parentId` is empty for a task that isn't a subtask. `order` is missing if the task has none.
+`parentId` is empty for a task that isn't a subtask. `order` is missing if the task has none, and so is
+`categories`, which has one name per line.
 
 ### Actions
 
@@ -152,7 +165,7 @@ belongs to.
 | `set_done` | `uid`, `done`, `listId`? | `WriteTasks` |
 | `set_mark` | `uid`, `mark` (`favorite` or `myDay`), `on`, `listId`? | `WriteTasks` |
 | `update_timeline` | `resend`? | `ReadTasks` |
-| `add_task` | `title`, `listId`?, `parentUid`?, `uid`? | `WriteTasks` |
+| `add_task` | `title`, `listId`?, `parentUid`?, `uid`?, `category`? | `WriteTasks` |
 
 `select_list` also takes `my-day` and `favorites`, if the user has turned them on. `update_timeline`
 updates the timeline pins of one list, a different one each time, if the user has turned that on. With

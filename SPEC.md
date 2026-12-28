@@ -55,6 +55,8 @@ Sources (category `tasks`):
   COMPLETED, else LAST-MODIFIED), latest first, at most 50, with their subtasks.
 
 Both also have `favorite`, `myDay` (marked for today) and, if My Day is on, `dueToday`, each only where it is true.
+`categories` has the names of the task's categories, one per line, without those that stand for a favorite or My
+Day. It is left out if there are none.
 
 If a smart list is selected (see below), both also have `smartList`, its id, and `listId` is the list
 each task belongs to.
@@ -68,7 +70,7 @@ Actions:
 - `set_mark { uid, mark, on, listId? }`: `mark` is `favorite` or `myDay`. Written as TickDone does it: a favorite
   gets `PRIORITY:1`; taking it back removes a priority of 1 to 4 and the category `FAVORITE`. My Day adds
   today's category and removes those of other days.
-- `add_task { title, listId?, parentUid?, uid? }` (the selected list if there is no `listId`). With a
+- `add_task { title, listId?, parentUid?, uid?, category? }` (the selected list if there is no `listId`). With a
   `uid`, a repeated call doesn't add the task twice.
 - `update_timeline {}` brings the pins of one list up to date, the one it has been longest for. Does
   nothing if the timeline is off.
@@ -122,6 +124,20 @@ Off by default, because they come from TickDone and other task apps mark tasks d
 - There is no "New task" in them, as in TickDone. "New subtask" adds to the list of the parent.
 - The app only changes the markers through `set_mark`. Any other saving leaves them as they are.
 
+## Categories
+Off by default. A list then opens with its categories, to choose from: all tasks, each category of an open root
+task by name, and the tasks without one. A list without categories opens with its tasks at once.
+- They are the values of `CATEGORIES`, except `FAVORITE` and `MYDAY-…`. Upper and lower case count as different.
+- A task with several categories is in each of them. Subtasks go where their root task goes.
+- A new task gets the category it is added in, else it would be gone from there.
+- Hidden categories go by name, for all lists. Tasks that only have hidden ones are left out of "All" too. Smart lists
+  and the timeline have them all the same: what is due today shouldn't get lost.
+- PebbleKit JS sorts the tasks (`groups.js`); the plugin only delivers `categories`. So the limit of 200 tasks
+  is for the whole list, and "Show completed" has those of the category among the 50 completed last.
+- A category has an id like a list: the list's id, a line break and the name. The watch treats it as a list.
+  From the categories to the tasks and back, the tasks are only loaded again if they are older than 10 seconds.
+- The settings page asks the plugin for the names, which loads all lists. It only does so with grouping on.
+
 ## Timeline
 Off by default. Uses only standard properties, so it works with tasks from any app.
 - Open tasks with a DUE get a pin with their title and the name of their list, subtasks too. Not those
@@ -169,6 +185,7 @@ Off by default. Uses only standard properties, so it works with tasks from any a
 ## User interface
 1. Start page: lists. My Day has a sun and Favorites a star before the name, because they aren't lists of the server.
    They are above the others, but the app starts on the first list of the server.
+   With grouping by category on, a list opens with its categories first.
 2. List: only open root tasks, with progress "x/y" if there are subtasks.
    The last row, "Show completed", opens a page with the completed root tasks. They can be marked as
    open there. This page always loads from the server; the watch only caches open tasks.
@@ -213,9 +230,11 @@ watch keeps the last ones for the next start.
 | At minute | 37, or any other | Watch, for these updates. Shown only if they are an hour or more apart. PebbleKit JS sends it in UTC, since some time zones are half an hour off. |
 | My Day, Favorites | off, on | PebbleKit JS shows them, the plugin fills them. |
 | Open at start | all lists, one that isn't hidden, or a smart list that is on | Watch. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
+| Group by category | off, on | Watch opens the categories first, PebbleKit JS sorts the tasks. |
+| Categories on the watch | all, or some hidden | PebbleKit JS. Shown only with grouping on. New categories are shown. |
 | Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |
 
-Signing out resets the start list and the hidden lists, since they belong to the account.
+Signing out resets the start list, the hidden lists and the hidden categories, since they belong to the account.
 
 ## Differences between the watches
 Sizes, margins and fonts are in `src/c/layout.h`.
