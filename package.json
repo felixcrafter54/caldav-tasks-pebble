@@ -52,7 +52,8 @@
       "SYNC_MINUTES",
       "SMART_LISTS",
       "FROM_PHONE",
-      "SYNC_AT"
+      "SYNC_AT",
+      "GROUPS"
     ],
     "resources": {
       "media": [
@@ -176,6 +177,9 @@
             ],
             "dueToday": [
               "boolean"
+            ],
+            "categories": [
+              "longText"
             ]
           },
           "supportsMultiple": true,
@@ -217,6 +221,9 @@
             ],
             "dueToday": [
               "boolean"
+            ],
+            "categories": [
+              "longText"
             ]
           },
           "supportsMultiple": true,
@@ -360,6 +367,10 @@
               "uid": {
                 "type": "string",
                 "description": "UID for the new task (letters, digits and _ . @ -), so that a repeated call doesn't add it twice. Generated if left out."
+              },
+              "category": {
+                "type": "string",
+                "description": "A category for the new task."
               }
             },
             "required": [

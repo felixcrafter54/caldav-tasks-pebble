@@ -1,6 +1,7 @@
 #include <pebble.h>
 #include "detail_window.h"
 #include "cache.h"
+#include "groups_window.h"
 #include "lists_window.h"
 #include "new_task.h"
 #include "page.h"
@@ -13,7 +14,9 @@
 #include "theme.h"
 
 static void prv_items(View view, uint32_t list_key, ItemList list) {
-  if (view != ViewLists) {
+  if (view == ViewGroups) {
+    groups_window_set_items(list_key, list);
+  } else if (view != ViewLists) {
     tasks_window_set_items(view, list_key, list);
   } else {
     lists_window_set_items(list);
@@ -21,7 +24,9 @@ static void prv_items(View view, uint32_t list_key, ItemList list) {
 }
 
 static void prv_error(View view, uint32_t list_key, int code) {
-  if (view != ViewLists) {
+  if (view == ViewGroups) {
+    groups_window_show_error(list_key, code);
+  } else if (view != ViewLists) {
     tasks_window_show_error(view, list_key, code);
   }
   // Signed out: the lists are out of date too
@@ -31,7 +36,9 @@ static void prv_error(View view, uint32_t list_key, int code) {
 }
 
 static void prv_timed_out(View view, uint32_t list_key) {
-  if (view != ViewLists) {
+  if (view == ViewGroups) {
+    groups_window_timed_out(list_key);
+  } else if (view != ViewLists) {
     tasks_window_timed_out(view, list_key);
   } else {
     lists_window_timed_out();
@@ -40,6 +47,7 @@ static void prv_timed_out(View view, uint32_t list_key) {
 
 static void prv_theme_changed(void) {
   lists_window_apply_theme();
+  groups_window_apply_theme();
   tasks_window_apply_theme();
   text_window_apply_theme();
 }

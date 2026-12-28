@@ -40,6 +40,7 @@ function message(settings) {
     VIBRATION: VIBRATIONS[settings.vibration] || VIBRATIONS.all,
     SYNC_MINUTES: syncMinutes(settings),
     SYNC_AT: syncAt(settings),
+    GROUPS: settings.groupByCategory === true ? 1 : 0,
     SMART_LISTS: smartLists(settings).reduce(function (flags, id) { return flags | SMART_FLAGS[id]; }, 0),
     START_LIST: settings.startList && !hidden ? keyOf(settings.startList) : NO_LIST,
   };
@@ -48,6 +49,11 @@ function message(settings) {
 // The ids of the smart lists the user has turned on
 function smartLists(settings) {
   return Object.keys(SMART_LISTS).filter(function (id) { return settings[SMART_LISTS[id]] === true; });
+}
+
+// The names of the categories not to show
+function hiddenCategories(settings) {
+  return (settings.groupByCategory === true && settings.hiddenCategories) || [];
 }
 
 // All of them if none would be left: the ones still shown may be gone from the server.
@@ -67,5 +73,5 @@ function dropLostStartList(ids) {
 }
 
 module.exports = {
-  read: read, message: message, syncMinutes: syncMinutes, syncAt: syncAt, smartLists: smartLists, withoutHidden: withoutHidden, dropLostStartList: dropLostStartList,
+  read: read, message: message, syncMinutes: syncMinutes, syncAt: syncAt, smartLists: smartLists, hiddenCategories: hiddenCategories, withoutHidden: withoutHidden, dropLostStartList: dropLostStartList,
 };

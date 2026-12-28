@@ -1,11 +1,11 @@
 #include "lists_window.h"
 #include "cache.h"
+#include "groups_window.h"
 #include "page.h"
 #include "phone.h"
 #include "settings.h"
 #include "smart_row.h"
 #include "strings.h"
-#include "tasks_window.h"
 
 static Window *s_window;
 static Page s_page;
@@ -34,7 +34,7 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
 
 static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
   if (index->row < s_lists.count) {
-    tasks_window_push(ViewTasks, s_lists.items[index->row].key);
+    groups_window_open_list(s_lists.items[index->row].key);
   }
 }
 
@@ -47,10 +47,6 @@ static void prv_retry(void *context) {
   phone_request_lists();
 }
 
-static bool prv_is_smart(const Item *list) {
-  return list->key == LIST_MY_DAY || list->key == LIST_FAVORITES;
-}
-
 // The row of this list, or else of the first one from the server: the smart lists are above it
 static uint16_t prv_find_row(uint32_t list_key) {
   const int16_t row = items_find(&s_lists, list_key);
@@ -58,7 +54,7 @@ static uint16_t prv_find_row(uint32_t list_key) {
     return row;
   }
   uint16_t first = 0;
-  while (first + 1 < s_lists.count && prv_is_smart(&s_lists.items[first])) {
+  while (first + 1 < s_lists.count && list_is_smart(s_lists.items[first].key)) {
     first++;
   }
   return first;
@@ -119,7 +115,7 @@ void lists_window_start_list_changed(void) {
   }
   s_start_list = list_key;
   if (list_key != NO_LIST && window_stack_get_top_window() == s_window) {
-    tasks_window_push(ViewTasks, list_key);
+    groups_window_open_list(list_key);
   }
 }
 

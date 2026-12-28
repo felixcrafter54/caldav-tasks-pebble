@@ -11,7 +11,7 @@ const CHOICES = { // the first one is the default
 
 const SYNC_MINUTE = 37; // of the hour, in which to update. Matches src/pkjs/settings.js.
 
-const SWITCHES = ['myDay', 'favorites', 'timeline']; // off unless the user turns them on
+const SWITCHES = ['myDay', 'favorites', 'timeline', 'groupByCategory']; // off unless the user turns them on
 const DEFAULT_ON = ['touch', 'reminders']; // the last one only matters with the timeline
 
 // Lists across all others: the id to select one by -> its setting. Matches src/pkjs/settings.js.
@@ -30,6 +30,8 @@ function complete(settings) {
   const result = {
     startList: '', // for the page with all lists
     hiddenLists: Array.isArray(given.hiddenLists) ? given.hiddenLists.filter(isListId) : [],
+    // By name, in all lists. Only matters with groupByCategory.
+    hiddenCategories: Array.isArray(given.hiddenCategories) ? given.hiddenCategories.filter((name) => typeof name === 'string' && name) : [],
   };
   for (const key of SWITCHES) result[key] = given[key] === true;
   for (const key of DEFAULT_ON) result[key] = given[key] !== false;

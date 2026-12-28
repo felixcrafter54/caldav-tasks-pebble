@@ -4,12 +4,15 @@
 
 #define NEW_TASK_BYTES 512
 
-// Matches LISTS, TASKS and COMPLETED in src/pkjs/index.js
-typedef enum { ViewLists = 0, ViewTasks = 1, ViewCompleted = 2 } View;
+// Matches LISTS, TASKS, COMPLETED and GROUPS in src/pkjs/index.js
+typedef enum { ViewLists = 0, ViewTasks = 1, ViewCompleted = 2, ViewGroups = 3 } View;
 
 // Keys of the lists across all others, for SMART_LISTS in src/pkjs/settings.js
 #define LIST_MY_DAY 0x38377048
 #define LIST_FAVORITES 0xffc79a1a
+static inline bool list_is_smart(uint32_t list_key) {
+  return list_key == LIST_MY_DAY || list_key == LIST_FAVORITES;
+}
 
 typedef struct {
   // A complete set of items. The handler takes over the list and has to free it.
@@ -36,7 +39,8 @@ void phone_deinit(void);
 // The phone sends the lists by itself when the app starts; this only waits for them.
 void phone_expect_lists(void);
 void phone_request_lists(void);
-// view: ViewTasks for the open tasks of the list, or ViewCompleted
+// view: ViewTasks for the open tasks of the list or of one of its categories, ViewCompleted, or ViewGroups for
+// the categories of the list
 void phone_request_tasks(View view, uint32_t list_key);
 
 // Asks for the full name of a task on the list that is open. No answer comes if there is none.

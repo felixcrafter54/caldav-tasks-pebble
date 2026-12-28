@@ -26,12 +26,13 @@ function utf8(text) {
   });
 }
 
-// item: { id, name, parent, done }, for a task also { favorite, myDay, dueToday }
+// item: { id, name, parent, done }, name null if the watch has the text; for a task also { favorite, myDay, dueToday }
 function pack(item) {
   var key = keyOf(item.id);
-  var short = truncate(item.name, MAX_NAME);
-  var name = utf8(short || '-');
-  var flags = (item.done ? FLAG_DONE : 0) | (short !== item.name.trim() ? FLAG_SHORTENED : 0) |
+  var full = item.name === null ? '' : item.name.trim() || '-';
+  var short = truncate(full, MAX_NAME);
+  var name = short ? utf8(short) : [];
+  var flags = (item.done ? FLAG_DONE : 0) | (short !== full ? FLAG_SHORTENED : 0) |
     (item.favorite ? FLAG_FAVORITE : 0) | (item.myDay ? FLAG_MY_DAY : 0) | (item.dueToday ? FLAG_DUE_TODAY : 0);
   return [key & 255, (key >> 8) & 255, (key >> 16) & 255, (key >> 24) & 255,
     item.parent & 255, (item.parent >> 8) & 255, flags, name.length].concat(name);
@@ -76,6 +77,7 @@ function fromTasks(instances) {
       favorite: isTrue(p.favorite),
       myDay: isTrue(p.myDay),
       dueToday: isTrue(p.dueToday),
+      categories: p.categories ? p.categories.longText.text.split('\n') : [],
     };
   });
 }

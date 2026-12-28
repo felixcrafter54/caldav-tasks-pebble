@@ -175,6 +175,15 @@
       </div>
     </div>
 
+    <h2 data-text="categoriesTitle"></h2>
+    <div class="card">
+      <label class="row"><span><span data-text="groupByCategory"></span><small data-text="groupByCategoryHint"></small></span><input id="groupByCategory" type="checkbox" role="switch"></label>
+      <div id="categorySettings" role="group" aria-labelledby="shownCategoriesTitle" hidden>
+        <div class="note"><span id="shownCategoriesTitle" data-text="shownCategories"></span><small id="shownCategoriesHint"></small></div>
+        <div id="shownCategories"></div>
+      </div>
+    </div>
+
     <div id="listSettings" role="group" aria-labelledby="shownTitle" hidden>
       <h2 id="shownTitle" data-text="shownLists"></h2>
       <div id="shownLists" class="card"></div>
@@ -243,6 +252,13 @@
         favorites: 'List “Favorites”',
         favoritesName: 'Favorites',
         favoritesHint: 'Tasks from all lists with a high priority (1 to 4) or the category FAVORITE.',
+        categoriesTitle: 'Categories',
+        groupByCategory: 'Group by category',
+        groupByCategoryHint: 'When you open a list on the watch, you choose a category first. Lists without categories open as before.',
+        shownCategories: 'Categories shown on the watch',
+        shownCategoriesHint: 'Tasks that only have hidden categories are left out of their list.',
+        noCategories: 'Your tasks have no categories yet.',
+        loadingCategories: 'Loading your categories…',
         startList: 'Open at start',
         allLists: 'All lists',
         shownLists: 'Lists shown on the watch',
@@ -328,6 +344,13 @@
         favorites: 'Liste „Favoriten“',
         favoritesName: 'Favoriten',
         favoritesHint: 'Aufgaben aus allen Listen mit hoher Priorität (1 bis 4) oder der Kategorie FAVORITE.',
+        categoriesTitle: 'Kategorien',
+        groupByCategory: 'Nach Kategorie gruppieren',
+        groupByCategoryHint: 'Wenn du auf der Uhr eine Liste öffnest, wählst du zuerst eine Kategorie. Listen ohne Kategorien öffnen sich wie bisher.',
+        shownCategories: 'Kategorien auf der Uhr',
+        shownCategoriesHint: 'Aufgaben, die nur ausgeblendete Kategorien haben, fehlen dann in ihrer Liste.',
+        noCategories: 'Deine Aufgaben haben noch keine Kategorien.',
+        loadingCategories: 'Deine Kategorien werden geladen …',
         startList: 'Beim Start öffnen',
         allLists: 'Alle Listen',
         shownLists: 'Listen auf der Uhr',
@@ -432,9 +455,10 @@
       }
     }
 
-    var EXTRAS = ['timeline', 'reminders', 'myDay', 'favorites'];
+    var EXTRAS = ['timeline', 'reminders', 'myDay', 'favorites', 'groupByCategory'];
     var settings = null;
     var listRequest = 0; // counts them, to ignore answers from before the account changed
+    var categoryRequest = 0; // the same for the categories
 
     function showSetting(text) { $('settingsMessage').textContent = text; }
 
@@ -453,7 +477,22 @@
       $('syncMinuteRow').hidden = !(Number(settings.syncEvery) >= 60);
       $('syncEveryHint').hidden = settings.syncEvery === 'off';
       $('shownLists').querySelectorAll('input').forEach(function (box) { box.checked = !settings.hiddenLists.includes(box.value); });
+      $('categorySettings').hidden = !settings.groupByCategory;
+      $('shownCategories').querySelectorAll('input').forEach(function (box) { box.checked = !settings.hiddenCategories.includes(box.value); });
       showStartLists();
+    }
+
+    function switchRow(value, text) {
+      var row = document.createElement('label');
+      var box = document.createElement('input');
+      var name = document.createElement('span');
+      row.className = 'row';
+      box.type = 'checkbox';
+      box.setAttribute('role', 'switch');
+      box.value = value;
+      name.textContent = text;
+      row.append(name, box);
+      return row;
     }
 
     function option(value, text) {
@@ -468,19 +507,7 @@
       listRequest++;
       $('listSettings').hidden = $('startRow').hidden = !lists || !lists.length;
       if (!lists) return;
-      $('shownLists').replaceChildren();
-      lists.forEach(function (list) {
-        var row = document.createElement('label');
-        var box = document.createElement('input');
-        var name = document.createElement('span');
-        row.className = 'row';
-        box.type = 'checkbox';
-        box.setAttribute('role', 'switch');
-        box.value = list.id;
-        name.textContent = list.name;
-        row.append(name, box);
-        $('shownLists').append(row);
-      });
+      $('shownLists').replaceChildren.apply($('shownLists'), lists.map(function (list) { return switchRow(list.id, list.name); }));
       showSettings(settings);
     }
 
@@ -505,6 +532,22 @@
       if (!reply || request !== listRequest) return;
       showLists(reply.lists);
       showSetting('');
+    }
+
+    // Only with grouping on, since the plugin has to load the tasks of all lists for it
+    async function loadCategories() {
+      var request = ++categoryRequest;
+      $('shownCategories').replaceChildren();
+      if (!settings.groupByCategory) return;
+      var current = function (text) { if (request === categoryRequest) $('shownCategoriesHint').textContent = text; };
+      current(texts.loadingCategories);
+      var reply = await send({ type: 'categories' }, current);
+      if (!reply || request !== categoryRequest) return;
+      // A hidden one stays in reach even if no task has it now
+      var names = reply.categories.concat(settings.hiddenCategories.filter(function (name) { return !reply.categories.includes(name); }));
+      $('shownCategories').replaceChildren.apply($('shownCategories'), names.map(function (name) { return switchRow(name, name); }));
+      current(names.length ? texts.shownCategoriesHint : texts.noCategories);
+      showSettings(settings);
     }
 
     // Saves at once. The watch gets it now if the app is open there, else when it is next.
@@ -548,7 +591,7 @@
         changes[id] = $(id).checked;
         // A list that is off can't be opened at the start, the plugin sees to that too
         if (!$(id).checked && settings.startList === { myDay: 'my-day', favorites: 'favorites' }[id]) changes.startList = '';
-        change(changes);
+        change(changes).then(id === 'groupByCategory' ? loadCategories : null);
       });
     });
     ['vibration', 'theme', 'newTasks', 'syncEvery', 'startList'].forEach(function (id) {
@@ -570,6 +613,11 @@
       change({ startList: hidden.includes(settings.startList) ? '' : settings.startList, hiddenLists: hidden });
     });
 
+    $('shownCategories').addEventListener('change', function () {
+      var boxes = Array.from($('shownCategories').querySelectorAll('input'));
+      change({ hiddenCategories: boxes.filter(function (box) { return !box.checked; }).map(function (box) { return box.value; }) });
+    });
+
     document.documentElement.lang = language;
     document.querySelectorAll('[data-text]').forEach(function (element) {
       element.textContent = texts[element.dataset.text];
@@ -586,6 +634,7 @@
       showAccount(reply);
       showSteps(reply.steps);
       showLists(reply.lists);
+      loadCategories();
       showSetting(reply.timeline && reply.timeline !== 'OK' ? errorText({ code: reply.timeline }) : '');
       if (!reply.steps.every(function (step) { return step.ok; })) {
         $('account').open = true;
@@ -611,7 +660,7 @@
       showAccount(account);
       showSettings(account.settings);
       show('');
-      if (account.configured) loadLists();
+      if (account.configured) loadLists().then(loadCategories);
     });
   </script>
 </body>

@@ -21,7 +21,8 @@ void settings_init(void) {
 bool settings_set(Settings settings) {
   if (settings.start_list == s_settings.start_list && settings.touch == s_settings.touch &&
       settings.vibration == s_settings.vibration && settings.sync_minutes == s_settings.sync_minutes &&
-      settings.smart_lists == s_settings.smart_lists && settings.sync_at == s_settings.sync_at) {
+      settings.smart_lists == s_settings.smart_lists && settings.sync_at == s_settings.sync_at &&
+      settings.groups == s_settings.groups) {
     return false;
   }
   s_settings = settings;
@@ -47,6 +48,10 @@ uint8_t settings_sync_at(void) {
 
 bool settings_smart_list(uint8_t list) {
   return s_settings.smart_lists & list;
+}
+
+bool settings_groups(void) {
+  return s_settings.groups;
 }
 
 bool settings_vibrate_success(void) {
