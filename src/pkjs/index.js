@@ -13,6 +13,7 @@ var WATCH_STATE = '00000000-0000-0000-0001-000000000007'; // the phone app's own
 var LANGUAGE = 'language'; // localStorage: the watch's language, for src/plugin/texts.js
 var LIST_IDS = 'listIds'; // localStorage: ids of the lists the watch has
 var GROUP_IDS = 'groupIds'; // localStorage: ids of the categories the watch has, see groups.js
+var CATEGORIES = 'categories'; // localStorage: id of a list -> names of the categories its open tasks had last
 var TASK_IDS = 'taskIds'; // localStorage, with the view added: { listId, ids, listIds } of the tasks the watch has
 var MAX_LISTS = 50;
 var MAX_TASKS = 200; // matches MAX_ITEMS in src/c/items.h
@@ -161,12 +162,33 @@ function onTasks(listId, instances) {
   showLoaded();
 }
 
+function readCategories() {
+  return JSON.parse(localStorage.getItem(CATEGORIES) || '{}');
+}
+
+// Keeps the names for when all tasks with a category are done: the list still is one with categories then
+function keepCategories(listId, delivered) {
+  var names = groups.names(delivered);
+  if (!names.length) return;
+  var known = readCategories();
+  known[listId] = names;
+  localStorage.setItem(CATEGORIES, JSON.stringify(known));
+}
+
+// The categories hidden in this list. A list that has none at all shows its tasks in any case, and a smart list
+// has the tasks of all categories.
+function hiddenIn(listId) {
+  if (listId[0] !== '/') return [];
+  var hidden = settings.hiddenCategories(settings.read());
+  return readCategories()[listId] ? hidden : hidden.filter(Boolean);
+}
+
 // Sends the watch what it has open of the tasks that are loaded.
 function showLoaded() {
   var instances = loaded.instances;
   var delivered = items.fromTasks(instances);
-  // A smart list has the tasks of all categories
-  var hidden = loaded.listId[0] === '/' ? settings.hiddenCategories(settings.read()) : [];
+  if (!loaded.completed && loaded.listId[0] === '/') keepCategories(loaded.listId, delivered);
+  var hidden = hiddenIn(loaded.listId);
   if (view === GROUPS) {
     tasks[TASKS].open(); // without those completed on the watch
     tasks[TASKS].update(delivered, Date.now());
@@ -203,7 +225,10 @@ function onStatus(instance) {
   var code = instance.properties.state.longText.text;
   if (code === 'OK' || instance.properties.time.numericValue.value < currentSince) return;
   loaded = null;
-  if (code === 'NOT_CONFIGURED') localStorage.setItem(LIST_IDS, '[]'); // they were of the account
+  if (code === 'NOT_CONFIGURED') { // these were of the account
+    localStorage.setItem(LIST_IDS, '[]');
+    localStorage.setItem(CATEGORIES, '{}');
+  }
   allLists = null; // a changed setting must not bring them back in place of the error
   sendError(code);
 }
@@ -344,6 +369,7 @@ function addTask(payload) {
     answer('GONE');
     return;
   }
+  if (!parent && category === null) category = groups.only(readCategories()[listId] || [], hiddenIn(listId));
   // The watch cuts off long texts, possibly in the middle of a character
   var args = { title: payload.ADD_TASK.replace(/\ufffd+$/, ''), uid: uid, listId: listId };
   if (parent) args.parentUid = parent.uid;

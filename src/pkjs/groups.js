@@ -16,38 +16,49 @@ function categoryOf(id) {
   return at < 0 ? null : id.slice(at + 1);
 }
 
+// The names of the categories these tasks have, hidden ones too
+function names(tasks) {
+  var found = [];
+  tasks.forEach(function (task) {
+    if (task.parentId !== null) return;
+    task.categories.forEach(function (name) { if (found.indexOf(name) < 0) found.push(name); });
+  });
+  return found;
+}
+
+// The category that all tasks shown of a list with these categories have, null if there is none. New tasks need
+// it to be shown.
+function only(names, hidden) {
+  var shown = names.filter(function (name) { return hidden.indexOf(name) < 0; });
+  return hidden.indexOf('') >= 0 && shown.length === 1 ? shown[0] : null;
+}
+
+// hidden, here and below: names of categories, '' for the tasks without one.
 // Leaves out the tasks that don't belong to this id. A subtask goes where its root task goes. In the whole
-// list, these are the tasks that only have hidden categories.
+// list, these are the tasks that have nothing but hidden categories.
 function filter(tasks, id, hidden) {
   var category = categoryOf(id);
   var belongs = false;
   return tasks.filter(function (task) {
     if (task.parentId === null) {
-      var names = task.categories;
-      if (category === null) belongs = !names.length || names.some(function (name) { return hidden.indexOf(name) < 0; });
-      else belongs = category === '' ? !names.length : names.indexOf(category) >= 0;
+      var own = task.categories.length ? task.categories : [''];
+      if (category === null) belongs = own.some(function (name) { return hidden.indexOf(name) < 0; });
+      else belongs = own.indexOf(category) >= 0;
     }
     return belongs;
   });
 }
 
 // What to choose from in this list, as items: all tasks, each category, and the tasks without one. The watch
-// has the names of the first and the last. Empty if there is no category to show.
+// has the names of the first and the last. Empty if that leaves no choice.
 function rows(tasks, listId, hidden) {
-  var names = [];
-  var others = false;
-  tasks.forEach(function (task) {
-    if (task.parentId !== null) return;
-    if (!task.categories.length) others = true;
-    task.categories.forEach(function (name) {
-      if (names.indexOf(name) < 0 && hidden.indexOf(name) < 0) names.push(name);
-    });
-  });
-  if (!names.length) return [];
-  names.sort(function (a, b) { return a.localeCompare(b); });
+  var shown = names(tasks).filter(function (name) { return hidden.indexOf(name) < 0; });
+  var others = hidden.indexOf('') < 0 && tasks.some(function (task) { return task.parentId === null && !task.categories.length; });
+  if (shown.length + (others ? 1 : 0) < 2) return [];
+  shown.sort(function (a, b) { return a.localeCompare(b); });
   function row(id, name) { return { id: id, name: name, parent: -1, done: false }; }
-  return [row(listId, null)].concat(names.map(function (name) { return row(idOf(listId, name), name); }),
+  return [row(listId, null)].concat(shown.map(function (name) { return row(idOf(listId, name), name); }),
     others ? [row(idOf(listId, ''), null)] : []);
 }
 
-module.exports = { idOf: idOf, listOf: listOf, categoryOf: categoryOf, filter: filter, rows: rows };
+module.exports = { idOf: idOf, listOf: listOf, categoryOf: categoryOf, names: names, only: only, filter: filter, rows: rows };

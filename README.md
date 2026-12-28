@@ -76,6 +76,8 @@ category, and "No category". Choose one to see only its tasks. A list without ca
 - A task you add in a category gets that category.
 - You can hide categories. A task that only has hidden ones is left out of its list too, but not of My Day,
   Favorites and the timeline.
+- You can hide "No category" too, in lists that have categories. If only one category is left, the list opens with
+  its tasks at once, and new tasks get that category.
 
 ## Privacy
 

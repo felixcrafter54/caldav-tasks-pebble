@@ -125,12 +125,16 @@ Off by default, because they come from TickDone and other task apps mark tasks d
 
 ## Categories
 Off by default. A list then opens with its categories, to choose from: all tasks, each category of an open root
-task by name, and the tasks without one. A list without categories opens with its tasks at once.
+task by name, and the tasks without one. If that leaves fewer than two to choose from,
+without "all tasks", the list opens with its tasks at once.
 - They are the values of `CATEGORIES`, except `FAVORITE` and `MYDAY-…`. Upper and lower case count as different.
 - A task with several categories is in each of them. Subtasks go where their root task goes.
 - A new task gets the category it is added in, else it would be gone from there.
 - Hidden categories go by name, for all lists. Tasks that only have hidden ones are left out of "All" too. Smart lists
   and the timeline have them all the same: what is due today shouldn't get lost.
+- The tasks without a category can be hidden too, as the name `''`. This only counts in lists whose open tasks have or
+  last had a category, else other lists would look empty. If one category is left then, a new task in the list gets
+  it. One added in "All" of several has none and doesn't show up; the settings page says so.
 - PebbleKit JS sorts the tasks (`groups.js`); the plugin only delivers `categories`. So the limit of 200 tasks
   is for the whole list, and "Show completed" has those of the category among the 50 completed last.
 - A category has an id like a list: the list's id, a line break and the name. The watch treats it as a list.
@@ -230,7 +234,7 @@ watch keeps the last ones for the next start.
 | My Day, Favorites | off, on | PebbleKit JS shows them, the plugin fills them. |
 | Open at start | all lists, one that isn't hidden, or a smart list that is on | Watch. If only one list is shown and no smart list is on, that one opens and Back leaves the app. Else Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
 | Group by category | off, on | Watch opens the categories first, PebbleKit JS sorts the tasks. |
-| Categories on the watch | all, or some hidden | PebbleKit JS. Shown only with grouping on. New categories are shown. |
+| Categories on the watch | all, or some hidden, "No category" too | PebbleKit JS. Shown only with grouping on. New categories are shown. |
 | Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |
 
 With a single list on the server, the page doesn't offer "Lists on the watch". It offers "Open at start" only if

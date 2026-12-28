@@ -30,8 +30,8 @@ function complete(settings) {
   const result = {
     startList: '', // for the page with all lists
     hiddenLists: Array.isArray(given.hiddenLists) ? given.hiddenLists.filter(isListId) : [],
-    // By name, in all lists. Only matters with groupByCategory.
-    hiddenCategories: Array.isArray(given.hiddenCategories) ? given.hiddenCategories.filter((name) => typeof name === 'string' && name) : [],
+    // By name, in all lists, '' for the tasks without a category. Only matters with groupByCategory.
+    hiddenCategories: Array.isArray(given.hiddenCategories) ? given.hiddenCategories.filter((name) => typeof name === 'string') : [],
   };
   for (const key of SWITCHES) result[key] = given[key] === true;
   for (const key of DEFAULT_ON) result[key] = given[key] !== false;

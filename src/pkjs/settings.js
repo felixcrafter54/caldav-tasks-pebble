@@ -59,7 +59,7 @@ function smartLists(settings) {
   return Object.keys(SMART_LISTS).filter(function (id) { return settings[SMART_LISTS[id]] === true; });
 }
 
-// The names of the categories not to show
+// The names of the categories not to show, '' for the tasks without one
 function hiddenCategories(settings) {
   return (settings.groupByCategory === true && settings.hiddenCategories) || [];
 }

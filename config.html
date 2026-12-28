@@ -256,7 +256,9 @@
         groupByCategory: 'Group by category',
         groupByCategoryHint: 'When you open a list on the watch, you choose a category first. Lists without categories open as before.',
         shownCategories: 'Categories shown on the watch',
-        shownCategoriesHint: 'Tasks that only have hidden categories are left out of their list.',
+        shownCategoriesHint: 'Tasks that only have hidden categories are left out of their list. If just one category is left, the list opens with its tasks at once.',
+        noCategory: 'No category',
+        noCategoryHint: 'If this is off, new tasks you add under “All” don’t show up on the watch. Lists without any categories stay as they are.',
         noCategories: 'Your tasks have no categories yet.',
         loadingCategories: 'Loading your categories…',
         startList: 'Open at start',
@@ -348,7 +350,9 @@
         groupByCategory: 'Nach Kategorie gruppieren',
         groupByCategoryHint: 'Wenn du auf der Uhr eine Liste öffnest, wählst du zuerst eine Kategorie. Listen ohne Kategorien öffnen sich wie bisher.',
         shownCategories: 'Kategorien auf der Uhr',
-        shownCategoriesHint: 'Aufgaben, die nur ausgeblendete Kategorien haben, fehlen dann in ihrer Liste.',
+        shownCategoriesHint: 'Aufgaben, die nur ausgeblendete Kategorien haben, fehlen dann in ihrer Liste. Bleibt nur eine Kategorie übrig, öffnet die Liste gleich deren Aufgaben.',
+        noCategory: 'Ohne Kategorie',
+        noCategoryHint: 'Ist das aus, erscheinen neue Aufgaben, die du unter „Alle“ hinzufügst, nicht auf der Uhr. Listen ganz ohne Kategorien bleiben, wie sie sind.',
         noCategories: 'Deine Aufgaben haben noch keine Kategorien.',
         loadingCategories: 'Deine Kategorien werden geladen …',
         startList: 'Beim Start öffnen',
@@ -482,7 +486,7 @@
       showStartLists();
     }
 
-    function switchRow(value, text) {
+    function switchRow(value, text, hint) {
       var row = document.createElement('label');
       var box = document.createElement('input');
       var name = document.createElement('span');
@@ -491,6 +495,11 @@
       box.setAttribute('role', 'switch');
       box.value = value;
       name.textContent = text;
+      if (hint) {
+        var small = document.createElement('small');
+        small.textContent = hint;
+        name.append(small);
+      }
       row.append(name, box);
       return row;
     }
@@ -547,8 +556,10 @@
       var reply = await send({ type: 'categories' }, current);
       if (!reply || request !== categoryRequest) return;
       // A hidden one stays in reach even if no task has it now
-      var names = reply.categories.concat(settings.hiddenCategories.filter(function (name) { return !reply.categories.includes(name); }));
-      $('shownCategories').replaceChildren.apply($('shownCategories'), names.map(function (name) { return switchRow(name, name); }));
+      var names = reply.categories.concat(settings.hiddenCategories.filter(function (name) { return name && !reply.categories.includes(name); }));
+      var rows = names.map(function (name) { return switchRow(name, name); });
+      if (names.length || settings.hiddenCategories.includes('')) rows.push(switchRow('', texts.noCategory, texts.noCategoryHint));
+      $('shownCategories').replaceChildren.apply($('shownCategories'), rows);
       current(names.length ? texts.shownCategoriesHint : texts.noCategories);
       showSettings(settings);
     }
