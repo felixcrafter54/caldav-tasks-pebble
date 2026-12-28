@@ -1,7 +1,7 @@
 // Plugin entry point: connects the Pebble plugin API to the CalDAV code.
 // It is started fresh for every request, so all state lives in the phone's storage.
 const { CalDavClient, CalDavError, checkAddress, originOf } = require('./caldav');
-const { parseTask, isFavorite, isMyDay, openTasks, completedTasks, setDone, MARKS, setMark, newTask, orderOnTop } = require('./vtodo');
+const { parseTask, userCategories, isFavorite, isMyDay, openTasks, completedTasks, setDone, MARKS, setMark, newTask, orderOnTop } = require('./vtodo');
 const { isListId, isSmartList, withoutHidden, readSettings, changeSettings } = require('./settings');
 const { isDueToday } = require('./due');
 const pins = require('./pins');
@@ -144,6 +144,8 @@ async function taskInstances(select, limit) {
     // Only where they are true, to keep this short
     const marks = { favorite: isFavorite(task), myDay: isMyDay(task, now), dueToday: myDay && isDueToday(task.ical, now) };
     for (const mark of Object.keys(marks)) if (marks[mark]) properties[mark] = { boolean: { value: true } };
+    const categories = userCategories(task);
+    if (categories.length) properties.categories = { longText: { text: categories.join('\n') } };
     if (smart) properties.smartList = { longText: { text: selected } };
     if (task.order !== null) properties.order = { numericValue: { value: task.order } };
     return { instanceId: task.uid, properties };
@@ -170,6 +172,13 @@ async function updateAllPins() {
   } catch (e) {
     return asError(e).code;
   }
+}
+
+// The names of all categories, for the settings page. Those of completed tasks too: they may be used again.
+async function categoryNames() {
+  const groups = await withAccount(loadAllTasks);
+  const names = groups.flatMap(({ tasks }) => tasks.filter((task) => !task.parentUid).flatMap(userCategories));
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
 
 const openInstances = (limit) => taskInstances(openTasks, limit);
@@ -244,17 +253,18 @@ async function updateTimeline({ resend }, respond) {
 }
 
 // Invoking it again with the same uid doesn't add the task twice.
-async function addTask({ title, uid, parentUid = null, listId = localStorage.getItem(SELECTED) }, respond) {
+async function addTask({ title, uid, parentUid = null, category = null, listId = localStorage.getItem(SELECTED) }, respond) {
   if (!isListId(listId)) return respond.error('INVALID_ARGS', 'listId');
   if (typeof title !== 'string' || !title.trim()) return respond.error('INVALID_ARGS', 'title');
   if (parentUid !== null && (typeof parentUid !== 'string' || !parentUid)) return respond.error('INVALID_ARGS', 'parentUid');
+  if (category !== null && (typeof category !== 'string' || !category.trim())) return respond.error('INVALID_ARGS', 'category');
   if (uid === undefined) uid = Date.now() + '-' + Math.random().toString(16).slice(2, 10) + '@caldav-tasks';
   if (typeof uid !== 'string' || !/^[\w.@-]{1,100}$/.test(uid)) return respond.error('INVALID_ARGS', 'uid');
   return save(respond, async (client) => {
     // Without an order a task comes after all others: subtasks always, root tasks if the user wants that
     const order = parentUid || readSettings().newTasks === 'bottom' ? null
       : orderOnTop((await client.loadRawTasks(listId)).map((task) => parseTask(task.ical)).filter(Boolean));
-    await client.createTask(listId, uid, newTask({ uid, title: title.trim(), parentUid, order }, new Date()));
+    await client.createTask(listId, uid, newTask({ uid, title: title.trim(), parentUid, order, category: category && category.trim() }, new Date()));
   });
 }
 
@@ -363,6 +373,8 @@ async function handleSettings(message) {
       return Object.assign(viewOf(await loadAccount()), { settings: readSettings() });
     case 'lists':
       return { lists: await withAccount(loadLists) };
+    case 'categories':
+      return { categories: await categoryNames() };
     case 'settings':
       return saveChoices(message.settings || {});
     case 'save': {
@@ -376,7 +388,7 @@ async function handleSettings(message) {
       await Pebble.secureStorage.removeItem(ACCOUNT);
       localStorage.removeItem(SELECTED);
       pins.clear();
-      changeSettings({ startList: '', hiddenLists: [] }); // they were of this account
+      changeSettings({ startList: '', hiddenLists: [], hiddenCategories: [] }); // they were of this account
       Pebble.refreshSources(['tasks/list', ...TASK_SOURCES]);
       return Object.assign(viewOf(null), { settings: readSettings() });
     default:

@@ -78,6 +78,14 @@ function parseTask(ical) {
   };
 }
 
+// The categories the user gave the task, without those that stand for a favorite or My Day. As PebbleKit JS
+// gets them separated by line breaks, they have none themselves.
+function userCategories(task) {
+  const names = task.categories.map((category) => category.replace(/\s+/g, ' '))
+    .filter((category) => category && category !== 'FAVORITE' && !MY_DAY_MARKER.test(category));
+  return [...new Set(names)];
+}
+
 // Whether the task repeats. Completing one completes the whole series.
 function isRepeating(ical) {
   return (propertiesOf(ical) || []).some((p) => p.name === 'RRULE' || p.name === 'RDATE');
@@ -87,6 +95,9 @@ function isRepeating(ical) {
 function isFavorite(task) {
   return (task.priority >= 1 && task.priority <= 4) || task.categories.includes('FAVORITE');
 }
+
+// Any day's category for My Day, also as it was written before
+const MY_DAY_MARKER = /^(FELIX-)?MYDAY-/;
 
 // The category for the day that now is on the phone. It carries its date, so it expires by itself.
 function myDayMarker(now) {
@@ -222,7 +233,7 @@ const MARKS = {
     isOn: isMyDay,
     // Those of past days are of no use any more
     change: (task, on, now) => ({
-      categories: task.categories.filter((category) => !/^(FELIX-)?MYDAY-/.test(category)).concat(on ? myDayMarker(now) : []),
+      categories: task.categories.filter((category) => !MY_DAY_MARKER.test(category)).concat(on ? myDayMarker(now) : []),
     }),
   },
 };
@@ -263,14 +274,15 @@ function fold(line) {
 
 const ORDER_STEP = 1024; // as TickDone does it, so that others fit in between
 
-// A new task. order and parentUid may be null.
-function newTask({ uid, title, parentUid, order }, now) {
+// A new task. order, parentUid and category may be null.
+function newTask({ uid, title, parentUid, order, category = null }, now) {
   const stamp = utcStamp(now);
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CalDAV Tasks for Pebble//EN', 'BEGIN:VTODO',
     'UID:' + escapeText(uid), 'DTSTAMP:' + stamp, 'CREATED:' + stamp, 'LAST-MODIFIED:' + stamp,
     'SUMMARY:' + escapeText(title), 'STATUS:NEEDS-ACTION', 'SEQUENCE:0',
     order === null ? null : 'X-APPLE-SORT-ORDER:' + order,
     parentUid === null ? null : 'RELATED-TO;RELTYPE=PARENT:' + escapeText(parentUid),
+    category === null ? null : 'CATEGORIES:' + escapeText(category),
     'END:VTODO', 'END:VCALENDAR', ''].filter((line) => line !== null).map(fold).join('\r\n');
 }
 
@@ -281,5 +293,5 @@ function orderOnTop(tasks) {
 }
 
 module.exports = {
-  propertiesOf, unfold, parseLine, parseTask, isRepeating, isFavorite, isMyDay, openTasks, completedTasks, setDone, MARKS, setMark, newTask, orderOnTop,
+  propertiesOf, unfold, parseLine, parseTask, userCategories, isRepeating, isFavorite, isMyDay, openTasks, completedTasks, setDone, MARKS, setMark, newTask, orderOnTop,
 };

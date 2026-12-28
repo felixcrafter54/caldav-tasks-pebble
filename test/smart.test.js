@@ -307,3 +307,30 @@ test('marks tasks, and says which are marked', async (t) => {
     assert.strictEqual((await set({ uid: 'next', mark: 'myDay', on: true, ...wrong })).code, 'INVALID_ARGS');
   }
 });
+
+test('delivers the categories, without the marks among them', async (t) => {
+  const phone = start(t, { '/u/a/': { a: todo('a', 'CATEGORIES:Work,FAVORITE,MYDAY-2026-01-01', 'CATEGORIES:At\\, home,Work'), b: todo('b') },
+    '/u/b/': { c: todo('c', 'CATEGORIES:Errands', 'STATUS:COMPLETED'), d: todo('d', 'CATEGORIES:Hidden', 'RELATED-TO:c') } });
+  await phone.invoke('select_list', { listId: '/u/a/' });
+  const { instances } = await phone.read('task');
+  const of = (uid) => instances.find((i) => i.instanceId === uid).properties.categories;
+  assert.strictEqual(of('a').longText.text, 'Work\nAt, home');
+  assert.strictEqual(of('b'), undefined);
+  assert.deepStrictEqual((await phone.configure({ type: 'categories' })).categories, ['At, home', 'Errands', 'Work']);
+});
+
+test('adds a task with a category', async (t) => {
+  const phone = start(t, { '/u/a/': {} });
+  assert.ok((await phone.invoke('add_task', { title: 'Milk', listId: '/u/a/', uid: 'm', category: 'Food, drinks' })).ok);
+  assert.match(phone.lists['/u/a/'].m, /\r\nCATEGORIES:Food\\, drinks\r\n/);
+  assert.strictEqual((await phone.invoke('add_task', { title: 'Milk', listId: '/u/a/', category: ' ' })).ok, false);
+  await phone.invoke('add_task', { title: 'Tea', listId: '/u/a/', uid: 't' });
+  assert.ok(!phone.lists['/u/a/'].t.includes('CATEGORIES'));
+});
+
+test('signing out forgets the hidden categories', async (t) => {
+  const phone = start(t, { '/u/a/': {} });
+  await phone.set({ groupByCategory: true, hiddenCategories: ['Work', 3, ''] });
+  assert.deepStrictEqual((await phone.configure({ type: 'load' })).settings.hiddenCategories, ['Work']);
+  assert.deepStrictEqual((await phone.configure({ type: 'signOut' })).settings.hiddenCategories, []);
+});
