@@ -30,6 +30,8 @@ LISTS = {
     ],
     'Work': [('Prepare the slides', False, [])],
     'Shopping': [('Oat milk', False, []), ('Coffee', False, [])],
+    'Mixed': [('Bread', False, []), ('Apples', False, [('Red ones', False)]), ('Tax return', False, []),
+              ('Printer paper', False, []), ('Feed the cat', False, []), ('Milk', True, [])],
     'Holidays': [('Pack the tent', False, [])],
 }
 
@@ -40,8 +42,10 @@ def due_in(days):
     return (TODAY + datetime.timedelta(days)).strftime('%Y%m%d')
 
 
-# title -> more properties, for the timeline, My Day and favorites
+# title -> more properties, for the timeline, My Day, favorites and categories
 EXTRAS = {
+    'Bread': ['CATEGORIES:Groceries'], 'Apples': ['CATEGORIES:Groceries'], 'Milk': ['CATEGORIES:Groceries'],
+    'Tax return': ['CATEGORIES:Paperwork'], 'Printer paper': ['CATEGORIES:Groceries,Paperwork'],
     'Water the plants': ['CATEGORIES:MYDAY-%s' % TODAY, 'DUE;VALUE=DATE:' + due_in(0)],
     'Call the dentist': ['PRIORITY:1', 'DUE;TZID=Europe/Berlin:%sT093000' % due_in(1)],
     'Return the library books': ['CATEGORIES:FAVORITE,MYDAY-%s' % (TODAY - datetime.timedelta(1))],
