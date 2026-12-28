@@ -82,7 +82,7 @@ function parseTask(ical) {
 // gets them separated by line breaks, they have none themselves.
 function userCategories(task) {
   const names = task.categories.map((category) => category.replace(/\s+/g, ' '))
-    .filter((category) => category && category !== 'FAVORITE' && !MY_DAY_MARKER.test(category));
+    .filter((category) => category && category !== 'FAVORITE' && !category.startsWith('MYDAY-'));
   return [...new Set(names)];
 }
 
@@ -96,9 +96,6 @@ function isFavorite(task) {
   return (task.priority >= 1 && task.priority <= 4) || task.categories.includes('FAVORITE');
 }
 
-// Any day's category for My Day, also as it was written before
-const MY_DAY_MARKER = /^(FELIX-)?MYDAY-/;
-
 // The category for the day that now is on the phone. It carries its date, so it expires by itself.
 function myDayMarker(now) {
   const two = (number) => String(number).padStart(2, '0');
@@ -106,8 +103,7 @@ function myDayMarker(now) {
 }
 
 function isMyDay(task, now) {
-  const marker = myDayMarker(now);
-  return task.categories.includes(marker) || task.categories.includes('FELIX-' + marker);
+  return task.categories.includes(myDayMarker(now));
 }
 
 function compareTasks(a, b) {
@@ -233,7 +229,7 @@ const MARKS = {
     isOn: isMyDay,
     // Those of past days are of no use any more
     change: (task, on, now) => ({
-      categories: task.categories.filter((category) => !MY_DAY_MARKER.test(category)).concat(on ? myDayMarker(now) : []),
+      categories: task.categories.filter((category) => !category.startsWith('MYDAY-')).concat(on ? myDayMarker(now) : []),
     }),
   },
 };
