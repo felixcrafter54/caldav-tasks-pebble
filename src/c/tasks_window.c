@@ -3,6 +3,7 @@
 #include "detail_window.h"
 #include "groups_window.h"
 #include "layout.h"
+#include "lists_window.h"
 #include "new_task.h"
 #include "notice.h"
 #include "page.h"
@@ -166,6 +167,11 @@ static void prv_retry(void *context) {
   phone_request_tasks(self->view, self->list_key);
 }
 
+static bool prv_is_first(void *context) {
+  const TasksWindow *self = context;
+  return self->view == ViewTasks && !groups_window_is_open() && lists_window_has_only(self->list_key);
+}
+
 static void prv_show(TasksWindow *self) {
   if (self->view == ViewCompleted && self->tasks.count == 0) {
     page_show_message(&self->page, string_get(StringNoCompleted));
@@ -181,7 +187,7 @@ static void prv_show(TasksWindow *self) {
 
 static void prv_window_load(Window *window) {
   TasksWindow *self = window_get_user_data(window);
-  self->page = (Page) { .select = prv_select, .toggle = prv_toggle, .retry = prv_retry, .context = self };
+  self->page = (Page) { .select = prv_select, .toggle = prv_toggle, .retry = prv_retry, .is_first = prv_is_first, .context = self };
   page_init(&self->page, window, (MenuLayerCallbacks) {
     .get_num_rows = prv_get_num_rows,
     .get_cell_height = prv_get_cell_height,

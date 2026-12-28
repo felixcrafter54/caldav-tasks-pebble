@@ -1,5 +1,6 @@
 #include "groups_window.h"
 #include "cache.h"
+#include "lists_window.h"
 #include "page.h"
 #include "phone.h"
 #include "settings.h"
@@ -41,6 +42,10 @@ static void prv_retry(void *context) {
   phone_request_tasks(ViewGroups, s_list_key);
 }
 
+static bool prv_is_first(void *context) {
+  return lists_window_has_only(s_list_key);
+}
+
 // selected: key of the group to select, if it is still there
 static void prv_show(uint32_t selected) {
   page_show_menu(&s_page);
@@ -49,7 +54,7 @@ static void prv_show(uint32_t selected) {
 }
 
 static void prv_window_load(Window *window) {
-  s_page = (Page) { .select = prv_select, .retry = prv_retry };
+  s_page = (Page) { .select = prv_select, .retry = prv_retry, .is_first = prv_is_first };
   page_init(&s_page, window, (MenuLayerCallbacks) {
     .get_num_rows = prv_get_num_rows,
     .draw_row = prv_draw_row,
@@ -146,6 +151,10 @@ void groups_window_apply_theme(void) {
   if (s_window) {
     page_apply_theme(&s_page);
   }
+}
+
+bool groups_window_is_open(void) {
+  return s_window != NULL;
 }
 
 void groups_window_reload(void) {

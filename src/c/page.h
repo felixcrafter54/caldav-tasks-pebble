@@ -13,6 +13,7 @@ typedef struct {
   MenuLayerSelectCallback select;
   MenuLayerSelectCallback toggle; // completes or reopens the task in a row; NULL if there are none
   void (*retry)(void *context); // Select while a message is shown
+  bool (*is_first)(void *context); // whether Back leaves the app instead of going to the window below; may be NULL
   void *context;
 } Page;
 

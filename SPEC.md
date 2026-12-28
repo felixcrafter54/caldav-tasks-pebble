@@ -228,7 +228,7 @@ watch keeps the last ones for the next start.
 | Update in the background | every hour, 15 or 30 minutes, 2 or 4 hours, never | Watch, only with the timeline on. |
 | At minute | 37, or any other | Watch, for these updates. Shown only if they are an hour or more apart. PebbleKit JS sends it in UTC, since some time zones are half an hour off. |
 | My Day, Favorites | off, on | PebbleKit JS shows them, the plugin fills them. |
-| Open at start | all lists, one that isn't hidden, or a smart list that is on | Watch. If only one list is shown and no smart list is on, that one opens. Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
+| Open at start | all lists, one that isn't hidden, or a smart list that is on | Watch. If only one list is shown and no smart list is on, that one opens and Back leaves the app. Else Back leads to all lists. PebbleKit JS forgets a list that is gone from the server. |
 | Group by category | off, on | Watch opens the categories first, PebbleKit JS sorts the tasks. |
 | Categories on the watch | all, or some hidden | PebbleKit JS. Shown only with grouping on. New categories are shown. |
 | Lists on the watch | all, or some hidden | PebbleKit JS. `tasks/list` still has all of them. New lists are shown. |
