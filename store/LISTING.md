@@ -6,7 +6,7 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | --- | --- |
 | App name | CalDAV Tasks |
 | Category | Tools & Utilities |
-| Version | 1.4.0 |
+| Version | 1.5.0 |
 | Platforms | gabbro (Pebble Round 2), emery (Pebble Time 2), flint (Pebble 2 Duo) |
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
@@ -30,6 +30,7 @@ Check off your tasks right from your wrist. CalDAV Tasks shows the task lists fr
 - Completed something by mistake? Find it again and mark it as open
 - Due tasks in your watch's timeline, with reminders, if you turn it on
 - Optional lists for My Day and your favorites, and you can mark tasks for them on the watch
+- Group a list by category if you like, such as groceries and paperwork, and hide the categories you don't need
 - Matches your watch's dark mode and accent color
 - Make it yours: start list, hidden lists, vibration and more
 - In English and German
@@ -55,6 +56,7 @@ Hake deine Aufgaben direkt am Handgelenk ab. CalDAV Tasks zeigt die Aufgabenlist
 - Aus Versehen erledigt? Wiederfinden und als offen markieren
 - Fällige Aufgaben in der Timeline deiner Uhr, mit Erinnerungen, wenn du das einschaltest
 - Auf Wunsch Listen für „Mein Tag“ und deine Favoriten, und Aufgaben dafür direkt auf der Uhr markieren
+- Auf Wunsch eine Liste nach Kategorien gruppieren, etwa Einkauf und Papierkram, und ausblenden, was du nicht brauchst
 - Passt sich Dunkelmodus und Akzentfarbe deiner Uhr an
 - Nach deinem Geschmack: Startliste, ausgeblendete Listen, Vibration und mehr
 - Auf Deutsch und Englisch
@@ -67,6 +69,18 @@ Dein Handy spricht direkt mit deinem Server. Dein Passwort liegt im sicheren Spe
 
 NICHT ENTHALTEN
 Fälligkeitsdaten ändern, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
+```
+
+## Release notes for 1.5.0
+
+```text
+New, off until you turn it on in the settings:
+- Group by category: when you open a list, you choose a category first and see only its tasks. Lists without categories open as before.
+- Choose which categories the watch shows. New tasks get the category you add them in.
+
+Neu, aus, bis du es in den Einstellungen einschaltest:
+- Nach Kategorie gruppieren: Wenn du eine Liste öffnest, wählst du zuerst eine Kategorie und siehst nur deren Aufgaben. Listen ohne Kategorien öffnen sich wie bisher.
+- Wähle, welche Kategorien die Uhr zeigt. Neue Aufgaben bekommen die Kategorie, in der du sie hinzufügst.
 ```
 
 ## Release notes for 1.4.0
