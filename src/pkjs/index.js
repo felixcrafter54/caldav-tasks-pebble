@@ -91,8 +91,10 @@ function sendError(code) {
 function onLists(instances) {
   if (view === LISTS) currentSince = Date.now();
   var ids = instances.map(function (i) { return i.instanceId; });
+  var before = localStorage.getItem(LIST_IDS);
   localStorage.setItem(LIST_IDS, JSON.stringify(ids));
-  if (settings.dropLostStartList(ids)) sendSettings();
+  // The list to open at the start may be another one now
+  if (settings.dropLostStartList(ids) || before !== JSON.stringify(ids)) sendSettings();
   allLists = items.fromLists(instances.slice(0, MAX_LISTS));
   sendLists();
   updateTimeline();
@@ -138,7 +140,7 @@ function goBackLater() {
 }
 
 function sendSettings() {
-  sender.send('settings', [settings.message(settings.read())]);
+  sender.send('settings', [settings.message(settings.read(), JSON.parse(localStorage.getItem(LIST_IDS) || '[]'))]);
 }
 
 // How many tasks to have the plugin deliver. All it can if some are left out here.
@@ -201,6 +203,7 @@ function onStatus(instance) {
   var code = instance.properties.state.longText.text;
   if (code === 'OK' || instance.properties.time.numericValue.value < currentSince) return;
   loaded = null;
+  if (code === 'NOT_CONFIGURED') localStorage.setItem(LIST_IDS, '[]'); // they were of the account
   allLists = null; // a changed setting must not bring them back in place of the error
   sendError(code);
 }

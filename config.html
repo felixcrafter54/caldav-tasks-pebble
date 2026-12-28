@@ -505,7 +505,8 @@
     // null while the lists aren't known
     function showLists(lists) {
       listRequest++;
-      $('listSettings').hidden = $('startRow').hidden = !lists || !lists.length;
+      $('listSettings').hidden = !lists || lists.length < 2; // with a single one there is nothing to choose
+      $('startRow').hidden = true; // until showStartLists()
       if (!lists) return;
       $('shownLists').replaceChildren.apply($('shownLists'), lists.map(function (list) { return switchRow(list.id, list.name); }));
       showSettings(settings);
@@ -521,6 +522,8 @@
       });
       $('startList').value = settings.startList;
       if ($('startList').selectedIndex < 0) $('startList').value = ''; // hidden, or it no longer exists
+      // The watch opens the only list by itself: the choice needs at least two besides "All lists"
+      $('startRow').hidden = !$('shownLists').children.length || $('startList').options.length < 3;
     }
 
     async function loadLists() {

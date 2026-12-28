@@ -399,3 +399,17 @@ test('sends no categories for a list without any, and hides none while they are 
   await off.settled();
   assert.deepStrictEqual(received(off, 1), ['milk', 'oat', 'slides', 'call']);
 });
+
+test('opens the only list at the start', async () => {
+  const start = (chosen, ids = ['/u/a/', '/u/b/']) => settings.message(chosen, ids).START_LIST;
+  assert.strictEqual(start({}), 0);
+  assert.strictEqual(start({}, ['/u/a/']), LIST);
+  assert.strictEqual(start({ hiddenLists: ['/u/b/'] }), LIST);
+  assert.strictEqual(start({ hiddenLists: ['/u/b/'], startList: '/u/b/' }), LIST);
+  assert.strictEqual(start({ hiddenLists: ['/u/a/', '/u/b/'] }), 0); // then all are shown
+  assert.strictEqual(start({ hiddenLists: ['/u/b/'], myDay: true }), 0); // My Day is there to choose too
+  // The watch learns of it once the lists are known
+  const app = startPkjs({ listIds: '[]' }, { list: LISTS.slice(0, 1) });
+  await app.settled();
+  assert.deepStrictEqual(app.sent.filter((m) => m.START_LIST !== undefined).map((m) => m.START_LIST), [0, LIST]);
+});

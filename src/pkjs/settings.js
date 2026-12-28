@@ -33,8 +33,16 @@ function syncAt(settings, offset) {
   return (((minute + offset) % 60) + 60) % 60;
 }
 
-function message(settings) {
-  var hidden = (settings.hiddenLists || []).indexOf(settings.startList) >= 0;
+// The id of the list to open at the start, '' for the page with all lists. If there is only one to choose from,
+// it is that one. ids: of all lists on the server
+function startList(settings, ids) {
+  if (settings.startList && (settings.hiddenLists || []).indexOf(settings.startList) < 0) return settings.startList;
+  var shown = withoutHidden(ids.map(function (id) { return { id: id }; }), settings);
+  return shown.length === 1 && !smartLists(settings).length ? shown[0].id : '';
+}
+
+function message(settings, ids) {
+  var start = startList(settings, ids || []);
   return {
     TOUCH: settings.touch === false ? 0 : 1,
     VIBRATION: VIBRATIONS[settings.vibration] || VIBRATIONS.all,
@@ -42,7 +50,7 @@ function message(settings) {
     SYNC_AT: syncAt(settings),
     GROUPS: settings.groupByCategory === true ? 1 : 0,
     SMART_LISTS: smartLists(settings).reduce(function (flags, id) { return flags | SMART_FLAGS[id]; }, 0),
-    START_LIST: settings.startList && !hidden ? keyOf(settings.startList) : NO_LIST,
+    START_LIST: start ? keyOf(start) : NO_LIST,
   };
 }
 

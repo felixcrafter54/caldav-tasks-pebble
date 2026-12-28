@@ -77,10 +77,12 @@ Fälligkeitsdaten ändern, Aufgaben löschen, Änderungen ohne Verbindung, mehre
 New, off until you turn it on in the settings:
 - Group by category: when you open a list, you choose a category first and see only its tasks. Lists without categories open as before.
 - Choose which categories the watch shows. New tasks get the category you add them in.
+If the watch shows only one list, it now opens at once.
 
 Neu, aus, bis du es in den Einstellungen einschaltest:
 - Nach Kategorie gruppieren: Wenn du eine Liste öffnest, wählst du zuerst eine Kategorie und siehst nur deren Aufgaben. Listen ohne Kategorien öffnen sich wie bisher.
 - Wähle, welche Kategorien die Uhr zeigt. Neue Aufgaben bekommen die Kategorie, in der du sie hinzufügst.
+Zeigt die Uhr nur eine Liste, öffnet sie sich jetzt sofort.
 ```
 
 ## Release notes for 1.4.0
