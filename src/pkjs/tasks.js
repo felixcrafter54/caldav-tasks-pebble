@@ -1,6 +1,6 @@
 // The open or the completed tasks of a list as the watch shows them: what the plugin delivers, plus what the user
 // just changed on the watch and the plugin may not know yet.
-// Tasks are { id, name, listId, parentId, done, favorite, myDay, dueToday }, each after its parent; root tasks have
+// Tasks are { id, name, listId, parentId, done, favorite, myDay, dueToday, categories }, each after its parent; root tasks have
 // parentId null. The user can change the fields done, favorite and myDay.
 
 // How long a saved change still outweighs what the plugin delivers. It may be from a request that

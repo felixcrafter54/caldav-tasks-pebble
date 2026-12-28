@@ -3,7 +3,7 @@
 #include "items.h"
 #include "phone.h"
 
-// Shows root tasks of a list: the open ones (ViewTasks) or, in a window on top of that, those
+// Shows root tasks of a list or of one of its categories: the open ones (ViewTasks) or, in a window on top of that, those
 // completed last (ViewCompleted)
 void tasks_window_push(View view, uint32_t list_key);
 // These ignore anything that isn't for a list on screen. tasks_window_set_items() takes the list over.

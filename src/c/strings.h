@@ -40,6 +40,8 @@ typedef enum {
   StringMyDay,
   StringFavorites,
   StringFavorite,
+  StringAllTasks,
+  StringNoCategory,
   StringCount
 } StringId;
 

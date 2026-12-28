@@ -26,6 +26,8 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
     [StringMyDay] = "My Day",
     [StringFavorites] = "Favorites",
     [StringFavorite] = "Favorite",
+    [StringAllTasks] = "All",
+    [StringNoCategory] = "No category",
   },
   [LanguageGerman] = {
     [StringLoading] = "Lade …",
@@ -49,6 +51,8 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
     [StringMyDay] = "Mein Tag",
     [StringFavorites] = "Favoriten",
     [StringFavorite] = "Favorit",
+    [StringAllTasks] = "Alle",
+    [StringNoCategory] = "Ohne Kategorie",
   },
 };
 

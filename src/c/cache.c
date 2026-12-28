@@ -1,12 +1,14 @@
 #include "cache.h"
+#include "settings.h"
 
 #define VERSION 1
 #define BLOCK_BYTES PERSIST_DATA_MAX_LENGTH
 #define MAX_BLOCKS 30
 #define LIST_BLOCKS 4
+#define GROUP_BLOCKS 2 // only taken from the tasks if the user wants categories
 
 // Each slot has its header under base, followed by blocks of whole packed items
-static const uint32_t BASE[] = { [CacheLists] = 1000, [CacheTasks] = 2000 };
+static const uint32_t BASE[] = { [CacheLists] = 1000, [CacheTasks] = 2000, [CacheGroups] = 3000 };
 
 typedef struct {
   uint8_t version;
@@ -20,8 +22,12 @@ static int prv_max_blocks(CacheSlot slot) {
   if (slot == CacheLists) {
     return LIST_BLOCKS;
   }
+  if (slot == CacheGroups) {
+    return GROUP_BLOCKS;
+  }
   // Leaves room for the lists, the theme and the bookkeeping of the system
-  const int blocks = (int)(persist_get_max_size() / BLOCK_BYTES) - LIST_BLOCKS - 3;
+  const int blocks = (int)(persist_get_max_size() / BLOCK_BYTES) - LIST_BLOCKS - 3 -
+                     (settings_groups() ? GROUP_BLOCKS : 0);
   return blocks > MAX_BLOCKS ? MAX_BLOCKS : blocks;
 }
 
@@ -35,6 +41,7 @@ void cache_clear_slot(CacheSlot slot) {
 void cache_clear(void) {
   cache_clear_slot(CacheLists);
   cache_clear_slot(CacheTasks);
+  cache_clear_slot(CacheGroups);
 }
 
 void cache_save(CacheSlot slot, uint32_t list_key, const ItemList *list) {

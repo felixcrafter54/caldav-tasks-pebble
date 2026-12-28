@@ -1,6 +1,7 @@
 #include "tasks_window.h"
 #include "cache.h"
 #include "detail_window.h"
+#include "groups_window.h"
 #include "layout.h"
 #include "new_task.h"
 #include "notice.h"
@@ -35,14 +36,9 @@ static TasksWindow *prv_window_of(const ItemList *tasks) {
 // What a row shows, from top to bottom
 typedef enum { RowNew, RowTask, RowNoTasks, RowMore, RowShowCompleted } RowKind;
 
-// Whether the tasks are from several lists
-static bool prv_is_smart(const TasksWindow *self) {
-  return self->list_key == LIST_MY_DAY || self->list_key == LIST_FAVORITES;
-}
-
 // The row of the first root task. Above it is "New task", unless there is no one list to add it to.
 static uint16_t prv_first_row(const TasksWindow *self) {
-  return self->view == ViewTasks && !prv_is_smart(self) ? 1 : 0;
+  return self->view == ViewTasks && !list_is_smart(self->list_key) ? 1 : 0;
 }
 
 // What the open tasks are cached under. My Day is another list every day: yesterday's must not show up.
@@ -229,6 +225,8 @@ static void prv_window_unload(Window *window) {
   if (self->view == ViewCompleted && s_open.window) {
     // Back to the open tasks, which the phone stopped following. Some may have been reopened.
     phone_request_tasks(ViewTasks, s_open.list_key);
+  } else if (self->view == ViewTasks) {
+    groups_window_reload();
   }
 }
 

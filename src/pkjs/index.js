@@ -5,24 +5,29 @@ var shorten = require('./text').shorten;
 var themeMessage = require('./theme');
 var Tasks = require('./tasks');
 var settings = require('./settings');
+var groups = require('./groups');
 var sync = require('./sync');
 
 var PLUGIN = '8941bea8-f086-4eae-b077-5329813e4ef1'; // this pbw's UUID
 var WATCH_STATE = '00000000-0000-0000-0001-000000000007'; // the phone app's own plugin
 var LANGUAGE = 'language'; // localStorage: the watch's language, for src/plugin/texts.js
 var LIST_IDS = 'listIds'; // localStorage: ids of the lists the watch has
+var GROUP_IDS = 'groupIds'; // localStorage: ids of the categories the watch has, see groups.js
 var TASK_IDS = 'taskIds'; // localStorage, with the view added: { listId, ids, listIds } of the tasks the watch has
 var MAX_LISTS = 50;
 var MAX_TASKS = 200; // matches MAX_ITEMS in src/c/items.h
+var MAX_DELIVERED = 200; // the most tasks the plugin delivers; matches MAX_TASKS in src/plugin/index.js
 var MAX_TASKS_SMALL = 80; // for watches with 64 KB: three such lists have to fit at once
 var MAX_COMPLETED = 50; // root tasks; matches MAX_COMPLETED in src/plugin/index.js
 var SAVE_WAIT_MS = 5000;
+var FRESH_MS = 10000; // how long the tasks of a list are good for its categories too, without loading them again
 var MAX_DATA = 1000; // bytes, has to fit INBOX_BYTES in src/c/phone.c
 
 // Matches View in src/c/phone.h
 var LISTS = 0;
 var TASKS = 1;
 var COMPLETED = 2;
+var GROUPS = 3; // the categories of a list
 
 // Matches ErrorCode in src/c/strings.h; the watch has the texts.
 var ERRORS = {
@@ -53,7 +58,8 @@ var listSubscription = null;
 var statusSubscription = null;
 var taskSubscription = null;
 var view = LISTS; // what the user is waiting for, or looking at
-var openListId = null;
+var openListId = null; // or the id of a category, see groups.js
+var loaded = null; // { listId, completed, instances, time } from the plugin, for the subscription there is
 var tasks = {}; // by view
 tasks[TASKS] = new Tasks(false);
 tasks[COMPLETED] = new Tasks(true);
@@ -135,30 +141,54 @@ function sendSettings() {
   sender.send('settings', [settings.message(settings.read())]);
 }
 
+// How many tasks to have the plugin deliver. All it can if some are left out here.
+function taskLimit() {
+  return settings.read().groupByCategory === true ? MAX_DELIVERED : MAX_TASKS;
+}
+
 function isFull(instances) {
   var roots = instances.filter(function (i) { return !i.properties.parentId.longText.text; });
-  return instances.length >= MAX_TASKS || (view === COMPLETED && roots.length >= MAX_COMPLETED);
+  return instances.length >= taskLimit() || (view === COMPLETED && roots.length >= MAX_COMPLETED);
 }
 
 function onTasks(listId, instances) {
   // Another app may have selected another list in the meantime
   if (instances.length && items.selectionOf(instances[0]) !== listId) return;
   currentSince = Date.now();
-  var shown = tasks[view].update(items.fromTasks(instances), Date.now());
+  loaded = { listId: listId, completed: view === COMPLETED, instances: instances, time: Date.now() };
+  showLoaded();
+}
+
+// Sends the watch what it has open of the tasks that are loaded.
+function showLoaded() {
+  var instances = loaded.instances;
+  var delivered = items.fromTasks(instances);
+  // A smart list has the tasks of all categories
+  var hidden = loaded.listId[0] === '/' ? settings.hiddenCategories(settings.read()) : [];
+  if (view === GROUPS) {
+    tasks[TASKS].open(); // without those completed on the watch
+    tasks[TASKS].update(delivered, Date.now());
+    var rows = groups.rows(tasks[TASKS].shown, loaded.listId, hidden).slice(0, MAX_TASKS);
+    localStorage.setItem(GROUP_IDS, JSON.stringify(rows.map(function (row) { return row.id; })));
+    sendItems(GROUPS, items.keyOf(openListId), rows, false);
+    return;
+  }
+  var shown = tasks[view].update(groups.filter(delivered, openListId, hidden), Date.now());
   sendWantedText();
   if (!shown) return;
+  var full = isFull(instances) || shown.length > MAX_TASKS;
   shown = shown.slice(0, MAX_TASKS);
   localStorage.setItem(TASK_IDS + view, JSON.stringify({
-    listId: listId,
+    listId: openListId,
     ids: shown.map(function (t) { return t.id; }),
     listIds: shown.map(function (t) { return t.listId; }), // they differ in a smart list
   }));
-  sendItems(view, items.keyOf(listId), items.withIndexes(shown), isFull(instances));
+  sendItems(view, items.keyOf(openListId), items.withIndexes(shown), full);
 }
 
 // Sends the full name of the task the watch asked for, once its list is loaded.
 function sendWantedText() {
-  if (!wantedText || !openListId || items.keyOf(openListId) !== wantedText.listKey) return;
+  if (!wantedText || !openListId || view === GROUPS || items.keyOf(openListId) !== wantedText.listKey) return;
   var task = (tasks[view].shown || []).filter(function (t) { return items.keyOf(t.id) === wantedText.taskKey; })[0];
   if (!task) return;
   sender.send('text', [{ TASK: wantedText.taskKey, TEXT: shorten(task.name, MAX_DATA) }]);
@@ -170,6 +200,7 @@ function onStatus(instance) {
   if (!instance || !instance.properties.state || !instance.properties.time) return;
   var code = instance.properties.state.longText.text;
   if (code === 'OK' || instance.properties.time.numericValue.value < currentSince) return;
+  loaded = null;
   allLists = null; // a changed setting must not bring them back in place of the error
   sendError(code);
 }
@@ -194,6 +225,7 @@ function closeList() {
   if (taskSubscription) taskSubscription.unsubscribe();
   taskSubscription = null;
   openListId = null;
+  loaded = null;
   opening++;
 }
 
@@ -209,7 +241,7 @@ function loadLists() {
 
 function subscribeToTasks(listId) {
   if (taskSubscription) taskSubscription.unsubscribe();
-  taskSubscription = subscribe(view === COMPLETED ? 'completed' : 'task', MAX_TASKS, function (instances) { onTasks(listId, instances); });
+  taskSubscription = subscribe(view === COMPLETED ? 'completed' : 'task', taskLimit(), function (instances) { onTasks(listId, instances); });
 }
 
 // Resolves once the changes made so far are saved, or after a while: what is read then has them.
@@ -217,18 +249,30 @@ function whenSaved() {
   return Promise.race([saving, new Promise(function (resolve) { setTimeout(resolve, SAVE_WAIT_MS); })]);
 }
 
-// target: TASKS or COMPLETED
+// key: of a list or a category. target: TASKS, COMPLETED or, for a list, GROUPS
 function openList(key, target) {
+  var id = findList(key);
+  var listId = id && groups.listOf(id);
+  // From the categories to the tasks and back, there is something to show at once
+  var known = settings.read().groupByCategory === true && loaded && loaded.listId === listId && loaded.completed === (target === COMPLETED) ? loaded : null;
   view = target;
+  if (target !== GROUPS) tasks[target].open();
+  if (known && Date.now() - known.time < FRESH_MS) {
+    openListId = id;
+    showLoaded();
+    return;
+  }
   closeList();
-  tasks[target].open();
   currentSince = Date.now();
-  var listId = findList(key);
-  if (!listId) {
+  if (!id) {
     sender.send('items' + target, [{ ERROR: ERRORS.UNKNOWN, VIEW: target, LIST: key }]);
     return;
   }
-  openListId = listId;
+  openListId = id;
+  if (known) {
+    loaded = known;
+    showLoaded();
+  }
   var current = opening;
   whenSaved().then(function () {
     return Pebble.invokeAction({ plugin: PLUGIN, action: 'select_list', args: { listId: listId } });
@@ -273,7 +317,7 @@ function changeTask(listKey, taskKey, fieldNumber, value) {
     tasks[COMPLETED].settle(uid, field, value, result.ok, Date.now());
     answer(result.ok ? null : errorOf(result));
     // Whatever went wrong, show what is really on the server
-    if (!result.ok && openListId === known.openIn && taskSubscription) subscribeToTasks(openListId);
+    if (!result.ok && openListId === known.openIn && taskSubscription) subscribeToTasks(groups.listOf(openListId));
   });
 }
 
@@ -290,7 +334,8 @@ function addTask(payload) {
     if (error) message.ERROR = ERRORS[error];
     sender.send('added', [message]);
   }
-  if (parent) listId = parent.listId;
+  var category = listId && groups.categoryOf(listId);
+  listId = parent ? parent.listId : listId && groups.listOf(listId);
   // A smart list only takes subtasks, which go where their parent is
   if (!listId || listId[0] !== '/' || (payload.PARENT !== undefined && !parent)) {
     answer('GONE');
@@ -299,19 +344,21 @@ function addTask(payload) {
   // The watch cuts off long texts, possibly in the middle of a character
   var args = { title: payload.ADD_TASK.replace(/\ufffd+$/, ''), uid: uid, listId: listId };
   if (parent) args.parentUid = parent.uid;
+  else if (category) args.category = category; // else it wouldn't show up where it was added
   save('add_task', args).then(function (result) { answer(result.ok ? null : errorOf(result)); });
 }
 
 function findList(key) {
   var chosen = settings.read();
   // The start list may be one the watch was never sent
-  return JSON.parse(localStorage.getItem(LIST_IDS) || '[]').concat(settings.smartLists(chosen), chosen.startList || []).filter(function (id) {
+  return JSON.parse(localStorage.getItem(LIST_IDS) || '[]').concat(settings.smartLists(chosen), chosen.startList || [],
+    JSON.parse(localStorage.getItem(GROUP_IDS) || '[]'), openListId || []).filter(function (id) {
     return items.keyOf(id) === key;
   })[0];
 }
 
-// A task the watch has, by its key: { listId, uid, openIn }, null if there is none. openIn is the list or
-// smart list it is shown in, listId the list it belongs to.
+// A task the watch has, by its key: { listId, uid, openIn }, null if there is none. openIn is the list,
+// category or smart list it is shown in, listId the list it belongs to.
 function findTask(listKey, taskKey) {
   var found = null;
   [TASKS, COMPLETED].forEach(function (target) {
@@ -320,7 +367,7 @@ function findTask(listKey, taskKey) {
     known.ids.forEach(function (id, i) {
       if (found || items.keyOf(id) !== taskKey) return;
       // An earlier version didn't store listIds
-      found = { listId: (known.listIds && known.listIds[i]) || known.listId, uid: id, openIn: known.listId };
+      found = { listId: (known.listIds && known.listIds[i]) || groups.listOf(known.listId), uid: id, openIn: known.listId };
     });
   });
   return found;
@@ -382,7 +429,7 @@ Pebble.addEventListener('appmessage', function (event) {
     sendWantedText();
   } else if (payload.ADD_TASK !== undefined) addTask(payload);
   else if (payload.TASK !== undefined) changeTask(payload.LIST | 0, payload.TASK | 0, payload.FIELD | 0, !!payload.VALUE);
-  else if (payload.OPEN_LIST !== undefined) openList(payload.OPEN_LIST | 0, payload.VIEW === COMPLETED ? COMPLETED : TASKS);
+  else if (payload.OPEN_LIST !== undefined) openList(payload.OPEN_LIST | 0, payload.VIEW === COMPLETED || payload.VIEW === GROUPS ? payload.VIEW : TASKS);
   else if (payload.RELOAD) loadLists();
 });
 
@@ -391,5 +438,6 @@ Pebble.addEventListener('configmessage', function (event) {
   sendSettings();
   sendTheme();
   sendLists();
+  if (loaded && view !== LISTS) showLoaded(); // without the categories hidden now
   event.respond({ ok: true });
 });

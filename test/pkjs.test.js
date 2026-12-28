@@ -9,6 +9,7 @@ const themeMessage = require('../src/pkjs/theme');
 const Tasks = require('../src/pkjs/tasks');
 const settings = require('../src/pkjs/settings');
 const sync = require('../src/pkjs/sync');
+const groups = require('../src/pkjs/groups');
 
 test('truncates without breaking UTF-8', () => {
   assert.strictEqual(truncate('Shopping', 63), 'Shopping');
@@ -102,9 +103,9 @@ test('reads dark mode and accent color from the watch settings', () => {
 });
 
 test('tells the watch the settings, and the defaults if there are none', () => {
-  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), SMART_LISTS: 0, START_LIST: 0 });
+  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), GROUPS: 0, SMART_LISTS: 0, START_LIST: 0 });
   assert.deepStrictEqual(settings.message({ touch: false, vibration: 'errors', startList: '/u/a/' }),
-    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), SMART_LISTS: 0, START_LIST: items.keyOf('/u/a/') });
+    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), GROUPS: 0, SMART_LISTS: 0, START_LIST: items.keyOf('/u/a/') });
   assert.deepStrictEqual([{ myDay: true }, { favorites: true }, { myDay: true, favorites: true }]
     .map((s) => settings.message(s).SMART_LISTS), [1, 2, 3]);
   // Only with the timeline, then unless turned off
@@ -315,4 +316,86 @@ test('ignores the tasks of another list that another app selected', async () => 
   app.message({ OPEN_LIST: items.keyOf('/u/a/'), VIEW: 1 });
   await app.settled();
   assert.ok(!app.sent.some((m) => m.VIEW === 1 && m.COUNT !== undefined));
+});
+
+const inCategories = (id, names, parentId = '') => {
+  const task = taskIn(id, '/u/a/');
+  task.properties.parentId.longText.text = parentId;
+  if (names.length) task.properties.categories = { longText: { text: names.join('\n') } };
+  return task;
+};
+const TASKS = [inCategories('milk', ['Shopping']), inCategories('oat', [], 'milk'), inCategories('slides', ['Work', 'Home']), inCategories('call', [])];
+const GROUPED = { settings: '{"groupByCategory":true}' };
+const [LIST, SHOPPING, OTHERS] = ['/u/a/', '/u/a/\nShopping', '/u/a/\n'].map(items.keyOf);
+// The names in the last complete set of items for this view
+function received(app, view) {
+  const start = app.sent.findLastIndex((m) => m.VIEW === view && m.COUNT !== undefined);
+  if (start < 0) return null;
+  const names = [];
+  for (const { DATA } of app.sent.slice(start + 1, app.sent.findIndex((m, i) => i > start && m.DONE))) {
+    for (let at = 0; at < DATA.length; at += 8 + DATA[at + 7]) names.push(Buffer.from(DATA.slice(at + 8, at + 8 + DATA[at + 7])).toString());
+  }
+  return names;
+}
+
+test('sorts the tasks of a list by category', () => {
+  const tasks = items.fromTasks(TASKS);
+  const names = (id, hidden = []) => groups.filter(tasks, id, hidden).map((task) => task.id);
+  assert.deepStrictEqual(names('/u/a/\nShopping'), ['milk', 'oat']); // with its subtask
+  assert.deepStrictEqual(names('/u/a/\nHome'), ['slides']);
+  assert.deepStrictEqual(names('/u/a/\n'), ['call']);
+  assert.deepStrictEqual(names('/u/a/'), ['milk', 'oat', 'slides', 'call']);
+  assert.deepStrictEqual(names('/u/a/', ['Shopping', 'Work']), ['slides', 'call']); // it is in Home too
+  const rows = (hidden, of = tasks) => groups.rows(of, '/u/a/', hidden).map((row) => [row.id, row.name]);
+  assert.deepStrictEqual(rows(['Work']), [['/u/a/', null], ['/u/a/\nHome', 'Home'], ['/u/a/\nShopping', 'Shopping'], ['/u/a/\n', null]]);
+  assert.deepStrictEqual(rows(['Shopping', 'Work', 'Home']), []);
+  assert.deepStrictEqual(rows([], tasks.slice(3)), []);
+});
+
+test('offers the categories of a list and opens one of them without loading it again', async () => {
+  const app = startPkjs(GROUPED, { list: LISTS, task: TASKS });
+  await app.settled();
+  app.message({ OPEN_LIST: LIST, VIEW: 3 });
+  await app.settled();
+  assert.deepStrictEqual(received(app, 3), ['', 'Home', 'Shopping', 'Work', '']); // the watch has the other names
+  app.message({ OPEN_LIST: SHOPPING, VIEW: 1 });
+  await app.settled();
+  assert.deepStrictEqual(received(app, 1), ['milk', 'oat']);
+  assert.deepStrictEqual(app.invoked, [['select_list', { listId: '/u/a/' }]]);
+  // What is completed there is gone from the categories
+  app.message({ TASK: items.keyOf('milk'), LIST: SHOPPING, FIELD: 0, VALUE: 1 });
+  app.message({ OPEN_LIST: LIST, VIEW: 3 });
+  await app.settled();
+  assert.deepStrictEqual(received(app, 3), ['', 'Home', 'Work', '']);
+  assert.deepStrictEqual(app.invoked[1], ['set_done', { uid: 'milk', done: true, listId: '/u/a/' }]);
+});
+
+test('a new task gets the category it was added in', async () => {
+  const app = startPkjs(GROUPED, { list: LISTS, task: TASKS });
+  await app.settled();
+  app.message({ OPEN_LIST: LIST, VIEW: 3 });
+  await app.settled();
+  app.message({ OPEN_LIST: SHOPPING, VIEW: 1 });
+  await app.settled();
+  app.message({ ADD_TASK: 'Tea', LIST: SHOPPING, REQUEST: 1, TIME: 2 });
+  app.message({ ADD_TASK: 'Sub', LIST: SHOPPING, PARENT: items.keyOf('milk'), REQUEST: 2, TIME: 2 });
+  app.message({ ADD_TASK: 'Any', LIST: OTHERS, REQUEST: 3, TIME: 2 });
+  await app.settled();
+  assert.deepStrictEqual(app.invoked.slice(1).map(([, args]) => args), [
+    { title: 'Tea', uid: '2-1@caldav-tasks', listId: '/u/a/', category: 'Shopping' },
+    { title: 'Sub', uid: '2-2@caldav-tasks', listId: '/u/a/', parentUid: 'milk' },
+    { title: 'Any', uid: '2-3@caldav-tasks', listId: '/u/a/' }]);
+});
+
+test('sends no categories for a list without any, and hides none while they are off', async () => {
+  const plain = startPkjs(GROUPED, { list: LISTS, task: [inCategories('call', [])] });
+  await plain.settled();
+  plain.message({ OPEN_LIST: LIST, VIEW: 3 });
+  await plain.settled();
+  assert.deepStrictEqual(received(plain, 3), []);
+  const off = startPkjs({ settings: '{"hiddenCategories":["Shopping"]}' }, { list: LISTS, task: TASKS });
+  await off.settled();
+  off.message({ OPEN_LIST: LIST, VIEW: 1 });
+  await off.settled();
+  assert.deepStrictEqual(received(off, 1), ['milk', 'oat', 'slides', 'call']);
 });
