@@ -10,7 +10,8 @@ var sync = require('./sync');
 
 var PLUGIN = '8941bea8-f086-4eae-b077-5329813e4ef1'; // this pbw's UUID
 var WATCH_STATE = '00000000-0000-0000-0001-000000000007'; // the phone app's own plugin
-var LANGUAGE = 'language'; // localStorage: the watch's language, for src/plugin/texts.js
+var LANGUAGE = 'language'; // localStorage: the watch's language, for src/plugin/texts.js and settings.js
+var PLATFORM = 'platform'; // localStorage: such as emery, for src/plugin/settings.js
 var LIST_IDS = 'listIds'; // localStorage: ids of the lists the watch has
 var GROUP_IDS = 'groupIds'; // localStorage: ids of the categories the watch has, see groups.js
 var CATEGORIES = 'categories'; // localStorage: id of a list -> names of the categories its open tasks had last
@@ -438,6 +439,7 @@ Pebble.addEventListener('ready', function () {
   var watch = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
   if (watch && watch.platform === 'flint') MAX_TASKS = MAX_TASKS_SMALL;
   if (watch && watch.language) localStorage.setItem(LANGUAGE, watch.language);
+  if (watch && watch.platform) localStorage.setItem(PLATFORM, watch.platform);
   var chosen = settings.read();
   maybeHidden = sync.isTime(Date.now(), settings.syncMinutes(chosen), settings.syncAt(chosen));
   if (maybeHidden) goBackLater();
