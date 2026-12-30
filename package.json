@@ -53,7 +53,8 @@
       "SMART_LISTS",
       "FROM_PHONE",
       "SYNC_AT",
-      "GROUPS"
+      "GROUPS",
+      "KEYBOARD"
     ],
     "resources": {
       "media": [
