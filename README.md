@@ -14,7 +14,7 @@ watchapp for the Pebble Round 2, Pebble Time 2 and Pebble 2 Duo, in English and 
 
 - See your lists, open tasks and subtasks
 - Complete tasks, or mark them as open again
-- Add tasks and subtasks by voice
+- Add tasks and subtasks by voice, or with a [touch keyboard](#touch-keyboard) on the Pebble Time 2
 - Look up what you completed last
 - Use the buttons, or touch where the watch has it
 - Follows the watch's dark mode and accent color
@@ -78,6 +78,17 @@ category, and "No category". Choose one to see only its tasks. A list without ca
   Favorites and the timeline.
 - You can hide "No category" too, in lists that have categories. If only one category is left, the list opens with
   its tasks at once, and new tasks get that category.
+
+### Touch keyboard
+
+On a Pebble Time 2 whose language is English, you can type new tasks. Open CalDAV Tasks once on the watch, then turn
+on **Touch keyboard** in the settings and choose what "New task" opens: voice, the keyboard, or a choice each time. For
+the other one, hold Select, or tap the symbol at the right of the selected row.
+
+Tap a key for its large letter, or swipe from it towards a small one. Swipe up from `BS` for capitals. Select shows
+your text, Select again saves the task, and Back discards it.
+
+The keyboard is Swiper Typer by S1lentWanderer (MIT license, in `src/c/swiper_typer/`).
 
 ## Privacy
 

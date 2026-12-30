@@ -175,7 +175,8 @@ test('adds root tasks at the end if the user wants that', async () => {
 test('keeps the settings, with defaults for what is missing or unknown', async () => {
   const phone = start(accepting('right'), ACCOUNT);
   const defaults = { touch: true, startList: '', hiddenLists: [], vibration: 'all', theme: 'watch', newTasks: 'top',
-    myDay: false, favorites: false, timeline: false, groupByCategory: false, hiddenCategories: [], reminders: true, syncEvery: '60', syncMinute: 37 };
+    myDay: false, favorites: false, timeline: false, groupByCategory: false, hiddenCategories: [], reminders: true, syncEvery: '60', syncMinute: 37,
+    keyboard: false, newTaskInput: 'voice' };
   assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, defaults);
   await phone.settings({ type: 'settings', settings: { touch: false, startList: '/u/a/', theme: 'pink' } });
   const { settings } = await phone.settings({ type: 'settings', settings: { vibration: 'errors', hiddenLists: ['/u/b/', 5] } });
@@ -193,6 +194,17 @@ test('keeps the settings, with defaults for what is missing or unknown', async (
   assert.deepStrictEqual((await phone.settings({ type: 'signOut' })).settings, { ...settings, startList: '', hiddenLists: [] });
   localStorage.setItem('settings', '{');
   assert.deepStrictEqual((await phone.settings({ type: 'load' })).settings, defaults);
+});
+
+test('offers the keyboard only for a Pebble Time 2 in English', async () => {
+  const phone = start(accepting('right'), ACCOUNT);
+  const offered = async () => (await phone.settings({ type: 'load' })).hasKeyboard;
+  assert.strictEqual(await offered(), false); // the app wasn't opened yet
+  for (const [platform, language, expected] of [['emery', 'en_US', true], ['emery', 'de_DE', false], ['gabbro', 'en_US', false], ['flint', 'en_US', false]]) {
+    localStorage.setItem('platform', platform);
+    localStorage.setItem('language', language);
+    assert.strictEqual(await offered(), expected, platform + ' ' + language);
+  }
 });
 
 test('gives the settings page the lists to choose from', async () => {

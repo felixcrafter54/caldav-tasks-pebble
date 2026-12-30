@@ -130,7 +130,7 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
     if (subtask >= 0) {
       task_row_draw(ctx, cell, detail->tasks, subtask);
     } else {
-      menu_cell_basic_draw(ctx, cell, string_get(new_task_is_saving() ? StringSaving : StringNewSubtask), NULL, NULL);
+      new_task_draw_row(ctx, cell, string_get(StringNewSubtask));
     }
     return;
   }
@@ -156,7 +156,7 @@ static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
   } else if (row == RowAction) {
     tasks_window_toggle(detail->tasks, detail->key, FieldDone);
   } else if (prv_is_add_row(detail, row)) {
-    new_task_dictate(tasks_window_list_key(detail->tasks), detail->key);
+    new_task_start(tasks_window_list_key(detail->tasks), detail->key, NewTaskPress);
   } else {
     text_window_push(tasks_window_list_key(detail->tasks), &detail->tasks->items[detail->index]);
   }
@@ -170,6 +170,7 @@ static void prv_toggle(MenuLayer *menu, MenuIndex *index, void *context) {
     return;
   }
   if (prv_is_add_row(detail, row)) {
+    new_task_start(tasks_window_list_key(detail->tasks), detail->key, NewTaskHold);
     return;
   }
   const int16_t subtask = prv_subtask(detail, row);
@@ -179,7 +180,9 @@ static void prv_toggle(MenuLayer *menu, MenuIndex *index, void *context) {
 static void prv_tapped(MenuLayer *menu, MenuIndex *index, void *context) {
   Detail *detail = context;
   const int16_t row = prv_row(detail, index);
-  if (row < RowSubtasks || prv_is_add_row(detail, row)) {
+  if (prv_is_add_row(detail, row)) {
+    new_task_tapped(tasks_window_list_key(detail->tasks), detail->key);
+  } else if (row < RowSubtasks) {
     prv_select(menu, index, context); // no checkbox in these rows
   } else {
     page_tapped(&detail->page, index);

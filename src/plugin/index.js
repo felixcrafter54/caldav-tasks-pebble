@@ -2,7 +2,7 @@
 // It is started fresh for every request, so all state lives in the phone's storage.
 const { CalDavClient, CalDavError, checkAddress, originOf, hostOf, isLocalAddress } = require('./caldav');
 const { parseTask, userCategories, isFavorite, isMyDay, openTasks, completedTasks, setDone, MARKS, setMark, newTask, orderOnTop } = require('./vtodo');
-const { isListId, isSmartList, withoutHidden, readSettings, changeSettings } = require('./settings');
+const { hasKeyboard, isListId, isSmartList, withoutHidden, readSettings, changeSettings } = require('./settings');
 const { isDueToday } = require('./due');
 const pins = require('./pins');
 const { textOf } = require('./texts');
@@ -386,9 +386,9 @@ async function saveChoices(changes) {
 
 function viewOf(account) {
   // The password never leaves secure storage; the page only learns that there is one.
-  return account
+  return Object.assign({ hasKeyboard: hasKeyboard() }, account
     ? { url: account.url, user: account.user, configured: true }
-    : { url: '', user: '', configured: false };
+    : { url: '', user: '', configured: false });
 }
 
 async function handleSettings(message) {

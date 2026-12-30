@@ -103,11 +103,15 @@ test('reads dark mode and accent color from the watch settings', () => {
 });
 
 test('tells the watch the settings, and the defaults if there are none', () => {
-  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), GROUPS: 0, SMART_LISTS: 0, START_LIST: 0 });
+  assert.deepStrictEqual(settings.message({}), { TOUCH: 1, VIBRATION: 0, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), GROUPS: 0, KEYBOARD: 0, SMART_LISTS: 0, START_LIST: 0 });
   assert.deepStrictEqual(settings.message({ touch: false, vibration: 'errors', startList: '/u/a/' }),
-    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), GROUPS: 0, SMART_LISTS: 0, START_LIST: items.keyOf('/u/a/') });
+    { TOUCH: 0, VIBRATION: 1, SYNC_MINUTES: 0, SYNC_AT: settings.syncAt({}), GROUPS: 0, KEYBOARD: 0, SMART_LISTS: 0, START_LIST: items.keyOf('/u/a/') });
   assert.deepStrictEqual([{ myDay: true }, { favorites: true }, { myDay: true, favorites: true }]
     .map((s) => settings.message(s).SMART_LISTS), [1, 2, 3]);
+  // What a short press does only matters with the keyboard on
+  assert.deepStrictEqual([{ newTaskInput: 'ask' }, { keyboard: true }, { keyboard: true, newTaskInput: 'voice' },
+    { keyboard: true, newTaskInput: 'keyboard' }, { keyboard: true, newTaskInput: 'ask' }]
+    .map((s) => settings.message(s).KEYBOARD), [0, 1, 1, 2, 3]);
   // Only with the timeline, then unless turned off
   assert.strictEqual(settings.message({ syncEvery: '15' }).SYNC_MINUTES, 0);
   assert.strictEqual(settings.message({ timeline: true }).SYNC_MINUTES, 60);

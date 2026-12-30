@@ -380,6 +380,7 @@ static void prv_inbox_received(DictionaryIterator *message, void *context) {
       .smart_lists = prv_int(message, MESSAGE_KEY_SMART_LISTS),
       .sync_at = prv_int(message, MESSAGE_KEY_SYNC_AT),
       .groups = prv_int(message, MESSAGE_KEY_GROUPS) != 0,
+      .keyboard = prv_int(message, MESSAGE_KEY_KEYBOARD),
     };
     if (settings_set(settings)) {
       s_handlers.settings_changed();
