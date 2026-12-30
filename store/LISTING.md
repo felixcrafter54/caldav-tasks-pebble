@@ -6,13 +6,13 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | --- | --- |
 | App name | CalDAV Tasks |
 | Category | Tools & Utilities |
-| Version | 1.5.0 |
+| Version | 1.6.0 |
 | Platforms | gabbro (Pebble Round 2), emery (Pebble Time 2), flint (Pebble 2 Duo) |
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
 | Large icon | `store/icon_large_144.png` |
 | Banners | `store/banner_<platform>.png`, one per platform |
-| Screenshots | `store/screenshots/`, five per platform, two of them GIFs, in the order of their numbers |
+| Screenshots | `store/screenshots/`, five per platform, in the order of their numbers. For emery `emery_6_keyboard.gif` takes the place of `emery_3_lists.png`, which is not in the store |
 
 Banners can only be uploaded in the Developer Dashboard, not with `pebble publish`. When replacing the
 screenshots, remove the old ones there too: there is room for five per platform.
@@ -25,7 +25,7 @@ The store has a single description field, so both languages go into it, English 
 Check off your tasks right from your wrist. CalDAV Tasks shows the task lists from your own server, with no extra service and no extra account.
 
 - Check off tasks and subtasks with one long press, or a tap where your watch has touch
-- Add tasks by voice
+- Add tasks by voice, or type them with a touch keyboard on a Pebble Time 2 set to English
 - All your lists, with progress for tasks that have subtasks
 - Completed something by mistake? Find it again and mark it as open
 - Due tasks in your watch's timeline, with reminders, if you turn it on
@@ -51,7 +51,7 @@ DEUTSCH
 Hake deine Aufgaben direkt am Handgelenk ab. CalDAV Tasks zeigt die Aufgabenlisten von deinem eigenen Server, ohne zusätzlichen Dienst und ohne zusätzliches Konto.
 
 - Aufgaben und Unteraufgaben abhaken: einmal lange drücken, oder antippen, wenn deine Uhr Touch hat
-- Aufgaben per Sprache hinzufügen
+- Aufgaben per Sprache hinzufügen, oder auf einer Pebble Time 2 mit Sprache Englisch über eine Touch-Tastatur
 - Alle deine Listen, mit Fortschritt bei Aufgaben mit Unteraufgaben
 - Aus Versehen erledigt? Wiederfinden und als offen markieren
 - Fällige Aufgaben in der Timeline deiner Uhr, mit Erinnerungen, wenn du das einschaltest
@@ -69,6 +69,22 @@ Dein Handy spricht direkt mit deinem Server. Dein Passwort liegt im sicheren Spe
 
 NICHT ENTHALTEN
 Fälligkeitsdaten ändern, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
+```
+
+## Release notes for 1.6.0
+
+```text
+New for the Pebble Time 2 with the watch in English, off until you turn it on in the settings:
+- Touch keyboard: type new tasks and subtasks instead of speaking them. Tap a key for its large letter, or swipe from it towards a small one. Select shows your text, Select again saves the task.
+- Choose what "New task" opens: voice, the keyboard, or a choice each time. Hold Select for the other one, or tap the symbol in the row.
+Open the app once on the watch after the update, then the setting shows up.
+The keyboard is swiper-typer by S1lentWanderer: https://codeberg.org/s1lentwanderer/swiper-typer Thank you!
+
+Neu für die Pebble Time 2, wenn die Uhr auf Englisch ist, aus, bis du es in den Einstellungen einschaltest:
+- Touch-Tastatur: Tippe neue Aufgaben und Unteraufgaben, statt sie zu sprechen. Tippe auf ein Feld für den großen Buchstaben oder wische von dort zu einem kleinen. Select zeigt den Text, nochmal Select speichert die Aufgabe.
+- Wähle, was „New task“ öffnet: Sprache, die Tastatur oder jedes Mal eine Auswahl. Für das jeweils andere hältst du Select oder tippst auf das Symbol in der Zeile.
+Öffne die App nach dem Update einmal auf der Uhr, dann erscheint die Einstellung.
+Die Tastatur ist swiper-typer von S1lentWanderer: https://codeberg.org/s1lentwanderer/swiper-typer Danke!
 ```
 
 ## Release notes for 1.5.0
@@ -180,4 +196,5 @@ Dictation needs no permission: `WatchMicrophone` is only for apps that record au
 1. `python3 tools/demo_server.py` serves made-up tasks on this machine. Never use real lists.
 2. `tools/record_images.py` records the GIFs and the screenshots of the lists and of marking a task from the
    emulators. What it needs is described at its top. The dark ones were taken with `pebble screenshot`.
+   `emery_6_keyboard.gif` was recorded separately, with simulated touches.
 3. `python3 tools/draw_images.py` draws the icons, and the banners with a picture from the GIFs.

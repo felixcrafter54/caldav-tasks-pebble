@@ -216,6 +216,9 @@ Off by default. Uses only standard properties, so it works with tasks from any a
    when it ends.
 7. "New task", the first row of a list, and "New subtask", the last row in the details of an open root
    task, start dictation. If saving fails, Select sends the same text again.
+   With the touch keyboard on (see below), they offer both: a short press for one and holding Select for the other,
+   which the row names in a second line. Its symbol at the right can be tapped instead, once the row is selected.
+   Or a menu asks each time.
 
 ## Settings
 The settings page shows them once an account is set up, and folds the account away then. It saves each one at
@@ -227,6 +230,8 @@ watch keeps the last ones for the next start.
 | --- | --- | --- |
 | Touch | on, off | Watch. Off: no touch navigation and no raw touches. |
 | Vibration | on, only for errors, off | Watch. Dictation is the system's and not affected. |
+| Touch keyboard | off, on | Watch. Shown only for a Pebble Time 2 in English. |
+| "New task" opens | voice (hold for the keyboard), the keyboard (hold for voice), a choice each time | Watch. Shown only with the keyboard on. |
 | Appearance | same as the watch, light, dark | PebbleKit JS, in place of the watch's dark mode. The accent color stays. |
 | New tasks | at the top, at the bottom | Plugin, so also for other apps. At the bottom: without an order, like subtasks. |
 | Due tasks in the timeline | off, on | Plugin. |
@@ -243,6 +248,17 @@ With a single list on the server, the page doesn't offer "Lists on the watch". I
 there are at least two lists to choose from, smart lists included.
 
 Signing out resets the start list, the hidden lists and the hidden categories, since they belong to the account.
+
+## Touch keyboard
+Off by default, for new tasks and subtasks. It is [swiper-typer](https://codeberg.org/s1lentwanderer/swiper-typer)
+by S1lentWanderer, unchanged in `src/c/swiper_typer/` (MIT); `keyboard.c` connects it to the app.
+- Only on `emery`, since its layout is made for that display, and `wscript` builds it for no other watch. Only if the
+  watch is in English, since it has no umlauts. The settings page offers it only then: PebbleKit JS notes the
+  platform and the language in `localStorage` when the app starts.
+- If touch is turned off on the watch, everything is as without the keyboard. "Use touch" of this app doesn't matter.
+- It subscribes to the raw touches itself and ends the app's subscription with its own, so `page.c` gives it up
+  before and subscribes again afterwards.
+- New lines become spaces, and spaces around the text are dropped. It takes about 15 KB of the app's memory.
 
 ## Differences between the watches
 Sizes, margins and fonts are in `src/c/layout.h`.

@@ -8,6 +8,9 @@
 // Matches VIBRATIONS in src/pkjs/settings.js
 typedef enum { VibrationAll = 0, VibrationErrors = 1, VibrationOff = 2 } Vibration;
 
+// Matches KEYBOARD_USES in src/pkjs/settings.js: how "New task" uses the touch keyboard besides the voice input
+typedef enum { KeyboardOff = 0, KeyboardOnHold = 1, KeyboardOnPress = 2, KeyboardAsk = 3 } KeyboardUse;
+
 #define NO_LIST 0
 
 // Match SMART_FLAGS in src/pkjs/settings.js
@@ -22,6 +25,7 @@ typedef struct {
   uint8_t smart_lists; // SMART_* of those that are on; an earlier version stored 0 here
   uint8_t sync_at;     // minute of the hour of these updates, in UTC; earlier versions didn't store it
   uint8_t groups;      // whether to open a list with its categories; earlier versions stored 0 here, or nothing
+  uint8_t keyboard;    // KeyboardUse; earlier versions stored nothing here
 } Settings;
 
 void settings_init(void);
@@ -38,6 +42,8 @@ uint8_t settings_sync_at(void);
 bool settings_smart_list(uint8_t list);
 // Whether to show the categories of a list first
 bool settings_groups(void);
+// Not every watch has the keyboard, see keyboard_is_available()
+KeyboardUse settings_keyboard(void);
 // Whether to vibrate for something that worked, and for an error
 bool settings_vibrate_success(void);
 bool settings_vibrate_error(void);
