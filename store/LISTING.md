@@ -6,7 +6,7 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | --- | --- |
 | App name | CalDAV Tasks |
 | Category | Tools & Utilities |
-| Version | 1.6.0 |
+| Version | 1.6.1 |
 | Platforms | gabbro (Pebble Round 2), emery (Pebble Time 2), flint (Pebble 2 Duo) |
 | Source code URL | https://github.com/felixcrafter54/caldav-tasks-pebble |
 | Small icon | `store/icon_small_80.png` |
@@ -71,7 +71,9 @@ NICHT ENTHALTEN
 Fälligkeitsdaten ändern, Aufgaben löschen, Änderungen ohne Verbindung, mehrere Konten.
 ```
 
-## Release notes for 1.6.0
+## Release notes for 1.6.1
+
+1.6.0 was in the store for a few minutes only and is a draft there. Its number can't be used again.
 
 ```text
 New for the Pebble Time 2 with the watch in English, off until you turn it on in the settings:
