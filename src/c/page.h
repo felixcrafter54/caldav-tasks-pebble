@@ -26,6 +26,8 @@ void page_init(Page *page, Window *window, MenuLayerCallbacks callbacks);
 void page_deinit(Page *page);
 // To be called from the menu's select_click, which only touch uses: buttons go through the page
 void page_tapped(Page *page, MenuIndex *index);
+// In that handler: whether the row was tapped right of x
+bool page_tapped_right_of(int16_t x);
 // The text has to stay valid while it is shown
 void page_show_message(Page *page, const char *text);
 // Shows the menu, or loads its data again if it is shown already
@@ -41,3 +43,5 @@ bool page_menu_visible(const Page *page);
 void page_apply_theme(Page *page);
 // To be called when settings_touch() has changed
 void page_update_touch(void);
+// Gives up the touches until page_update_touch(), for a window that subscribes to them itself
+void page_release_touch(void);

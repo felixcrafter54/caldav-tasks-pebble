@@ -113,7 +113,7 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *index, voi
   int16_t task;
   switch (prv_row(self, index->row, &task)) {
     case RowNew:
-      menu_cell_basic_draw(ctx, cell, string_get(new_task_is_saving() ? StringSaving : StringNewTask), NULL, NULL);
+      new_task_draw_row(ctx, cell, string_get(StringNewTask));
       break;
     case RowTask:
       task_row_draw(ctx, cell, &self->tasks, task);
@@ -137,7 +137,7 @@ static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
   if (kind == RowTask) {
     detail_window_push(&self->tasks, self->tasks.items[task].key);
   } else if (kind == RowNew) {
-    new_task_dictate(self->list_key, NO_PARENT);
+    new_task_start(self->list_key, NO_PARENT, NewTaskPress);
   } else if (kind == RowShowCompleted) {
     tasks_window_push(ViewCompleted, self->list_key);
   }
@@ -146,16 +146,22 @@ static void prv_select(MenuLayer *menu, MenuIndex *index, void *context) {
 static void prv_toggle(MenuLayer *menu, MenuIndex *index, void *context) {
   TasksWindow *self = context;
   int16_t task;
-  if (prv_row(self, index->row, &task) == RowTask) {
+  const RowKind kind = prv_row(self, index->row, &task);
+  if (kind == RowTask) {
     tasks_window_toggle(&self->tasks, self->tasks.items[task].key, FieldDone);
+  } else if (kind == RowNew) {
+    new_task_start(self->list_key, NO_PARENT, NewTaskHold);
   }
 }
 
 static void prv_tapped(MenuLayer *menu, MenuIndex *index, void *context) {
   TasksWindow *self = context;
   int16_t task;
-  if (prv_row(self, index->row, &task) == RowTask) {
+  const RowKind kind = prv_row(self, index->row, &task);
+  if (kind == RowTask) {
     page_tapped(&self->page, index);
+  } else if (kind == RowNew) {
+    new_task_tapped(self->list_key, NO_PARENT);
   } else {
     prv_select(menu, index, context); // no checkbox in these rows
   }
@@ -288,7 +294,7 @@ bool tasks_window_can_add(const ItemList *tasks) {
   return prv_window_of(tasks)->view == ViewTasks;
 }
 
-void tasks_window_saving_changed(void) {
+void tasks_window_redraw(void) {
   if (s_open.window) {
     layer_mark_dirty(menu_layer_get_layer(s_open.page.menu));
   }
