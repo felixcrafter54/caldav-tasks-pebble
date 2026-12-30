@@ -12,7 +12,7 @@ Everything the Pebble appstore asks for. Nothing here is published automatically
 | Small icon | `store/icon_small_80.png` |
 | Large icon | `store/icon_large_144.png` |
 | Banners | `store/banner_<platform>.png`, one per platform |
-| Screenshots | `store/screenshots/`, five per platform, two of them GIFs, in the order of their numbers |
+| Screenshots | `store/screenshots/`, five per platform, in the order of their numbers. For emery `emery_6_keyboard.gif` takes the place of `emery_3_lists.png`, which is not in the store |
 
 Banners can only be uploaded in the Developer Dashboard, not with `pebble publish`. When replacing the
 screenshots, remove the old ones there too: there is room for five per platform.
@@ -196,4 +196,5 @@ Dictation needs no permission: `WatchMicrophone` is only for apps that record au
 1. `python3 tools/demo_server.py` serves made-up tasks on this machine. Never use real lists.
 2. `tools/record_images.py` records the GIFs and the screenshots of the lists and of marking a task from the
    emulators. What it needs is described at its top. The dark ones were taken with `pebble screenshot`.
+   `emery_6_keyboard.gif` was recorded separately, with simulated touches.
 3. `python3 tools/draw_images.py` draws the icons, and the banners with a picture from the GIFs.
