@@ -4,8 +4,6 @@ var keyOf = require('./items').keyOf;
 
 var SETTINGS = 'settings';
 var VIBRATIONS = { all: 0, errors: 1, off: 2 }; // matches Vibration in src/c/settings.h
-// What "New task" does with the keyboard on; matches KeyboardUse in src/c/settings.h, 0 is off
-var KEYBOARD_USES = { voice: 1, keyboard: 2, ask: 3 };
 // Lists across all others, off by default: id -> setting. Matches src/plugin/settings.js; the watch
 // knows them by the keys in src/c/phone.h and has their names.
 var SMART_LISTS = { 'my-day': 'myDay', favorites: 'favorites' };
@@ -43,10 +41,6 @@ function startList(settings, ids) {
   return shown.length === 1 && !smartLists(settings).length ? shown[0].id : '';
 }
 
-function keyboardUse(settings) {
-  return settings.keyboard === true ? KEYBOARD_USES[settings.newTaskInput] || KEYBOARD_USES.voice : 0;
-}
-
 function message(settings, ids) {
   var start = startList(settings, ids || []);
   return {
@@ -55,7 +49,6 @@ function message(settings, ids) {
     SYNC_MINUTES: syncMinutes(settings),
     SYNC_AT: syncAt(settings),
     GROUPS: settings.groupByCategory === true ? 1 : 0,
-    KEYBOARD: keyboardUse(settings),
     SMART_LISTS: smartLists(settings).reduce(function (flags, id) { return flags | SMART_FLAGS[id]; }, 0),
     START_LIST: start ? keyOf(start) : NO_LIST,
   };
