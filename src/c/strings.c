@@ -28,10 +28,6 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
     [StringFavorite] = "Favorite",
     [StringAllTasks] = "All",
     [StringNoCategory] = "No category",
-    [StringVoice] = "Voice",
-    [StringKeyboard] = "Keyboard",
-    [StringHoldForVoice] = "Hold for voice",
-    [StringHoldForKeyboard] = "Hold for keyboard",
   },
   [LanguageGerman] = {
     [StringLoading] = "Lade …",
@@ -57,10 +53,6 @@ static const char *const STRINGS[LanguageCount][StringCount] = {
     [StringFavorite] = "Favorit",
     [StringAllTasks] = "Alle",
     [StringNoCategory] = "Ohne Kategorie",
-    [StringVoice] = "Sprache",
-    [StringKeyboard] = "Tastatur",
-    [StringHoldForVoice] = "Halten: Sprache",
-    [StringHoldForKeyboard] = "Halten: Tastatur",
   },
 };
 
@@ -95,10 +87,6 @@ static const char *const ERRORS[LanguageCount][ErrorCount] = {
 
 static Language prv_language(void) {
   return strncmp(i18n_get_system_locale(), "de", 2) == 0 ? LanguageGerman : LanguageEnglish;
-}
-
-bool strings_are_for_english_watch(void) {
-  return strncmp(i18n_get_system_locale(), "en", 2) == 0;
 }
 
 const char *string_get(StringId id) {

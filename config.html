@@ -133,25 +133,6 @@
       </div>
     </div>
 
-    <div id="keyboardSettings" hidden>
-    <h2 data-text="keyboard"></h2>
-    <div class="card">
-      <label class="row"><span><span data-text="keyboard"></span><small data-text="keyboardHint"></small></span><input id="keyboard" type="checkbox" role="switch"></label>
-      <div id="keyboardChoices" hidden>
-      <div class="row">
-        <label for="newTaskInput" data-text="newTaskInput"></label>
-        <span class="select"><select id="newTaskInput">
-          <option value="voice" data-text="newTaskInputVoice"></option>
-          <option value="keyboard" data-text="newTaskInputKeyboard"></option>
-          <option value="ask" data-text="newTaskInputAsk"></option>
-        </select></span>
-      </div>
-      <small id="newTaskInputHint" class="note" data-text="newTaskInputHint"></small>
-      <small class="note" data-text="keyboardHelp"></small>
-      </div>
-    </div>
-    </div>
-
     <h2 data-text="timelineTitle"></h2>
     <div class="card">
       <label class="row"><span><span data-text="timeline"></span><small data-text="timelineHint"></small></span><input id="timeline" type="checkbox" role="switch"></label>
@@ -236,14 +217,6 @@
         onTheWatch: 'On the watch',
         touch: 'Use touch',
         touchHint: 'For watches with a touchscreen. The buttons always work.',
-        keyboard: 'Touch keyboard',
-        keyboardHint: 'Type new tasks instead of speaking them. Only on the Pebble Time 2 with the watch in English.',
-        newTaskInput: '“New task” opens',
-        newTaskInputVoice: 'Voice, hold for keyboard',
-        newTaskInputKeyboard: 'Keyboard, hold for voice',
-        newTaskInputAsk: 'A choice each time',
-        newTaskInputHint: 'For the other one, hold Select, or tap the symbol at the right once “New task” is selected.',
-        keyboardHelp: 'Tap a key for its large letter, or swipe from it towards a small one. Select shows your text, Select again saves the task, Back discards it.',
         vibration: 'Vibration',
         vibrationAll: 'On',
         vibrationErrors: 'Only for errors',
@@ -340,14 +313,6 @@
         onTheWatch: 'Auf der Uhr',
         touch: 'Touch verwenden',
         touchHint: 'Für Uhren mit Touchscreen. Die Tasten gehen immer.',
-        keyboard: 'Touch-Tastatur',
-        keyboardHint: 'Neue Aufgaben tippen statt sprechen. Nur auf der Pebble Time 2, wenn die Uhr auf Englisch ist.',
-        newTaskInput: '„New task“ öffnet',
-        newTaskInputVoice: 'Sprache, Halten: Tastatur',
-        newTaskInputKeyboard: 'Tastatur, Halten: Sprache',
-        newTaskInputAsk: 'Jedes Mal eine Auswahl',
-        newTaskInputHint: 'Für das jeweils andere hältst du Select oder tippst auf das Symbol rechts, sobald „New task“ ausgewählt ist.',
-        keyboardHelp: 'Tippe auf ein Feld für den großen Buchstaben oder wische von dort zu einem kleinen. Select zeigt den Text, nochmal Select speichert die Aufgabe, Zurück verwirft ihn.',
         vibration: 'Vibration',
         vibrationAll: 'An',
         vibrationErrors: 'Nur bei Fehlern',
@@ -470,7 +435,6 @@
       // Once it is set up, the settings are what the page is opened for
       $('intro').hidden = account.configured;
       $('settings').hidden = !account.configured;
-      $('keyboardSettings').hidden = !account.hasKeyboard;
       $('account').open = !account.configured;
       $('accountName').textContent = account.configured ? account.user + ' · ' + account.url.replace(/^https:\/\/|\/$/gi, '') : '';
     }
@@ -538,7 +502,7 @@
       show(texts.PERMISSION);
     }
 
-    var EXTRAS = ['timeline', 'reminders', 'myDay', 'favorites', 'groupByCategory', 'keyboard'];
+    var EXTRAS = ['timeline', 'reminders', 'myDay', 'favorites', 'groupByCategory'];
     var settings = null;
     var listRequest = 0; // counts them, to ignore answers from before the account changed
     var categoryRequest = 0; // the same for the categories
@@ -553,10 +517,8 @@
     function showSettings(current) {
       settings = current;
       ['touch'].concat(EXTRAS).forEach(function (id) { $(id).checked = settings[id]; });
-      ['vibration', 'theme', 'newTasks', 'newTaskInput', 'syncEvery', 'syncMinute'].forEach(function (id) { $(id).value = settings[id]; });
+      ['vibration', 'theme', 'newTasks', 'syncEvery', 'syncMinute'].forEach(function (id) { $(id).value = settings[id]; });
       $('timelineSettings').hidden = !settings.timeline;
-      $('keyboardChoices').hidden = !settings.keyboard;
-      $('newTaskInputHint').hidden = settings.newTaskInput === 'ask';
       $('markHint').hidden = !settings.myDay && !settings.favorites;
       // More often than every hour, there would be several minutes
       $('syncMinuteRow').hidden = !(Number(settings.syncEvery) >= 60);
@@ -707,7 +669,7 @@
         change(changes).then(id === 'groupByCategory' ? loadCategories : null);
       });
     });
-    ['vibration', 'theme', 'newTasks', 'newTaskInput', 'syncEvery', 'startList'].forEach(function (id) {
+    ['vibration', 'theme', 'newTasks', 'syncEvery', 'startList'].forEach(function (id) {
       $(id).addEventListener('change', function () {
         var changes = {};
         changes[id] = $(id).value;

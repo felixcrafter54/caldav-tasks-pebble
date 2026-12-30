@@ -22,7 +22,7 @@ bool settings_set(Settings settings) {
   if (settings.start_list == s_settings.start_list && settings.touch == s_settings.touch &&
       settings.vibration == s_settings.vibration && settings.sync_minutes == s_settings.sync_minutes &&
       settings.smart_lists == s_settings.smart_lists && settings.sync_at == s_settings.sync_at &&
-      settings.groups == s_settings.groups && settings.keyboard == s_settings.keyboard) {
+      settings.groups == s_settings.groups) {
     return false;
   }
   s_settings = settings;
@@ -52,10 +52,6 @@ bool settings_smart_list(uint8_t list) {
 
 bool settings_groups(void) {
   return s_settings.groups;
-}
-
-KeyboardUse settings_keyboard(void) {
-  return s_settings.keyboard <= KeyboardAsk ? s_settings.keyboard : KeyboardOff;
 }
 
 bool settings_vibrate_success(void) {

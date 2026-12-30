@@ -66,9 +66,7 @@ def build(ctx):
         ctx.env = ctx.all_envs[platform]
         ctx.set_group(ctx.env.PLATFORM_NAME)
         app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
-        # The touch keyboard is made for the display of emery
-        excluded = [] if platform == 'emery' else ['src/c/swiper_typer/**']
-        ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c', excl=excluded), target=app_elf, bin_type='app')
+        ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=app_elf, bin_type='app')
 
         if build_worker:
             worker_elf = '{}/pebble-worker.elf'.format(ctx.env.BUILD_DIR)

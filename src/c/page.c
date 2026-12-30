@@ -40,15 +40,6 @@ void page_update_touch(void) {
 #endif
 }
 
-void page_release_touch(void) {
-#if defined(PBL_TOUCH)
-  if (s_subscribed) {
-    touch_service_unsubscribe();
-    s_subscribed = false;
-  }
-#endif
-}
-
 void page_appear(Page *page) {
   s_shown = page;
   page_update_touch();
@@ -237,10 +228,6 @@ void page_apply_theme(Page *page) {
   menu_layer_set_highlight_colors(page->menu, theme_accent(), theme_on_accent());
   text_layer_set_text_color(page->text, theme_foreground());
   layer_mark_dirty(menu_layer_get_layer(page->menu));
-}
-
-bool page_tapped_right_of(int16_t x) {
-  return s_touch_x >= x;
 }
 
 void page_tapped(Page *page, MenuIndex *index) {

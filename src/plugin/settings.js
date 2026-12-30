@@ -6,13 +6,12 @@ const CHOICES = { // the first one is the default
   vibration: ['all', 'errors', 'off'],
   theme: ['watch', 'light', 'dark'],
   newTasks: ['top', 'bottom'],
-  newTaskInput: ['voice', 'keyboard', 'ask'], // for a short press; only matters with the keyboard
   syncEvery: ['60', '15', '30', '120', '240', 'off'], // minutes; only matters with the timeline
 };
 
 const SYNC_MINUTE = 37; // of the hour, in which to update. Matches src/pkjs/settings.js.
 
-const SWITCHES = ['myDay', 'favorites', 'timeline', 'groupByCategory', 'keyboard']; // off unless the user turns them on
+const SWITCHES = ['myDay', 'favorites', 'timeline', 'groupByCategory']; // off unless the user turns them on
 const DEFAULT_ON = ['touch', 'reminders']; // the last one only matters with the timeline
 
 // Lists across all others: the id to select one by -> its setting. Matches src/pkjs/settings.js.
@@ -23,12 +22,6 @@ const isListId = (id) => typeof id === 'string' && id.startsWith('/');
 // Whether this is the id of a smart list the user has turned on
 function isSmartList(id, settings) {
   return Object.keys(SMART_LISTS).includes(id) && settings[SMART_LISTS[id]];
-}
-
-// Whether the watch has the touch keyboard, as keyboard_is_available() in src/c/keyboard.c decides it. PebbleKit JS
-// notes both when the app starts, so before that it isn't offered.
-function hasKeyboard() {
-  return localStorage.getItem('platform') === 'emery' && /^en/i.test(localStorage.getItem('language') || '');
 }
 
 // Fills in what is missing or unknown with the defaults.
@@ -73,4 +66,4 @@ function withoutHidden(lists, settings) {
   return shown.length ? shown : lists;
 }
 
-module.exports = { hasKeyboard, isListId, isSmartList, withoutHidden, readSettings, changeSettings };
+module.exports = { isListId, isSmartList, withoutHidden, readSettings, changeSettings };
