@@ -88,7 +88,8 @@ the other one, hold Select, or tap the symbol at the right of the selected row.
 Tap a key for its large letter, or swipe from it towards a small one. Swipe up from `BS` for capitals. Select shows
 your text, Select again saves the task, and Back discards it.
 
-The keyboard is Swiper Typer by S1lentWanderer (MIT license, in `src/c/swiper_typer/`).
+The keyboard is [swiper-typer](https://codeberg.org/s1lentwanderer/swiper-typer) by S1lentWanderer (MIT license, in
+`src/c/swiper_typer/`).
 
 ## Privacy
 

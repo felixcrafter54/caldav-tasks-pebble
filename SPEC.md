@@ -250,8 +250,8 @@ there are at least two lists to choose from, smart lists included.
 Signing out resets the start list, the hidden lists and the hidden categories, since they belong to the account.
 
 ## Touch keyboard
-Off by default, for new tasks and subtasks. It is Swiper Typer by S1lentWanderer, unchanged in `src/c/swiper_typer/`
-(MIT); `keyboard.c` connects it to the app.
+Off by default, for new tasks and subtasks. It is [swiper-typer](https://codeberg.org/s1lentwanderer/swiper-typer)
+by S1lentWanderer, unchanged in `src/c/swiper_typer/` (MIT); `keyboard.c` connects it to the app.
 - Only on `emery`, since its layout is made for that display, and `wscript` builds it for no other watch. Only if the
   watch is in English, since it has no umlauts. The settings page offers it only then: PebbleKit JS notes the
   platform and the language in `localStorage` when the app starts.

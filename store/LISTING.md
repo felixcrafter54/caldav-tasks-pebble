@@ -78,13 +78,13 @@ New for the Pebble Time 2 with the watch in English, off until you turn it on in
 - Touch keyboard: type new tasks and subtasks instead of speaking them. Tap a key for its large letter, or swipe from it towards a small one. Select shows your text, Select again saves the task.
 - Choose what "New task" opens: voice, the keyboard, or a choice each time. Hold Select for the other one, or tap the symbol in the row.
 Open the app once on the watch after the update, then the setting shows up.
-The keyboard is Swiper Typer by S1lentWanderer. Thank you!
+The keyboard is swiper-typer by S1lentWanderer: https://codeberg.org/s1lentwanderer/swiper-typer Thank you!
 
 Neu für die Pebble Time 2, wenn die Uhr auf Englisch ist, aus, bis du es in den Einstellungen einschaltest:
 - Touch-Tastatur: Tippe neue Aufgaben und Unteraufgaben, statt sie zu sprechen. Tippe auf ein Feld für den großen Buchstaben oder wische von dort zu einem kleinen. Select zeigt den Text, nochmal Select speichert die Aufgabe.
 - Wähle, was „New task“ öffnet: Sprache, die Tastatur oder jedes Mal eine Auswahl. Für das jeweils andere hältst du Select oder tippst auf das Symbol in der Zeile.
 Öffne die App nach dem Update einmal auf der Uhr, dann erscheint die Einstellung.
-Die Tastatur ist Swiper Typer von S1lentWanderer. Danke!
+Die Tastatur ist swiper-typer von S1lentWanderer: https://codeberg.org/s1lentwanderer/swiper-typer Danke!
 ```
 
 ## Release notes for 1.5.0
